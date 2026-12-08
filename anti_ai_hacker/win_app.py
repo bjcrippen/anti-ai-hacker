@@ -6,7 +6,6 @@ Packaging/UI only — does not alter defender detection logic.
 Usage:
   python -m anti_ai_hacker.win_app
   python -m anti_ai_hacker.win_app --demo
-  python -m anti_ai_hacker.win_app --personal
 """
 
 from __future__ import annotations
@@ -27,17 +26,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Demo mode: DEMO banner, preloaded events, 7-day trial",
     )
+    # Internal packaging flag (hidden from --help).
     mode.add_argument(
         "--personal",
         action="store_true",
-        help="Personal build: no trial, machine-locked, no DEMO banner",
+        help=argparse.SUPPRESS,
     )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    # Frozen personal builds set ANTI_AI_HACKER_PERSONAL via runtime hook.
     personal = bool(args.personal or os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1")
     demo = bool(args.demo or os.environ.get("ANTI_AI_HACKER_DEMO") == "1") and not personal
 

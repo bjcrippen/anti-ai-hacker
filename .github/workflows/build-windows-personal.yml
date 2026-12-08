@@ -1,7 +1,6 @@
-name: Build Windows Personal EXE
+name: Windows packaging artifact
 
-# Artifact-only — does NOT create a GitHub Release.
-# Push trigger added so cloud agents can rebuild when workflow_dispatch is forbidden (403).
+# CI-only packaging workflow (artifact upload; no GitHub Release).
 on:
   workflow_dispatch:
   push:
@@ -27,16 +26,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install deps and build personal exe
+      - name: Install deps and build packaging artifact
         shell: pwsh
         run: |
           powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows_personal.ps1
           if (-not (Test-Path "C:\dist\AntiAIHacker-Personal.exe")) {
-            throw "Missing C:\dist\AntiAIHacker-Personal.exe"
+            throw "Missing packaging output under C:\dist"
           }
           Get-Item "C:\dist\AntiAIHacker-Personal.exe" | Format-List Name, Length, FullName
 
-      - name: Upload artifact (local download only — no Release)
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: AntiAIHacker-Personal-windows

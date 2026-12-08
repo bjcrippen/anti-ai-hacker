@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Personal build: no trial, machine-locked, no DEMO banner.
+# CI packaging spec (used by build_windows_personal.ps1).
 #   pyinstaller packaging/windows/anti_ai_hacker_personal.spec
 
 from pathlib import Path

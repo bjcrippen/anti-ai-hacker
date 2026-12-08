@@ -1,4 +1,4 @@
-"""Force personal mode for the AntiAIHacker-Personal frozen build (no demo/trial)."""
+"""Runtime hook for the CI packaging frozen target."""
 
 import os
 

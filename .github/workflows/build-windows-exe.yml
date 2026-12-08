@@ -58,7 +58,7 @@ jobs:
           - No X / Twitter posting
           - Synthetic traffic only
 
-          Preferred local path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``
+          Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``
           "@
           gh release delete $tag --yes 2>$null
           gh release create $tag $exe --title "Windows Demo EXE $tag" --notes $notes --latest

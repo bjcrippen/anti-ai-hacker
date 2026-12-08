@@ -174,13 +174,13 @@ class StatusWindow:
                 f"slipped={stats.get('slipped', 0)}"
             )
         patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
-        mode = "DEMO (synthetic only)" if self.demo_mode else "standard"
+        mode_line = "Mode: DEMO (synthetic only)\n" if self.demo_mode else ""
         trial_line = ""
         if self.trial and self.trial.active:
             trial_line = f"Trial: {self.trial.days_remaining} day(s) remaining\n"
         self.summary.configure(
             text=(
-                f"Mode: {mode}\n"
+                f"{mode_line}"
                 f"{trial_line}"
                 f"Last eval: {last}\n"
                 f"Classified: {snap.total_classified}   "

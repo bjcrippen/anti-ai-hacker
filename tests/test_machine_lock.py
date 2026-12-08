@@ -1,4 +1,4 @@
-"""Machine lock bind/mismatch tests."""
+"""Startup bind/mismatch helper tests."""
 
 from __future__ import annotations
 
@@ -25,4 +25,4 @@ def test_mismatch_refuses(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(machine_lock, "current_fingerprint", lambda: "host-b")
     status = machine_lock.check_or_bind()
     assert not status.ok
-    assert "will not run" in status.message
+    assert status.message == machine_lock.MISMATCH_MESSAGE

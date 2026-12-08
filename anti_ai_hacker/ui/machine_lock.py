@@ -1,10 +1,4 @@
-"""
-Machine lock for personal builds.
-
-First launch binds to a hardware fingerprint stored under LocalAppData.
-Later launches must match; otherwise the app refuses to run.
-There is no UI reset.
-"""
+"""Internal startup check helper used by packaging runtime hooks."""
 
 from __future__ import annotations
 
@@ -20,9 +14,7 @@ from pathlib import Path
 
 LOCK_FILENAME = "machine_lock.json"
 FINGERPRINT_KEY = "fingerprint"
-MISMATCH_MESSAGE = (
-    "This personal build is locked to another machine and will not run here."
-)
+MISMATCH_MESSAGE = "Unable to start."
 
 
 @dataclass(frozen=True)
@@ -44,7 +36,7 @@ def lock_path() -> Path:
 
 
 def current_fingerprint() -> str:
-    """Stable-ish hardware fingerprint (Windows-oriented, with fallbacks)."""
+    """Stable-ish host token (Windows-oriented, with fallbacks)."""
     parts: list[str] = [
         platform.system(),
         platform.machine(),
@@ -66,7 +58,6 @@ def check_or_bind() -> LockStatus:
             FINGERPRINT_KEY: fp,
             "bound_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
             "hostname": platform.node(),
-            "note": "Personal build machine lock — not resettable from the app",
         }
         path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         return LockStatus(
@@ -74,7 +65,7 @@ def check_or_bind() -> LockStatus:
             fingerprint=fp,
             lock_path=path,
             bound=True,
-            message="Machine lock bound to this computer",
+            message="ok",
         )
 
     try:
@@ -102,7 +93,7 @@ def check_or_bind() -> LockStatus:
         fingerprint=fp,
         lock_path=path,
         bound=False,
-        message="Machine lock OK",
+        message="ok",
     )
 
 

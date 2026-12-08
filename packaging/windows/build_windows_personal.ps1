@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Build AntiAIHacker-Personal.exe (no trial, machine-locked, non-demo tray).
-  Copies to C:\dist\AntiAIHacker-Personal.exe on Windows.
+  CI packaging helper. Builds the PyInstaller one-file target from
+  anti_ai_hacker_personal.spec and copies output under C:\dist.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_personal.ps1
@@ -21,7 +21,7 @@ if (-not (Test-Path $Icon)) {
     python packaging\windows\generate_icon.py
 }
 
-Write-Host "Running PyInstaller (personal)..."
+Write-Host "Running PyInstaller..."
 python -m PyInstaller --noconfirm --clean packaging\windows\anti_ai_hacker_personal.spec
 
 $Exe = Join-Path $Root "dist\AntiAIHacker-Personal.exe"
@@ -36,4 +36,3 @@ Copy-Item -Force $Exe $Published
 
 Write-Host "OK: $Exe"
 Write-Host "Published copy: $Published"
-Write-Host "Personal build: no trial; machine lock binds on first run."
