@@ -1,0 +1,113 @@
+{
+  "pack_id": "intel_gap_fill_v1",
+  "version": 1,
+  "updated": "2026-12-08",
+  "license_notes": "Curated 2026-12-08 America/Los_Angeles noon research + simulation FP hygiene. MMD pack strings are DRL-1.1 derivatives (attribution required). Legitimate LLM API hosts stay inventory-only. NIDS IP/favicon/realm rows intentionally omitted.",
+  "sources": [
+    "SRC-MMD-ARTEX-PACK",
+    "SRC-EYE-ARTEX-IR",
+    "SRC-SOPHOS-ARTEX",
+    "SRC-NETSKOPE-ARTEX-BEHAVIOR",
+    "SRC-NETSKOPE-PHP2SHELL",
+    "SRC-SRM-ARTEX",
+    "SRC-CREDENZO",
+    "SRC-MCPSEC",
+    "SRC-AGUARA",
+    "SRC-SHADOW-MCP",
+    "SRC-BAWBEL-SCANNER",
+    "SRC-HUNTRESS-ARTEX",
+    "SRC-STRAND-ARTEX"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "MCP09"
+  ],
+  "process_inventory": [],
+  "process_malicious_agent": [
+    "scopeweaver",
+    "spa-api-recon"
+  ],
+  "ports_ai": [],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [8787, 8790, 8890, 5435],
+  "hosts_inventory": [],
+  "hosts_malicious_agent": [],
+  "file_name_markers": [
+    "zzartx0000.php"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [
+    "zzartx",
+    "artx-"
+  ],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".php5"
+  ],
+  "file_prefix_regex_markers": [
+    "zz\\d"
+  ],
+  "file_name_regex_markers": [
+    "^i\\d+_.*\\.ps1$"
+  ],
+  "file_path_substr_markers": [
+    "/opt/artex/",
+    "php2shell"
+  ],
+  "file_path_substr_markers_inventory": [
+    ".well-known/mcp.json",
+    ".well-known/agent.json",
+    ".well-known/ai-plugin.json",
+    ".cursor/mcp.json",
+    ".vscode/mcp.json",
+    ".mcp.json",
+    "claude_desktop_config.json",
+    "mcp_config.json",
+    ".codeium/windsurf/mcp_config.json",
+    ".copilot/mcp-config.json",
+    ".codex/config.toml",
+    ".gemini/settings.json",
+    ".claude/settings.json",
+    ".claude.json",
+    ".cursorrules",
+    ".windsurfrules",
+    ".clinerules",
+    "agents.md",
+    "claude.md",
+    "skill.md",
+    "soul.md",
+    "memory.md"
+  ],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "artex-selfupdate",
+    "artexverify/",
+    "mozilla/5.0 (artex)",
+    "compatible; artex/",
+    "norma/0.4",
+    "scopeweaver",
+    "spa-api-recon",
+    "x-artx-key"
+  ],
+  "cmdline_canary_markers": [
+    "artex_write_probe",
+    "artex-probe-0001",
+    "artx_persist_ok",
+    "artex_control_marker_zz9q",
+    "### artx-agent",
+    "marker123",
+    "artx123"
+  ],
+  "intent_id_anchors": [
+    "artexverify",
+    "selfupdate"
+  ],
+  "intent_id_pattern": "i\\d{2,}"
+}

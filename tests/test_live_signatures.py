@@ -23,10 +23,13 @@ def test_community_pack_loads_and_widens_markers() -> None:
     sigs = default_live_signatures()
     assert "community_pack_v1" in sigs.pack_ids
     assert "artex_aof_pack_v1" in sigs.pack_ids
+    assert "intel_gap_fill_v1" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 9931 in sigs.ports_ai
     assert 8000 in sigs.ports_ai
     assert 18789 in sigs.ports_ai
+    assert 8787 in sigs.ports_malicious_require_process
+    assert 5435 in sigs.ports_malicious_require_process
     assert "vllm" in sigs.process_inventory
     assert "openclaw" in sigs.process_inventory
     assert "artex" in sigs.process_malicious_agent
@@ -38,8 +41,15 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "api.deepseek.com" not in sigs.hosts_malicious_agent
     assert "thinking_robot_log.txt" in sigs.file_name_markers
     assert "artx_" in sigs.file_prefix_markers
+    assert "zz" not in sigs.file_prefix_markers  # bare zz removed (FP hygiene)
+    assert "zz\\d" in sigs.file_prefix_regex_markers
     assert "artex" in sigs.intent_id_anchors
     assert "artex-auth-pentest" in sigs.user_agent_markers
+    assert "artex-selfupdate" in sigs.user_agent_markers
+    assert "artex_write_probe" in sigs.cmdline_canary_markers
+    assert ".well-known/mcp.json" in sigs.file_path_substr_markers_inventory
+    assert ".cursor/mcp.json" in sigs.file_path_substr_markers_inventory
+    assert "/opt/artex/" in sigs.file_path_substr_markers
 
 
 def test_scan_uses_pack_process_and_combo() -> None:
@@ -131,6 +141,69 @@ def test_artex_file_prefix_and_intent_combo() -> None:
     assert any("artex-auth-pentest" in f.source for f in findings)
 
 
+def test_fp_hygiene_aider_zz_and_mcp_inventory() -> None:
+    clear_live_signature_cache()
+    # aider must not match raiderio (sim FP).
+    findings = scan_suspicious_processes(["C:\\Games\\raiderio.exe"])
+    assert not any(f.source == "aider" for f in findings)
+    findings = scan_suspicious_processes(["/usr/bin/aider --model gpt-4"])
+    assert any(f.source == "aider" for f in findings)
+
+    # bare zz_notes.txt must not fire; zz + digit / sophos iNNNN_*.ps1 must.
+    previous: dict[str, float] = {}
+    benign = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\zz_notes.txt": 1.0}
+    )
+    assert not any("AI-malware file IOC" in f.detail for f in benign)
+    digit = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\zz9stage.jsp": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in digit)
+    sophos = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\i12345_b2.ps1": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in sophos)
+
+    # MCP well-known path → inventory wording, not malware IOC.
+    mcp = diff_file_snapshots(
+        previous, {str(Path.home() / ".well-known" / "mcp.json"): 1.0}
+    )
+    assert any("shadow_ai_inventory" in f.detail for f in mcp)
+    assert not any("AI-malware file IOC" in f.detail for f in mcp)
+
+
+def test_gap_fill_canaries_and_console_ports(monkeypatch) -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "curl -A 'Mozilla/5.0 (ARTEX)' -H 'X-ARTX-KEY: x' http://x",
+            "powershell.exe Write-Output MARKER123 ARTX123",
+            "curl -A artex-selfupdate/1.0 http://example.invalid",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "mozilla/5.0 (artex)" in sources or "artex-selfupdate" in sources
+    assert "marker123" in sources or "artx123" in sources
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = "TCP    0.0.0.0:8787    0.0.0.0:0    LISTENING\n"
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    # No malicious co-signal → suppressed.
+    quiet = scan_network_indicators(process_commands=["notepad.exe"])
+    assert not any(f.source == "8787" for f in quiet)
+    # With ARTEX process → alert.
+    hit = scan_network_indicators(process_commands=["artex-agent.exe --serve"])
+    assert any(f.source == "8787" for f in hit)
+    assert any("malicious_agent" in f.detail for f in hit)
+
+
 def test_extra_pack_dir_merge(tmp_path: Path) -> None:
     pack = {
         "pack_id": "test_extra",
@@ -159,6 +232,7 @@ def test_dynamic_pattern_fixtures_present() -> None:
     assert "prompt_injection_override" in ids
     assert "jailbreak_persona" in ids
     assert "markdown_image_exfil" in ids
+    assert "artex_sql_probe" in ids
     samples = load_dynamic_samples()
-    assert len(samples) >= 3
+    assert len(samples) >= 4
     assert all(s.pattern for s in samples)
