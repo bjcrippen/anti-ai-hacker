@@ -1,5 +1,6 @@
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
 .eggs/
 dist/
@@ -9,8 +10,15 @@ build/
 .ruff_cache/
 .venv/
 venv/
+env/
 proposals/
 *.json.bak
 .DS_Store
+Thumbs.db
 demo_trial.json
+x_credentials.json
+**/x_credentials.json
+.env
+.env.*
+*.pem
 packaging/windows/*.ico

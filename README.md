@@ -1,8 +1,8 @@
 # Anti AI Hacker
 
-Self-improving **defense** framework in Python: simulate synthetic traffic, evaluate a defender, and propose rule/threshold changes for **human review**.
+Self-improving anti-AI-hacking **defense** framework in Python: synthetic attack simulation, an evaluation loop, improvement proposals for human review, a Windows demo build with system tray and seven-day trial, a daily threat-research bot, an auto-update bot, and optional X posting.
 
-Proposals are **never auto-applied**.
+Proposals from the CLI improvement loop are **never auto-applied** unless the separate auto-update bot is explicitly enabled.
 
 ## Architecture
 
