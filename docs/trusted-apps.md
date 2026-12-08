@@ -40,3 +40,7 @@ Both builds check GitHub `bjcrippen/anti-ai-hacker` once per day (startup + sche
 ## Disclaimers
 
 Status window shows a synthetic-testing disclaimer beside the detection label. Tray **About / Disclaimers…** and first-run dialog cover: synthetic-only / unproven; no affiliation; may block legitimate software (whitelist first); not a replacement for AV/firewall; no liability; educational/experimental.
+
+## Improvement telemetry
+
+Local JSONL (`%LOCALAPPDATA%\AntiAIHacker\logs\improvement.jsonl`) records anonymized eval counts (blocked/slipped/FP/by-pattern) and allow-prompt choices (hashed process/publisher tokens only). Daily upload to GitHub `bjcrippen/anti-ai-hacker` Issues (or `ANTI_AI_HACKER_TELEMETRY_URL`) when a token is available; offline/auth failures fail silently and keep logs. Tray: **View last improvement upload…** and **Pause improvement upload**.

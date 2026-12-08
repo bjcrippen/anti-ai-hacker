@@ -177,8 +177,17 @@ def apply_prompt_choice(
     *,
     process_name: str,
     publisher: str,
+    score: float = 0.0,
 ) -> None:
     from anti_ai_hacker.defender import whitelist as wl
+    from anti_ai_hacker.ui.improvement_log import log_allow_prompt
+
+    log_allow_prompt(
+        choice=choice.value,
+        process_name=process_name,
+        publisher=publisher,
+        score=score,
+    )
 
     if choice == PromptChoice.ALWAYS_ALLOW:
         if process_name:

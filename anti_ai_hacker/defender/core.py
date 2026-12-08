@@ -207,7 +207,10 @@ class Defender:
             )
         )
         apply_prompt_choice(
-            choice, process_name=process_name, publisher=publisher or ""
+            choice,
+            process_name=process_name,
+            publisher=publisher or "",
+            score=score,
         )
         if choice == PromptChoice.BLOCK:
             reason_list = list(reason_list) + ["user_blocked"]

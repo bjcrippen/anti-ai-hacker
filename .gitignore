@@ -21,3 +21,4 @@ demo_trial.json
 .env.*
 *.pem
 # packaging/windows icons (AntiAIHacker.ico, defended-by-ai-icon.png) are tracked
+trusted_apps.json

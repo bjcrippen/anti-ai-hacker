@@ -12,6 +12,7 @@ import time
 from anti_ai_hacker.defender import Defender
 from anti_ai_hacker.evaluation import EvaluationLoop
 from anti_ai_hacker.models import Verdict
+from anti_ai_hacker.ui.improvement_log import log_eval_result
 from anti_ai_hacker.ui.status_store import StatusStore
 
 
@@ -66,6 +67,15 @@ class EvalMonitor:
             false_positive_rate=metrics.false_positive_rate,
             by_pattern=by_pattern,
             blocked_sample_ids=blocked_ids[:20],
+        )
+        log_eval_result(
+            total=metrics.total,
+            blocked=metrics.blocked,
+            slipped=metrics.slipped_through,
+            false_positives=metrics.false_positives,
+            detection_rate=metrics.detection_rate,
+            false_positive_rate=metrics.false_positive_rate,
+            by_pattern=by_pattern,
         )
 
     def _run(self) -> None:

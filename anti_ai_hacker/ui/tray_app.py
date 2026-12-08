@@ -10,10 +10,13 @@ Active menu
 - Check for updates now
 - Silent install updates (default OFF)
 - Start on Login (default OFF)
+- View last improvement upload…
+- Pause improvement upload
 - Exit
 
-Always on (no tray toggles): daily research bot, rules auto-update bot,
-and GitHub exe update checks. X/Twitter posting is not included.
+Always on (no enable toggles): daily research bot, rules auto-update bot,
+and GitHub exe update checks. Improvement telemetry uploads daily when not
+paused (anonymized). X/Twitter posting is not included.
 
 Unknown programs get Allow / Block / Always Allow (name + publisher).
 First run shows legal/safety disclaimers.
@@ -44,9 +47,15 @@ from anti_ai_hacker.ui.app_updater import (
 )
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
+from anti_ai_hacker.ui.improvement_log import (
+    ImprovementUploadScheduler,
+    load_telemetry_state,
+    set_upload_paused,
+)
 from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
+from anti_ai_hacker.ui.telemetry_window import TelemetryWindow
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus, check_trial
 from anti_ai_hacker.ui.whitelist_window import WhitelistWindow
 
@@ -80,6 +89,10 @@ class TrayApplication:
             on_update_available=self._on_update_available,
             flavor=flavor,
         )
+        self.improvement_uploader = ImprovementUploadScheduler(
+            on_message=self._updater_message
+        )
+        self.telemetry_window = TelemetryWindow()
         self._icon: Any = None
         self._pending_restart = False
 
@@ -121,6 +134,7 @@ class TrayApplication:
             self.monitor.start()
             self.bot_scheduler.start()
             self.app_updater.start()
+            self.improvement_uploader.start()
 
             def autostart_checked(_item: Any) -> bool:
                 try:
@@ -130,6 +144,10 @@ class TrayApplication:
 
             def silent_checked(_item: Any) -> bool:
                 return bool(load_update_state().get("silent_install", False))
+
+            def upload_paused_checked(_item: Any) -> bool:
+                state = load_telemetry_state()
+                return bool(state.get("paused") or not state.get("enabled", True))
 
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
@@ -147,6 +165,16 @@ class TrayApplication:
                     "Start on Login",
                     self._on_toggle_autostart,
                     checked=autostart_checked,
+                ),
+                pystray.Menu.SEPARATOR,
+                Item(
+                    "View last improvement upload…",
+                    self._on_open_telemetry,
+                ),
+                Item(
+                    "Pause improvement upload",
+                    self._on_toggle_upload_pause,
+                    checked=upload_paused_checked,
                 ),
                 pystray.Menu.SEPARATOR,
                 Item("Exit", self._on_exit),
@@ -251,6 +279,26 @@ class TrayApplication:
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"autostart toggle failed: {exc}")
 
+    def _on_open_telemetry(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        threading.Thread(
+            target=self.telemetry_window.open,
+            name="aah-telemetry-ui",
+            daemon=True,
+        ).start()
+
+    def _on_toggle_upload_pause(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        state = load_telemetry_state()
+        paused = not bool(state.get("paused") or not state.get("enabled", True))
+        set_upload_paused(paused)
+        self.store.add_event(
+            "info",
+            "Improvement upload paused" if paused else "Improvement upload resumed",
+        )
+
     def _on_exit(self, icon: Any = None, _item: Any = None) -> None:
         self.shutdown()
         if icon is not None:
@@ -270,9 +318,11 @@ class TrayApplication:
         self.monitor.stop()
         self.bot_scheduler.stop()
         self.app_updater.stop()
+        self.improvement_uploader.stop()
         self.status_window.close()
         self.whitelist_window.close()
         self.about_window.close()
+        self.telemetry_window.close()
 
 
 def main(demo_mode: bool = False) -> int:

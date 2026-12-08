@@ -43,6 +43,8 @@ a = Analysis(
         "anti_ai_hacker.ui.disclaimers",
         "anti_ai_hacker.ui.about_window",
         "anti_ai_hacker.ui.app_updater",
+        "anti_ai_hacker.ui.telemetry_window",
+        "anti_ai_hacker.ui.improvement_log",
         "anti_ai_hacker.defender.whitelist",
         "anti_ai_hacker.defender.publishers",
         "anti_ai_hacker.defender.steam_apps",
