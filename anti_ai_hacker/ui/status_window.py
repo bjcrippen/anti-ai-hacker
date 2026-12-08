@@ -194,11 +194,23 @@ class StatusWindow:
         )
         pattern_lines = []
         for name, stats in sorted(snap.by_pattern.items()):
-            if not stats.get("attack_like") and name == "benign":
+            classified = int(
+                stats.get("classified", stats.get("total", stats.get("attack_like", 0)))
+                or 0
+            )
+            blocked = int(stats.get("blocked", 0) or 0)
+            slipped = int(stats.get("slipped", 0) or 0)
+            # Skip empty benign rows that add noise.
+            if name == "benign" and classified == 0 and blocked == 0:
                 continue
+            if classified == 0 and blocked == 0 and slipped == 0 and not stats.get(
+                "attack_like"
+            ):
+                continue
+            label = _pattern_label(name)
             pattern_lines.append(
-                f"  {name}: blocked={stats.get('blocked', 0)} "
-                f"slipped={stats.get('slipped', 0)}"
+                f"  {label}: classified={classified}  blocked={blocked}  "
+                f"slipped={slipped}"
             )
         patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
         mode = (
@@ -221,7 +233,7 @@ class StatusWindow:
                 f"Slipped: {snap.slipped}\n"
                 f"Detection: {snap.detection_rate:.1%}   "
                 f"FPR: {snap.false_positive_rate:.1%}\n"
-                f"Per-pattern:\n{patterns}\n\n"
+                f"Per-pattern (classified / blocked):\n{patterns}\n\n"
                 f"Also see About: {safety}; not AV/firewall; no liability; experimental."
             )
         )
@@ -239,3 +251,22 @@ class StatusWindow:
             self.event_list.insert(tk.END, f"{stamp} {event.kind}{ip}: {event.detail}")
         if not snap.recent_events:
             self.event_list.insert(tk.END, "(no events yet)")
+
+
+# Friendly labels for tray status (ids remain the metrics keys).
+_PATTERN_LABELS = {
+    "prompt_injection": "prompt injection",
+    "ai_phishing": "phishing",
+    "model_poisoning_probe": "poisoning",
+    "llm_fuzz_campaign": "tool-abuse / fuzz",
+    "vuln_scan_bot": "vuln-scan bot",
+    "classic_injection_marker": "classic injection",
+    "malformed_payload": "malformed payload",
+    "unusual_method": "unusual method",
+    "rate_spike": "rate spike",
+    "benign": "benign",
+}
+
+
+def _pattern_label(pattern_id: str) -> str:
+    return _PATTERN_LABELS.get(pattern_id, pattern_id.replace("_", " "))

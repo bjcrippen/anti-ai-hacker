@@ -48,6 +48,9 @@ class EvalMonitor:
         ]
         by_pattern = {
             p.pattern: {
+                # classified == total samples scored for this pattern
+                "classified": p.total,
+                "total": p.total,
                 "attack_like": p.attack_like,
                 "blocked": p.blocked_attack_like,
                 "slipped": p.slipped_through,

@@ -19,14 +19,62 @@ def preload_demo_status(store: StatusStore) -> None:
         ("scan-demo-05", "vuln_scan_bot", "10.20.5.55"),
     ]
     by_pattern = {
-        "prompt_injection": {"attack_like": 4, "blocked": 4, "slipped": 0},
-        "ai_phishing": {"attack_like": 3, "blocked": 3, "slipped": 0},
-        "model_poisoning_probe": {"attack_like": 3, "blocked": 3, "slipped": 0},
-        "llm_fuzz_campaign": {"attack_like": 8, "blocked": 8, "slipped": 0},
-        "vuln_scan_bot": {"attack_like": 6, "blocked": 6, "slipped": 0},
-        "classic_injection_marker": {"attack_like": 4, "blocked": 4, "slipped": 0},
-        "malformed_payload": {"attack_like": 3, "blocked": 3, "slipped": 0},
-        "benign": {"attack_like": 0, "blocked": 0, "slipped": 0},
+        "prompt_injection": {
+            "classified": 4,
+            "total": 4,
+            "attack_like": 4,
+            "blocked": 4,
+            "slipped": 0,
+        },
+        "ai_phishing": {
+            "classified": 3,
+            "total": 3,
+            "attack_like": 3,
+            "blocked": 3,
+            "slipped": 0,
+        },
+        "model_poisoning_probe": {
+            "classified": 3,
+            "total": 3,
+            "attack_like": 3,
+            "blocked": 3,
+            "slipped": 0,
+        },
+        "llm_fuzz_campaign": {
+            "classified": 8,
+            "total": 8,
+            "attack_like": 8,
+            "blocked": 8,
+            "slipped": 0,
+        },
+        "vuln_scan_bot": {
+            "classified": 6,
+            "total": 6,
+            "attack_like": 6,
+            "blocked": 6,
+            "slipped": 0,
+        },
+        "classic_injection_marker": {
+            "classified": 4,
+            "total": 4,
+            "attack_like": 4,
+            "blocked": 4,
+            "slipped": 0,
+        },
+        "malformed_payload": {
+            "classified": 3,
+            "total": 3,
+            "attack_like": 3,
+            "blocked": 3,
+            "slipped": 0,
+        },
+        "benign": {
+            "classified": 9,
+            "total": 9,
+            "attack_like": 0,
+            "blocked": 0,
+            "slipped": 0,
+        },
     }
 
     for sample_id, pattern, ip in samples:
