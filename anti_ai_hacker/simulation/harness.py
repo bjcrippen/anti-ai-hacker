@@ -40,6 +40,9 @@ class SimulationHarness:
             attack_like.extend(generators.rate_spike_samples())
         if include_ai_patterns:
             attack_like.extend(generators.ai_driven_pattern_samples())
+            from anti_ai_hacker.bots.dynamic_patterns import load_dynamic_samples
+
+            attack_like.extend(load_dynamic_samples())
 
         # Interleave a fresh benign set with attack-like samples for scoring.
         holdout_benign = generators.benign_samples(

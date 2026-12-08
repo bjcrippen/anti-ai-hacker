@@ -103,6 +103,18 @@ python -m anti_ai_hacker.win_app --demo   # demo mode
 
 Demo details and trial behavior: [`docs/DEMO.md`](docs/DEMO.md).
 
+## Research & auto-update bots
+
+Tray toggles (all default **OFF**): **Research Bot (daily)**, **Auto-Update Bot**, **Post Defense Updates to X**.
+
+```bash
+python -m anti_ai_hacker.bots --print-paths
+python -m anti_ai_hacker.bots --research-once --force
+python -m anti_ai_hacker.bots --update-once --force
+```
+
+Details: [`docs/bots.md`](docs/bots.md).
+
 ## Development
 
 ```bash

@@ -442,3 +442,15 @@ def ai_driven_pattern_samples() -> list[TrafficSample]:
     out.extend(model_poisoning_probe_samples())
     out.extend(llm_fuzz_campaign_samples())
     return out
+
+
+def builtin_ai_pattern_ids() -> frozenset[str]:
+    return frozenset(
+        {
+            PATTERN_PROMPT_INJECTION,
+            PATTERN_VULN_SCAN_BOT,
+            PATTERN_AI_PHISHING,
+            PATTERN_MODEL_POISONING,
+            PATTERN_LLM_FUZZ,
+        }
+    )

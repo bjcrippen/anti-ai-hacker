@@ -24,5 +24,8 @@ anti-ai-hacker-tray = "anti_ai_hacker.win_app:main"
 where = ["."]
 include = ["anti_ai_hacker*"]
 
+[tool.setuptools.package-data]
+anti_ai_hacker = ["data/dynamic_patterns/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

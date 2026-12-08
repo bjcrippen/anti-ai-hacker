@@ -6,6 +6,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from anti_ai_hacker.defender.features import extract_features
+from anti_ai_hacker.defender.overrides import merge_config
 from anti_ai_hacker.defender.rules import RuleConfig, evaluate_heuristics
 from anti_ai_hacker.models import Classification, TrafficSample, Verdict
 
@@ -79,7 +80,8 @@ class Defender:
     """Monitor and classify traffic as legitimate vs attack-like."""
 
     def __init__(self, config: RuleConfig | None = None) -> None:
-        self.config = config or RuleConfig()
+        # Merge optional runtime overrides (update-bot applied markers).
+        self.config = merge_config(config) if config is None else config
         self.model = AnomalyModel()
         self._recent_timestamps: deque[int] = deque()
 
