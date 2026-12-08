@@ -16,7 +16,16 @@ a = Analysis(
     [str(root / "anti_ai_hacker" / "win_app.py")],
     pathex=[str(root)],
     binaries=[],
-    datas=[],
+    datas=[
+        (
+            str(root / "anti_ai_hacker" / "data" / "live_signatures"),
+            "anti_ai_hacker/data/live_signatures",
+        ),
+        (
+            str(root / "anti_ai_hacker" / "data" / "dynamic_patterns"),
+            "anti_ai_hacker/data/dynamic_patterns",
+        ),
+    ],
     hiddenimports=[
         "anti_ai_hacker",
         "anti_ai_hacker.ui",
@@ -25,6 +34,7 @@ a = Analysis(
         "anti_ai_hacker.ui.autostart",
         "anti_ai_hacker.ui.monitor",
         "anti_ai_hacker.ui.live_monitor",
+        "anti_ai_hacker.ui.live_signatures",
         "anti_ai_hacker.ui.live_settings",
         "anti_ai_hacker.ui.icon_factory",
         "anti_ai_hacker.ui.status_store",

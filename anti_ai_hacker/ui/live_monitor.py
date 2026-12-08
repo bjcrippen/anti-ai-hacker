@@ -3,8 +3,9 @@ Background LIVE host-signal monitor (detection + surface only).
 
 Distinct from EvalMonitor's synthetic lab loop. Watches pragmatic signals
 relevant to AI-driven tooling: suspicious process names / agent CLIs,
-mtime changes under a few sensitive directories, and local LLM / API
-network indicators. No auto-remediation.
+mtime changes under a few sensitive directories, named file IOC markers,
+and local LLM / API network indicators. Markers load from offline
+``data/live_signatures`` packs plus a built-in baseline. No auto-remediation.
 """
 
 from __future__ import annotations
@@ -20,64 +21,46 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from anti_ai_hacker.ui.live_settings import is_live_monitor_enabled
+from anti_ai_hacker.ui.live_signatures import (
+    LiveSignatureSet,
+    clear_live_signature_cache,
+    default_live_signatures,
+)
 from anti_ai_hacker.ui.status_store import StatusStore
 
-# Agent / local-LLM CLI names (case-insensitive substrings). Avoid flagging
-# generic IDE names like bare "cursor" — too noisy for this project's users.
-SUSPICIOUS_PROCESS_MARKERS: tuple[str, ...] = (
-    "ollama",
-    "lmstudio",
-    "lm-studio",
-    "aider",
-    "autogpt",
-    "auto-gpt",
-    "babyagi",
-    "open-interpreter",
-    "openinterpreter",
-    "gpt4all",
-    "text-generation-webui",
-    "koboldcpp",
-    "sillytavern",
-    "litellm",
-    "crewai",
-    "langchain",
-    "claude-code",
-    "claude_code",
-    "gemini-cli",
-    "openai",
-    "anthropic",
-    "continue-server",
-    "cursor-agent",
-    "codex",
-)
+# Back-compat aliases for tests / importers (resolved from offline packs).
+def _sigs() -> LiveSignatureSet:
+    return default_live_signatures()
 
-# Skip our own process tree labels.
+
+def _process_markers() -> tuple[str, ...]:
+    return _sigs().all_process_markers
+
+
+SUSPICIOUS_PROCESS_MARKERS: tuple[str, ...] = ()  # populated at import via refresh
 SELF_PROCESS_MARKERS: tuple[str, ...] = (
     "antiaihacker",
     "anti_ai_hacker",
     "anti-ai-hacker",
 )
+SUSPICIOUS_LISTEN_PORTS: frozenset[int] = frozenset()
+LLM_API_HOST_MARKERS: tuple[str, ...] = ()
 
-# Local LLM / agent ports commonly bound by tooling.
-SUSPICIOUS_LISTEN_PORTS: frozenset[int] = frozenset(
-    {
-        11434,  # ollama
-        1234,  # LM Studio default
-        7860,  # Gradio UIs
-        5000,
-        5001,
-        8080,
-    }
-)
 
-LLM_API_HOST_MARKERS: tuple[str, ...] = (
-    "api.openai.com",
-    "api.anthropic.com",
-    "generativelanguage.googleapis.com",
-    "api.cohere.ai",
-    "api.groq.com",
-    "api.mistral.ai",
-)
+def refresh_marker_aliases() -> LiveSignatureSet:
+    """Reload packs and refresh module-level alias tuples."""
+    clear_live_signature_cache()
+    sigs = default_live_signatures()
+    global SUSPICIOUS_PROCESS_MARKERS, SUSPICIOUS_LISTEN_PORTS, LLM_API_HOST_MARKERS
+    SUSPICIOUS_PROCESS_MARKERS = sigs.all_process_markers
+    SUSPICIOUS_LISTEN_PORTS = frozenset(sigs.ports_ai | sigs.ports_noisy_require_process)
+    LLM_API_HOST_MARKERS = tuple(
+        dict.fromkeys((*sigs.hosts_malicious_agent, *sigs.hosts_inventory))
+    )
+    return sigs
+
+
+refresh_marker_aliases()
 
 
 @dataclass(frozen=True)
@@ -108,9 +91,104 @@ def default_sensitive_dirs() -> list[Path]:
         if roaming:
             dirs.append(Path(roaming) / "Microsoft" / "Credentials")
             dirs.append(Path(roaming) / "gnupg")
+            dirs.append(
+                Path(roaming)
+                / "Microsoft"
+                / "Windows"
+                / "Start Menu"
+                / "Programs"
+                / "Startup"
+            )
+        program_data = os.environ.get("PROGRAMDATA", r"C:\ProgramData")
+        dirs.append(Path(program_data) / "info")
     else:
         dirs.append(home / ".gnupg")
+        dirs.append(home / ".config" / "autostart")
     return dirs
+
+
+def _ioc_candidate_dirs() -> list[Path]:
+    home = Path.home()
+    candidates_dirs: list[Path] = []
+    if sys.platform.startswith("win"):
+        temp = os.environ.get("TEMP") or os.environ.get("TMP")
+        if temp:
+            candidates_dirs.append(Path(temp))
+        win_temp = Path(r"C:\Windows\Temp")
+        if win_temp not in candidates_dirs:
+            candidates_dirs.append(win_temp)
+        public = Path(os.environ.get("PUBLIC", r"C:\Users\Public"))
+        candidates_dirs.append(public)
+        roaming = os.environ.get("APPDATA")
+        if roaming:
+            candidates_dirs.append(
+                Path(roaming)
+                / "Microsoft"
+                / "Windows"
+                / "Start Menu"
+                / "Programs"
+                / "Startup"
+            )
+        program_data = os.environ.get("PROGRAMDATA", r"C:\ProgramData")
+        candidates_dirs.append(Path(program_data) / "info")
+        candidates_dirs.append(Path(program_data))
+    else:
+        candidates_dirs.extend([Path("/tmp"), home / ".config" / "autostart", home])
+    return candidates_dirs
+
+
+def _matches_file_prefix(name: str, sigs: LiveSignatureSet) -> bool:
+    lowered = name.lower()
+    prefixes = sigs.file_prefix_markers
+    if not prefixes or not any(lowered.startswith(prefix) for prefix in prefixes):
+        return False
+    exts = sigs.file_prefix_markers_extensions
+    if not exts:
+        return True
+    return any(lowered.endswith(ext) for ext in exts)
+
+
+def default_ioc_file_paths(
+    signatures: LiveSignatureSet | None = None,
+) -> list[Path]:
+    """Concrete file paths to poll for named AI-malware IOCs (not whole TEMP trees)."""
+    sigs = signatures or _sigs()
+    names = list(sigs.file_name_markers) + list(sigs.file_name_markers_medium)
+    paths: list[Path] = []
+    home = Path.home()
+    candidates_dirs = _ioc_candidate_dirs()
+    for directory in candidates_dirs:
+        for name in names:
+            paths.append(directory / name)
+        # Shallow prefix scan for ARTEX-style artx_/zz* staging names.
+        if sigs.file_prefix_markers:
+            try:
+                if directory.is_dir():
+                    for child in list(directory.iterdir())[:120]:
+                        if child.is_file() and _matches_file_prefix(child.name, sigs):
+                            paths.append(child)
+            except OSError:
+                pass
+    # Optional well-known MCP/agent manifests under home (basename alone is too noisy).
+    for substr in sigs.file_path_substr_markers:
+        paths.append(home / substr.replace("/", os.sep))
+        paths.append(home / ".cursor" / substr.replace("/", os.sep))
+    return paths
+
+
+def snapshot_ioc_files(
+    paths: Iterable[Path] | None = None,
+    *,
+    signatures: LiveSignatureSet | None = None,
+) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for path in paths if paths is not None else default_ioc_file_paths(signatures):
+        try:
+            if path.is_file():
+                out[str(path)] = path.stat().st_mtime
+        except OSError:
+            continue
+    return out
 
 
 def list_process_commands() -> list[str]:
@@ -137,6 +215,28 @@ def _list_processes_windows() -> list[str]:
         parts = [p.strip().strip('"') for p in raw.split(",")]
         if parts:
             lines.append(parts[0].lower())
+    # Prefer wmic/CIM cmdline when available for host/combo heuristics.
+    try:
+        completed = subprocess.run(
+            [
+                "wmic",
+                "process",
+                "get",
+                "CommandLine",
+                "/format:list",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        for raw in completed.stdout.splitlines():
+            if raw.lower().startswith("commandline="):
+                value = raw.split("=", 1)[1].strip().lower()
+                if value:
+                    lines.append(value)
+    except (OSError, subprocess.SubprocessError):
+        pass
     return lines
 
 
@@ -166,7 +266,10 @@ def _list_processes_posix() -> list[str]:
 
 def scan_suspicious_processes(
     commands: Iterable[str] | None = None,
+    *,
+    signatures: LiveSignatureSet | None = None,
 ) -> list[LiveFinding]:
+    sigs = signatures or _sigs()
     cmds = list(commands if commands is not None else list_process_commands())
     findings: list[LiveFinding] = []
     seen: set[str] = set()
@@ -174,22 +277,108 @@ def scan_suspicious_processes(
         lowered = cmd.lower()
         if any(self_m in lowered for self_m in SELF_PROCESS_MARKERS):
             continue
-        for marker in SUSPICIOUS_PROCESS_MARKERS:
+        for marker in sigs.all_process_markers:
             if marker in lowered:
                 key = f"process:{marker}"
                 if key in seen:
                     break
                 seen.add(key)
+                severity = sigs.process_severity(marker)
                 short = cmd if len(cmd) <= 120 else cmd[:117] + "..."
                 findings.append(
                     LiveFinding(
                         category="process",
-                        detail=f"suspicious AI/agent process match '{marker}': {short}",
+                        detail=(
+                            f"{severity} process match '{marker}': {short}"
+                        ),
                         source=marker,
                     )
                 )
                 break
+        findings.extend(_scan_script_host_llm_combo(lowered, sigs, seen))
+        findings.extend(_scan_user_agent_markers(lowered, sigs, seen))
+        findings.extend(_scan_intent_id_combo(lowered, sigs, seen))
     return findings
+
+
+def _scan_script_host_llm_combo(
+    lowered: str,
+    sigs: LiveSignatureSet,
+    seen: set[str],
+) -> list[LiveFinding]:
+    if not any(host in lowered for host in sigs.script_host_markers):
+        return []
+    for host in sigs.script_host_llm_hosts:
+        if host in lowered:
+            key = f"combo:script_host_llm:{host}"
+            if key in seen:
+                return []
+            seen.add(key)
+            return [
+                LiveFinding(
+                    category="process",
+                    detail=(
+                        "script-host process references LLM API host "
+                        f"{host} (runtime AI-malware heuristic)"
+                    ),
+                    source=f"script_host+{host}",
+                )
+            ]
+    return []
+
+
+def _scan_user_agent_markers(
+    lowered: str,
+    sigs: LiveSignatureSet,
+    seen: set[str],
+) -> list[LiveFinding]:
+    findings: list[LiveFinding] = []
+    for ua in sigs.user_agent_markers:
+        if ua in lowered:
+            key = f"ua:{ua}"
+            if key in seen:
+                continue
+            seen.add(key)
+            findings.append(
+                LiveFinding(
+                    category="process",
+                    detail=f"malicious_agent user-agent/marker '{ua}' in cmdline",
+                    source=ua,
+                )
+            )
+    return findings
+
+
+def _scan_intent_id_combo(
+    lowered: str,
+    sigs: LiveSignatureSet,
+    seen: set[str],
+) -> list[LiveFinding]:
+    """Anchor∩intent-id shape (Wiz/Huntress) — avoids bare ``iNNNN`` false positives."""
+    anchors = sigs.intent_id_anchors
+    if not anchors:
+        return []
+    hit_anchor = next((a for a in anchors if a in lowered), None)
+    if not hit_anchor:
+        return []
+    match = sigs.intent_id_re().search(lowered)
+    if not match:
+        return []
+    intent = match.group(0).lower()
+    key = f"combo:intent_id:{hit_anchor}:{intent}"
+    if key in seen:
+        return []
+    seen.add(key)
+    return [
+        LiveFinding(
+            category="process",
+            detail=(
+                f"malicious_agent intent-id combo '{hit_anchor}'+'{intent}' "
+                "in cmdline (ARTEX/AOF heuristic)"
+            ),
+            source=f"intent:{hit_anchor}+{intent}",
+        )
+    ]
 
 
 def snapshot_sensitive_dirs(dirs: Iterable[Path] | None = None) -> dict[str, float]:
@@ -216,46 +405,107 @@ def snapshot_sensitive_dirs(dirs: Iterable[Path] | None = None) -> dict[str, flo
     return out
 
 
+def _path_basename(path: str) -> str:
+    """Basename that tolerates Windows paths when running tests on POSIX."""
+    normalized = path.replace("\\", "/")
+    return Path(normalized).name.lower()
+
+
+def _is_high_file_ioc(path: str, name: str, sigs: LiveSignatureSet) -> bool:
+    if name in {n.lower() for n in sigs.file_name_markers}:
+        return True
+    if _matches_file_prefix(name, sigs):
+        return True
+    lowered_path = path.lower().replace("\\", "/")
+    return any(substr in lowered_path for substr in sigs.file_path_substr_markers)
+
+
 def diff_file_snapshots(
     previous: dict[str, float],
     current: dict[str, float],
+    *,
+    signatures: LiveSignatureSet | None = None,
 ) -> list[LiveFinding]:
+    sigs = signatures or _sigs()
+    medium = {name.lower() for name in sigs.file_name_markers_medium}
     findings: list[LiveFinding] = []
     for path, mtime in current.items():
+        name = _path_basename(path)
         if path not in previous:
-            findings.append(
-                LiveFinding(
-                    category="file",
-                    detail=f"new path under sensitive watch: {path}",
-                    source=path,
+            if _is_high_file_ioc(path, name, sigs):
+                findings.append(
+                    LiveFinding(
+                        category="file",
+                        detail=f"AI-malware file IOC appeared: {path}",
+                        source=name,
+                    )
                 )
-            )
+            elif name in medium and "programdata" in path.lower().replace("/", "\\"):
+                findings.append(
+                    LiveFinding(
+                        category="file",
+                        detail=f"medium file IOC under ProgramData watch: {path}",
+                        source=name,
+                    )
+                )
+            else:
+                findings.append(
+                    LiveFinding(
+                        category="file",
+                        detail=f"new path under sensitive watch: {path}",
+                        source=path,
+                    )
+                )
         elif mtime > previous[path] + 0.01:
-            findings.append(
-                LiveFinding(
-                    category="file",
-                    detail=f"mtime change under sensitive watch: {path}",
-                    source=path,
+            if _is_high_file_ioc(path, name, sigs):
+                findings.append(
+                    LiveFinding(
+                        category="file",
+                        detail=f"AI-malware file IOC mtime change: {path}",
+                        source=name,
+                    )
                 )
-            )
+            else:
+                findings.append(
+                    LiveFinding(
+                        category="file",
+                        detail=f"mtime change under sensitive watch: {path}",
+                        source=path,
+                    )
+                )
     return findings
 
 
-_PORT_RE = re.compile(r":(\d+)\s")
+_PORT_RE = re.compile(r"(?P<addr>\d+\.\d+\.\d+\.\d+|\[::\]|::|\[::1\]|::1|0\.0\.0\.0|127\.0\.0\.1):(?P<port>\d+)\b", re.I)
+_PORT_RE_SIMPLE = re.compile(r":(\d+)\s")
 
 
-def scan_network_indicators() -> list[LiveFinding]:
+def scan_network_indicators(
+    *,
+    signatures: LiveSignatureSet | None = None,
+    process_commands: Iterable[str] | None = None,
+) -> list[LiveFinding]:
     """Pragmatic network signals: local listen ports + cmdline API host markers."""
+    sigs = signatures or _sigs()
     findings: list[LiveFinding] = []
-    findings.extend(_scan_listen_ports())
-    # Cmdline host markers piggy-back on process list (cheap, cross-platform).
-    for cmd in list_process_commands():
-        for host in LLM_API_HOST_MARKERS:
-            if host in cmd:
+    cmds = list(process_commands) if process_commands is not None else list_process_commands()
+    process_hit = _commands_match_process_markers(cmds, sigs)
+    findings.extend(_scan_listen_ports(sigs=sigs, process_hit=process_hit))
+    seen_hosts: set[str] = set()
+    for cmd in cmds:
+        lowered = cmd.lower()
+        for host in (*sigs.hosts_malicious_agent, *sigs.hosts_inventory):
+            if host in lowered:
+                if host in seen_hosts:
+                    break
+                seen_hosts.add(host)
+                severity = sigs.host_severity(host)
                 findings.append(
                     LiveFinding(
                         category="network",
-                        detail=f"process cmdline references LLM API host {host}",
+                        detail=(
+                            f"process cmdline references {severity} host {host}"
+                        ),
                         source=host,
                     )
                 )
@@ -263,7 +513,24 @@ def scan_network_indicators() -> list[LiveFinding]:
     return findings
 
 
-def _scan_listen_ports() -> list[LiveFinding]:
+def _commands_match_process_markers(
+    commands: Iterable[str],
+    sigs: LiveSignatureSet,
+) -> bool:
+    for cmd in commands:
+        lowered = cmd.lower()
+        if any(self_m in lowered for self_m in SELF_PROCESS_MARKERS):
+            continue
+        if any(marker in lowered for marker in sigs.all_process_markers):
+            return True
+    return False
+
+
+def _scan_listen_ports(
+    *,
+    sigs: LiveSignatureSet,
+    process_hit: bool,
+) -> list[LiveFinding]:
     findings: list[LiveFinding] = []
     try:
         if sys.platform.startswith("win"):
@@ -276,7 +543,6 @@ def _scan_listen_ports() -> list[LiveFinding]:
             )
             text = completed.stdout
         else:
-            # Prefer ss; fall back to netstat.
             completed = subprocess.run(
                 ["ss", "-lntu"],
                 capture_output=True,
@@ -300,21 +566,67 @@ def _scan_listen_ports() -> list[LiveFinding]:
     for line in text.splitlines():
         lower = line.lower()
         if "listen" not in lower and "listening" not in lower:
-            # ss output may omit the word; still parse :port near local address.
             if not sys.platform.startswith("win") and ":" not in line:
                 continue
-        for match in _PORT_RE.finditer(line + " "):
-            port = int(match.group(1))
-            if port in SUSPICIOUS_LISTEN_PORTS and port not in seen_ports:
+        matched = False
+        for match in _PORT_RE.finditer(line):
+            port = int(match.group("port"))
+            addr = match.group("addr").strip("[]").lower()
+            if port in seen_ports:
+                continue
+            finding = _port_finding(port, addr, sigs, process_hit)
+            if finding:
                 seen_ports.add(port)
-                findings.append(
-                    LiveFinding(
-                        category="network",
-                        detail=f"listening on AI-tooling port {port}",
-                        source=str(port),
-                    )
-                )
+                findings.append(finding)
+                matched = True
+        if matched:
+            continue
+        for match in _PORT_RE_SIMPLE.finditer(line + " "):
+            port = int(match.group(1))
+            if port in seen_ports:
+                continue
+            finding = _port_finding(port, "", sigs, process_hit)
+            if finding:
+                seen_ports.add(port)
+                findings.append(finding)
     return findings
+
+
+def _is_non_loopback(addr: str) -> bool:
+    if not addr:
+        return False
+    if addr in {"127.0.0.1", "::1", "localhost"}:
+        return False
+    if addr in {"0.0.0.0", "::", "*"}:
+        return True
+    if addr.startswith("127."):
+        return False
+    return True
+
+
+def _port_finding(
+    port: int,
+    addr: str,
+    sigs: LiveSignatureSet,
+    process_hit: bool,
+) -> LiveFinding | None:
+    if port in sigs.ports_ai:
+        exposed = _is_non_loopback(addr)
+        detail = f"listening on AI-tooling port {port}"
+        if exposed:
+            detail += f" (non-loopback bind {addr or 'unknown'} — elevated exposure)"
+        return LiveFinding(category="network", detail=detail, source=str(port))
+    if port in sigs.ports_noisy_require_process:
+        if not process_hit:
+            return None
+        return LiveFinding(
+            category="network",
+            detail=(
+                f"listening on noisy port {port} with concurrent AI/agent process"
+            ),
+            source=str(port),
+        )
+    return None
 
 
 class LiveThreatMonitor:
@@ -329,17 +641,22 @@ class LiveThreatMonitor:
         file_snapshotter: FileSnapshotter | None = None,
         network_scanner: NetworkScanner | None = None,
         enabled_getter: Callable[[], bool] | None = None,
+        signatures: LiveSignatureSet | None = None,
     ) -> None:
         self.store = store
         self.interval_sec = interval_sec
         self._process_lister = process_lister or list_process_commands
         self._file_snapshotter = file_snapshotter or snapshot_sensitive_dirs
-        self._network_scanner = network_scanner or scan_network_indicators
+        self._network_scanner = network_scanner
         self._enabled_getter = enabled_getter or is_live_monitor_enabled
+        self._signatures = signatures
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._prev_files: dict[str, float] | None = None
         self._reported: set[str] = set()
+
+    def _active_signatures(self) -> LiveSignatureSet:
+        return self._signatures or _sigs()
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -347,10 +664,12 @@ class LiveThreatMonitor:
         self._stop.clear()
         enabled = self._enabled_getter()
         self.store.set_live_enabled(enabled)
+        packs = ",".join(self._active_signatures().pack_ids)
         if enabled:
             self.store.add_event(
                 "live_info",
-                "Live Threat Monitor enabled (default ON) — detection only, no auto-remediation",
+                "Live Threat Monitor enabled (default ON) — detection only, "
+                f"no auto-remediation; packs={packs}",
             )
         else:
             self.store.add_event("live_info", "Live Threat Monitor disabled")
@@ -379,22 +698,40 @@ class LiveThreatMonitor:
             self.store.set_live_enabled(False)
             return []
         self.store.set_live_enabled(True)
+        sigs = self._active_signatures()
         findings: list[LiveFinding] = []
+        commands: list[str] = []
         try:
-            findings.extend(scan_suspicious_processes(self._process_lister()))
+            commands = list(self._process_lister())
+            findings.extend(scan_suspicious_processes(commands, signatures=sigs))
         except Exception as exc:  # noqa: BLE001 — UI resilience
             self.store.add_event("error", f"live process scan failed: {exc}")
         try:
             current = self._file_snapshotter()
+            # Named IOC paths (TEMP/Startup/ProgramData targets) without watching
+            # entire temp trees.
+            if self._file_snapshotter is snapshot_sensitive_dirs:
+                current = {**current, **snapshot_ioc_files(signatures=sigs)}
             if self._prev_files is None:
                 self._prev_files = current
             else:
-                findings.extend(diff_file_snapshots(self._prev_files, current))
+                findings.extend(
+                    diff_file_snapshots(
+                        self._prev_files, current, signatures=sigs
+                    )
+                )
                 self._prev_files = current
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"live file scan failed: {exc}")
         try:
-            findings.extend(self._network_scanner())
+            if self._network_scanner is not None:
+                findings.extend(self._network_scanner())
+            else:
+                findings.extend(
+                    scan_network_indicators(
+                        signatures=sigs, process_commands=commands
+                    )
+                )
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"live network scan failed: {exc}")
 

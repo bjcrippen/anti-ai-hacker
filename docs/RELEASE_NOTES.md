@@ -1,5 +1,47 @@
 # Release notes
 
+## 0.1.10 — Daily ARTEX / AOF signature pack
+
+**Reason for this update:** incorporate the daily community AI threat research findings into the LiveThreatMonitor offline signature packs (2026-12-08 America/Los_Angeles 5 PM build, early-authorized).
+
+- New pack `anti_ai_hacker/data/live_signatures/artex_aof_pack_v1.json` stacked on the 0.1.9 community pack.
+- ARTEX host markers: `artx_` / `zz*` file prefixes, UA substrings (`artex-auth-pentest`, `artex-verify-i`, …), intent-id combo (`anchor ∩ iNNNN`).
+- Widens shadow-AI inventory (OpenClaw `:18789`, Splunk/MSFT local-LLM process names) and AOF malicious-agent process names (`cairn`, webshell/C2 name markers from FBI PSA).
+- Well-known MCP/agent path substr watches; legitimate LLM API hosts remain inventory-only (never `hosts_malicious_agent`).
+- Packaging DisplayVersion / `__version__`: **0.1.10**.
+
+### Source attribution (today’s research set)
+
+**Top P0 (coded):**
+- **SRC-HUNTRESS-ARTEX** — Huntress, “Detecting ARTeX Intrusions” (2026-12-07) — https://www.huntress.com/blog/detecting-artex-intrusions
+- **SRC-FBI-PSA-SI** — FBI IC3 PSA I-120526-PSA (2026-12-05) — https://www.ic3.gov/PSA/2026/PSA261205
+- **SRC-FBI-ARTEX-FLASH** — FBI IC3 FLASH-20261113-001 (2026-11-13) — https://www.ic3.gov/CSA/2026/261113.pdf
+
+**Also coded (detection_list_addition / patterns support):**
+- **SRC-CISA-AOF** — CISA alert on agentic offensive frameworks (2026-11-30) — https://www.cisa.gov/news-events/alerts/2026/11/30/defending-against-malicious-use-agentic-offensive-frameworks *(framework process names; burst heuristic deferred)*
+- **SRC-GTIG-ARTEX-FRIENDS** — Google Threat Intelligence / Mandiant blog — https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks
+- **SRC-WIZ-INTENT-IDS** — Wiz Research — https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn
+- **SRC-STRAND-ARTEX** — Strand Intelligence — https://strandintelligence.com/blog/anatomy-of-artex-infrastructure-indicators-and-implications *(host path/name markers; favicon/realm → deferred skip_nids)*
+- **SRC-MSFT-MACOS-AI-HUNT** — Microsoft Tech Community (MDE macOS local AI hunt) — https://techcommunity.microsoft.com/blog/coreinfrastructureandsecurityblog/hunting-local-ai-tools-on-macos-with-microsoft-defender-for-endpoint/4536965
+- **SRC-SPLUNK-LOCAL-LLM** — Splunk security_content detection — https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_local_llm_framework_execution.yml
+- **SRC-UHLMANN-MDE-SHADOW-AI** — David Uhlmann blog (2026-12-03) — https://daviduhlmann.cloud/blog/tracking-shadow-ai-with-microsoft-defender-for-endpoint/ *(process widen; MDE table deferred)*
+- **SRC-BAWBEL-SCANNER** — bawbel/scanner + AVE project — https://github.com/bawbel/scanner *(`.well-known/mcp.json` path markers; full scanner deferred)*
+- **SRC-REDDIT-LLM-HONEYPOT** — r/ollama discussion (probe paths / well-known manifests) — https://www.reddit.com/r/ollama/comments/1sff7i0/30_days_of_an_llm_honeypot/
+
+**Deferred this build (tagged, not coded into runtime packs):**
+- **SRC-SPLUNK-PROMPTFLUX** — Splunk story — https://research.splunk.com/stories/promptflux/ — covered by prior GTIG/DFIR encodings; combo already in 0.1.9
+- **SRC-AVE-STANDARD** — https://github.com/bawbel/ave / https://aveproject.org — `taxonomy_tag_only`
+- **SRC-AGENTSEAL** — https://github.com/AgentSeal/agentseal — `commercial_eval_only` (FSL)
+- **SRC-NIST-COSIS** — https://csrc.nist.gov/projects/cosis — `taxonomy_tag_only`
+
+## 0.1.9 — Offline live signature pack
+
+- LiveThreatMonitor loads curated offline packs from `anti_ai_hacker/data/live_signatures/` (merged with the 0.1.8 built-in baseline).
+- Widens process/port/host coverage for shadow-AI inventory vs malicious-agent severity (community-derived; legitimate LLM APIs stay inventory-only, not a blocklist).
+- Adds named file IOC watches (e.g. `thinking_robot_log.txt`), script-host∩LLM-API combo heuristic, non-loopback AI-port exposure elevation, and noisy-port gating (5000/8080/5001 require a concurrent AI/agent process).
+- Seeds `data/dynamic_patterns/` with inert eval fixtures (prompt-injection / jailbreak / markdown-exfil shapes).
+- Packaging DisplayVersion / `__version__`: **0.1.9**.
+
 ## 0.1.8 — Live Threat Monitor
 
 - **Live Threat Monitor** runs in the tray (default **ON**, toggle from the tray menu).

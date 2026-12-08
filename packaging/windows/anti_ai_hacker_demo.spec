@@ -16,6 +16,18 @@ datas = []
 for asset in (png_path, tray_path, icon_path):
     if asset and Path(asset).is_file():
         datas.append((str(asset), "."))
+datas.append(
+    (
+        str(root / "anti_ai_hacker" / "data" / "live_signatures"),
+        "anti_ai_hacker/data/live_signatures",
+    )
+)
+datas.append(
+    (
+        str(root / "anti_ai_hacker" / "data" / "dynamic_patterns"),
+        "anti_ai_hacker/data/dynamic_patterns",
+    )
+)
 
 a = Analysis(
     [str(root / "anti_ai_hacker" / "win_app.py")],
@@ -31,6 +43,7 @@ a = Analysis(
         "anti_ai_hacker.ui.autostart",
         "anti_ai_hacker.ui.monitor",
         "anti_ai_hacker.ui.live_monitor",
+        "anti_ai_hacker.ui.live_signatures",
         "anti_ai_hacker.ui.live_settings",
         "anti_ai_hacker.ui.icon_factory",
         "anti_ai_hacker.ui.status_store",
