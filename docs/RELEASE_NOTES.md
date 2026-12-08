@@ -29,6 +29,15 @@
 
 **Still deferred:** NIDS favicon/realm/IPs; SQL Agent job enum; Cairn `f%03d`/`h%03d`/`proj_%03d`; behavioral burst; prompt-body scanners beyond existing eval fixtures.
 
+### Verification (build + simulation gap-fill)
+
+- **Unit tests:** `python3 -m pytest -q` → **35 passed** (recorded on PR #11 / gap-fill viability; not the later 0.1.10 “33 passed” count).
+- **Simulation verdict:** Prior full-corpus review was **PASSABLE** (`builtin_0_1_8` + `community_pack_v1` + `artex_aof_pack_v1`) with **0 MISS** on packed host signals and **2 non-blocking FPs** + **1 severity-label issue**. Gap-fill closed those recorded sim issues: `aider`⊂`raiderio`, bare `zz*` (`zz_notes.txt`), MCP well-known path malware wording → inventory.
+- **Caught (gap-fill confirmations):** token-boundary process match; `zz`+digit / Sophos `iNNNN_*.ps1`; MCP path as `shadow_ai_inventory`; noon markers (MMD console ports with malicious co-signal, Eye/Netskope/Sophos/S-RM UA+canary+path).
+- **Critical misses:** **none** reported for packed host signals in the pressure review that this release closes.
+- **Expected coverage gaps (unchanged / deferred):** NIDS favicon/realm/IPs; SQL Agent job enum; Cairn naming shapes; behavioral burst; prompt-body scanners beyond existing eval fixtures.
+- Evidence: PR #11 viability (`35 passed`); project store `docs/signature-pack-simulation-pressure-review.md` + `internal/signature-gap-fill-0-1-11.md`; pack tests `test_fp_hygiene_aider_zz_and_mcp_inventory` / `test_gap_fill_canaries_and_console_ports`.
+
 ## 0.1.10 — Daily ARTEX / AOF signature pack
 
 **Reason for this update:** incorporate the daily community AI threat research findings into the LiveThreatMonitor offline signature packs (2026-12-08 America/Los_Angeles 5 PM build, early-authorized).
