@@ -75,6 +75,7 @@ class TrayApplication:
         self.status_window = StatusWindow(
             self.store,
             on_refresh_request=None if self.expired else self.monitor.run_once,
+            on_exit_request=self._on_exit,
             demo_mode=demo_mode,
             trial=self.trial,
         )
