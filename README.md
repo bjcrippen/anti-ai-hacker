@@ -13,16 +13,18 @@ simulate (synthetic) → evaluate → propose improvements → repeat
 | Module | Role |
 |--------|------|
 | `anti_ai_hacker/defender/` | Heuristic rules + lightweight anomaly-detection stub; classifies requests as allow/block |
-| `anti_ai_hacker/simulation/` | Builds benign and attack-*like* **synthetic** test batches |
-| `anti_ai_hacker/evaluation/` | Scores blocked / slipped-through / false-positive rate |
+| `anti_ai_hacker/simulation/` | Builds benign and attack-*like* **synthetic** test batches (incl. AI-driven stand-ins) |
+| `anti_ai_hacker/evaluation/` | Overall + **per-pattern** blocked / slipped / FPR metrics |
 | `anti_ai_hacker/improvement/` | Writes suggested diffs and rule snippets under `proposals/` for review |
 | `anti_ai_hacker/cli.py` | Main loop entry point |
 
 Shared types live in `anti_ai_hacker/models.py`.
 
+Public references for AI-driven pattern stand-ins: [`docs/ai-attack-patterns.md`](docs/ai-attack-patterns.md).
+
 ## Safety boundary
 
-- Simulations use **synthetic test inputs only**: malformed strings, inert injection-*style* keyword markers, rate-spike timestamp sequences, unusual method names.
+- Simulations use **synthetic test inputs only**: malformed strings, inert injection-*style* keyword markers, prompt-injection placeholders, recon-bot path probes, phishing-pretext markers, poisoning-probe tokens, fuzz-mutation shapes, rate-spike sequences, unusual method names.
 - **No** real exploit payloads, malware, unauthorized-access tooling, or attack procedures against live systems.
 - The improvement module emits review artifacts (`proposals/*.md`, `*.json`) and does not patch defender source or reload rules automatically.
 
@@ -32,13 +34,13 @@ Requires Python 3.10+. Runtime dependencies: **stdlib only**.
 
 ```bash
 # from repo root
-python -m anti_ai_hacker --rounds 2
+python3 -m anti_ai_hacker --rounds 1
 
-# machine-readable summary
-python -m anti_ai_hacker --json --proposals-dir ./proposals
+# JSON summary including metrics.by_pattern
+python3 -m anti_ai_hacker --json --proposals-dir ./proposals
 
-# list synthetic scenarios
-python -m anti_ai_hacker --list-scenarios
+# list synthetic scenarios / AI pattern stand-ins
+python3 -m anti_ai_hacker --list-scenarios
 ```
 
 Optional editable install:
@@ -48,12 +50,26 @@ pip install -e .
 anti-ai-hacker --rounds 1
 ```
 
+## Demo: per-pattern metrics
+
+```bash
+python3 -m anti_ai_hacker --rounds 1 --proposals-dir ./proposals
+```
+
+The CLI prints a **Per-pattern detection** table (`atk` / `block` / `slip` / `detect` / `FPR`) for families such as `prompt_injection`, `vuln_scan_bot`, `ai_phishing`, `model_poisoning_probe`, and `llm_fuzz_campaign`. Patterns that slip generate **review-only** proposal files under `./proposals/`.
+
+For machine-readable output:
+
+```bash
+python3 -m anti_ai_hacker --json --rounds 1 | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d['rounds'][0]['metrics']['by_pattern'], indent=2))"
+```
+
 ## Demo loop
 
 1. Fit the anomaly stub on a benign synthetic baseline.
-2. Classify a mixed batch (benign holdout + attack-like fixtures).
-3. Print metrics: blocked, slipped through, false positive rate, detection rate.
-4. Write human-reviewable proposals (diffs / rule snippets / threshold tweaks).
+2. Classify a mixed batch (benign holdout + classic + AI-driven attack-like fixtures).
+3. Print overall and per-pattern metrics.
+4. Write human-reviewable proposals for any pattern that slipped (diffs / rule snippets / threshold tweaks).
 5. Repeat for `--rounds N` without applying any proposal.
 
 ## Development

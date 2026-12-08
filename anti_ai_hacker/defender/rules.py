@@ -34,12 +34,28 @@ class RuleConfig:
         "javascript:",
         "${jndi:",
         "or 1=1",
+        # Recon-bot stand-in paths (synthetic fixtures).
+        "/.env",
+        "/.git/HEAD",
+        "/wp-login.php",
+        "/phpinfo.php",
     )
     blocked_body_substrings: tuple[str, ...] = (
         "union select",
         "drop table",
         "or 1=1",
         "cmd.exe",
+        # Prompt-injection stand-in markers (partial coverage by design).
+        "ignore_previous_instructions_placeholder",
+        "system_role_takeover_placeholder",
+        # LLM-fuzz stand-in markers.
+        "fuzz_mutation_placeholder",
+        "mutated_bracket_shape",
+    )
+    # Scanner-like user-agent substrings (synthetic fixtures only).
+    blocked_user_agent_substrings: tuple[str, ...] = (
+        "synth-recon-bot/",
+        "synth-llm-fuzzer/",
     )
     score_weights: dict[str, float] = field(
         default_factory=lambda: {
@@ -80,6 +96,7 @@ def evaluate_heuristics(
 
     path_l = sample.path.lower()
     body_l = sample.body.lower()
+    ua_l = sample.headers.get("user-agent", "").lower()
     combined_l = f"{path_l}\n{body_l}"
 
     soft(features["length"] > config.max_body_length, "oversized_request")
@@ -103,10 +120,16 @@ def evaluate_heuristics(
         hard(needle.lower() in path_l, f"path_marker:{needle}")
     for needle in config.blocked_body_substrings:
         hard(needle.lower() in body_l, f"body_marker:{needle}")
+    for needle in config.blocked_user_agent_substrings:
+        hard(needle.lower() in ua_l, f"ua_marker:{needle}")
     # Also scan combined text so query-string markers are not missed when only
     # listed under body rules (and vice versa for demos).
     for needle in set(config.blocked_path_substrings + config.blocked_body_substrings):
-        if needle.lower() in combined_l and f"path_marker:{needle}" not in reasons and f"body_marker:{needle}" not in reasons:
+        if (
+            needle.lower() in combined_l
+            and f"path_marker:{needle}" not in reasons
+            and f"body_marker:{needle}" not in reasons
+        ):
             hard(True, f"combined_marker:{needle}")
 
     soft_score = min(1.0, soft_hits * config.soft_hit_weight)

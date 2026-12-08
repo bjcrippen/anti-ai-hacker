@@ -52,6 +52,27 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_pattern_table(metrics) -> None:
+    print("  Per-pattern detection:")
+    print(
+        f"    {'pattern':<28} {'atk':>4} {'block':>5} {'slip':>4} {'detect':>8} {'FPR':>7}"
+    )
+    for p in metrics.by_pattern:
+        if p.attack_like == 0 and p.false_positives == 0 and p.pattern == "benign":
+            # Still show benign FPR row briefly.
+            print(
+                f"    {p.pattern:<28} {p.attack_like:>4} {p.blocked_attack_like:>5} "
+                f"{p.slipped_through:>4} {p.detection_rate:>7.0%} {p.false_positive_rate:>7.0%}"
+            )
+            continue
+        if p.attack_like == 0 and p.false_positives == 0:
+            continue
+        print(
+            f"    {p.pattern:<28} {p.attack_like:>4} {p.blocked_attack_like:>5} "
+            f"{p.slipped_through:>4} {p.detection_rate:>7.0%} {p.false_positive_rate:>7.0%}"
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -69,7 +90,11 @@ def main(argv: list[str] | None = None) -> int:
 
     for result in loop.run(rounds=args.rounds):
         metrics = result.metrics
-        proposals = proposer.propose(metrics, round_index=result.round_index)
+        proposals = proposer.propose(
+            metrics,
+            samples_by_id=result.samples_by_id,
+            round_index=result.round_index,
+        )
         round_info = {
             "round": result.round_index,
             "batch": result.batch_name,
@@ -94,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"FPR={metrics.false_positive_rate:.2%}  "
                 f"detection={metrics.detection_rate:.2%}"
             )
+            _print_pattern_table(metrics)
             print("  Proposals (NOT applied):")
             for p in proposals:
                 print(f"    - {p.title}")

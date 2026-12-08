@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from anti_ai_hacker.defender.core import Defender
 from anti_ai_hacker.evaluation.metrics import score_classifications
-from anti_ai_hacker.models import EvaluationMetrics
+from anti_ai_hacker.models import EvaluationMetrics, TrafficSample
 from anti_ai_hacker.simulation.harness import SimulationBatch, SimulationHarness
 
 
@@ -15,6 +15,7 @@ class RoundResult:
     round_index: int
     metrics: EvaluationMetrics
     batch_name: str
+    samples_by_id: dict[str, TrafficSample]
 
 
 class EvaluationLoop:
@@ -39,6 +40,7 @@ class EvaluationLoop:
             round_index=round_index,
             metrics=metrics,
             batch_name=batch.name,
+            samples_by_id={s.sample_id: s for s in batch.mixed},
         )
 
     def run(self, rounds: int = 1) -> list[RoundResult]:

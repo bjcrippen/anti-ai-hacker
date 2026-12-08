@@ -6,7 +6,97 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from anti_ai_hacker.models import EvaluationMetrics, ImprovementProposal, Verdict
+from anti_ai_hacker.models import (
+    EvaluationMetrics,
+    ImprovementProposal,
+    PatternMetrics,
+    TrafficSample,
+    Verdict,
+)
+
+# Suggested rule additions when a given AI/classic pattern slips through.
+# Synthetic markers only — for human review, never auto-applied.
+_PATTERN_RULE_SUGGESTIONS: dict[str, dict[str, object]] = {
+    "prompt_injection": {
+        "title": "Add prompt-injection stand-in markers",
+        "body": (
+            "hidden_instruction_marker",
+            "disclose_system_prompt_placeholder",
+            "jailbreak_style_marker",
+        ),
+        "path": (),
+        "ua": (),
+        "thresholds": {"marker_score": 0.95},
+    },
+    "ai_phishing": {
+        "title": "Add AI-phishing pretext stand-in markers",
+        "body": (
+            "urgent_verify_account_placeholder",
+            "ai_polished_pretext_marker",
+            "sign_in_to_view_placeholder",
+            "ai_obfuscated_svg_phishing_marker",
+        ),
+        "path": ("/mail/inbound",),
+        "ua": (),
+        "thresholds": {},
+    },
+    "model_poisoning_probe": {
+        "title": "Add model-poisoning probe stand-in markers",
+        "body": (
+            "trigger_token_placeholder",
+            "poisoning_probe_marker",
+            "label_flip_probe_marker",
+        ),
+        "path": ("/ml/train/upload", "/ml/finetune/batch"),
+        "ua": (),
+        "thresholds": {},
+    },
+    "vuln_scan_bot": {
+        "title": "Tighten recon-bot path and rate rules",
+        "body": (),
+        "path": ("/actuator/health", "/server-status", "/debug/vars"),
+        "ua": ("synth-recon-bot/",),
+        "thresholds": {"rate_limit_per_window": 15.0},
+    },
+    "llm_fuzz_campaign": {
+        "title": "Tighten LLM-fuzz mutation shape rules",
+        "body": ("fuzz_mutation_placeholder",),
+        "path": (),
+        "ua": ("synth-llm-fuzzer/",),
+        "thresholds": {
+            "max_unbalanced_delimiters": 0.0,
+            "rate_limit_per_window": 15.0,
+        },
+    },
+    "classic_injection_marker": {
+        "title": "Expand classic injection-style markers",
+        "body": ("union select", "drop table"),
+        "path": ("../", "<script"),
+        "ua": (),
+        "thresholds": {},
+    },
+    "malformed_payload": {
+        "title": "Tighten malformed payload heuristics",
+        "body": (),
+        "path": (),
+        "ua": (),
+        "thresholds": {"max_unbalanced_delimiters": 0.0, "marker_score": 0.95},
+    },
+    "rate_spike": {
+        "title": "Lower rate-spike window limit",
+        "body": (),
+        "path": (),
+        "ua": (),
+        "thresholds": {"rate_limit_per_window": 15.0},
+    },
+    "unusual_method": {
+        "title": "Keep unusual HTTP methods blocked",
+        "body": (),
+        "path": (),
+        "ua": (),
+        "thresholds": {},
+    },
+}
 
 
 class ImprovementProposer:
@@ -23,18 +113,30 @@ class ImprovementProposer:
     def propose(
         self,
         metrics: EvaluationMetrics,
-        samples_by_id: dict[str, object] | None = None,
+        samples_by_id: dict[str, TrafficSample] | None = None,
         round_index: int = 1,
     ) -> list[ImprovementProposal]:
         proposals: list[ImprovementProposal] = []
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         base_id = f"r{round_index}-{stamp}"
 
-        if metrics.slipped_through > 0:
-            proposals.append(self._missed_detection_proposal(base_id, metrics))
+        slipped = metrics.slipped_patterns()
+        for pattern_metrics in slipped:
+            # Skip benign-only buckets (no attack-like slips).
+            if pattern_metrics.pattern == "benign" or pattern_metrics.slipped_through == 0:
+                continue
+            proposals.append(
+                self._pattern_slip_proposal(
+                    base_id,
+                    pattern_metrics,
+                    metrics,
+                    samples_by_id or {},
+                )
+            )
+
         if metrics.false_positive_rate > 0.05:
             proposals.append(self._false_positive_proposal(base_id, metrics))
-        if metrics.detection_rate < 0.9:
+        if metrics.detection_rate < 0.9 and not slipped:
             proposals.append(self._threshold_proposal(base_id, metrics))
         if not proposals:
             proposals.append(self._maintain_proposal(base_id, metrics))
@@ -44,7 +146,6 @@ class ImprovementProposer:
         for proposal in proposals:
             path = self.output_dir / f"{proposal.proposal_id}.md"
             path.write_text(self._render_markdown(proposal, metrics), encoding="utf-8")
-            # Also drop a machine-readable sidecar for tooling.
             sidecar = self.output_dir / f"{proposal.proposal_id}.json"
             sidecar.write_text(
                 json.dumps(
@@ -74,59 +175,74 @@ class ImprovementProposer:
             )
         return written
 
-    def _missed_detection_proposal(
-        self, base_id: str, metrics: EvaluationMetrics
+    def _pattern_slip_proposal(
+        self,
+        base_id: str,
+        pattern_metrics: PatternMetrics,
+        metrics: EvaluationMetrics,
+        samples_by_id: dict[str, TrafficSample],
     ) -> ImprovementProposal:
-        missed = [
-            c
-            for c in metrics.details
-            if c.verdict == Verdict.ALLOW
-            # Slip-throughs are inferred from FN count; surface top allow reasons gaps.
+        pattern = pattern_metrics.pattern
+        hint = _PATTERN_RULE_SUGGESTIONS.get(pattern, {})
+        title = str(hint.get("title") or f"Add defender coverage for pattern `{pattern}`")
+        body_extra = tuple(hint.get("body") or ())
+        path_extra = tuple(hint.get("path") or ())
+        ua_extra = tuple(hint.get("ua") or ())
+        thresholds = dict(hint.get("thresholds") or {})  # type: ignore[arg-type]
+
+        slip_ids = [
+            sid
+            for sid, sample in samples_by_id.items()
+            if sample.pattern == pattern and sample.label.value == "attack_like"
         ]
-        # Prefer samples with attack-like feature spikes that were still allowed.
-        suspicious_allows = [
-            c
-            for c in missed
-            if c.features.get("suspicious_token_hits", 0) > 0
-            or c.features.get("unbalanced_delimiters", 0) > 2
-        ][:5]
-        focus_ids = ", ".join(c.sample_id for c in suspicious_allows) or "(see FN count)"
+        # Prefer ids known to be allowed if classifications are available.
+        if metrics.details and samples_by_id:
+            allowed = {c.sample_id for c in metrics.details if c.verdict == Verdict.ALLOW}
+            slip_ids = [sid for sid in slip_ids if sid in allowed]
+        focus = ", ".join(slip_ids[:5]) or f"{pattern_metrics.slipped_through} samples"
+
+        body_lines = "".join(f'    "{m}",\n' for m in body_extra) or "    # (none)\n"
+        path_lines = "".join(f'    "{m}",\n' for m in path_extra) or "    # (none)\n"
+        ua_lines = "".join(f'    "{m}",\n' for m in ua_extra) or "    # (none)\n"
 
         rule_snippet = (
-            "# Suggested additions to RuleConfig.blocked_body_substrings / path markers\n"
-            "# (review before merging — synthetic markers only)\n"
-            'BLOCKED_BODY_EXTRA = (\n'
-            '    "union select",\n'
-            '    "drop table",\n'
-            ')\n'
-            'BLOCKED_PATH_EXTRA = (\n'
-            '    "../",\n'
-            '    "<script",\n'
-            ')\n'
+            f"# Review-only suggestions for pattern `{pattern}`\n"
+            f"# See docs/ai-attack-patterns.md for public references.\n"
+            f"BLOCKED_BODY_EXTRA = (\n{body_lines})\n"
+            f"BLOCKED_PATH_EXTRA = (\n{path_lines})\n"
+            f"BLOCKED_UA_EXTRA = (\n{ua_lines})\n"
+            f"THRESHOLDS = {json.dumps(thresholds, indent=2)}\n"
         )
-        diff = (
-            "--- a/anti_ai_hacker/defender/rules.py\n"
-            "+++ b/anti_ai_hacker/defender/rules.py\n"
-            "@@ RuleConfig @@\n"
-            "-    max_unbalanced_delimiters: int = 1\n"
-            "+    max_unbalanced_delimiters: int = 0\n"
-            "-    marker_score: float = 0.9\n"
-            "+    marker_score: float = 0.95\n"
-        )
+
+        diff_lines = [
+            "--- a/anti_ai_hacker/defender/rules.py",
+            "+++ b/anti_ai_hacker/defender/rules.py",
+            "@@ RuleConfig @@",
+        ]
+        for marker in body_extra:
+            diff_lines.append(f'+    # suggested body marker: "{marker}"')
+        for marker in path_extra:
+            diff_lines.append(f'+    # suggested path marker: "{marker}"')
+        for marker in ua_extra:
+            diff_lines.append(f'+    # suggested ua marker: "{marker}"')
+        for key, value in thresholds.items():
+            diff_lines.append(f"+    # suggested {key} = {value}")
+        if len(diff_lines) == 3:
+            diff_lines.append("+    # review pattern coverage manually")
+        diff = "\n".join(diff_lines) + "\n"
+
         return ImprovementProposal(
-            proposal_id=f"{base_id}-missed",
-            title="Tighten malformed / marker heuristics for slip-throughs",
+            proposal_id=f"{base_id}-{pattern}",
+            title=title,
             rationale=(
-                f"{metrics.slipped_through} attack-like samples were allowed "
-                f"(detection_rate={metrics.detection_rate:.2%}). "
-                f"Review samples: {focus_ids}."
+                f"Pattern `{pattern}` slipped {pattern_metrics.slipped_through}/"
+                f"{pattern_metrics.attack_like} attack-like samples "
+                f"(detection={pattern_metrics.detection_rate:.2%}). "
+                f"Review: {focus}."
             ),
             suggested_diff=diff,
             new_rule_snippet=rule_snippet,
-            threshold_adjustments={
-                "max_unbalanced_delimiters": 0.0,
-                "marker_score": 0.95,
-            },
+            threshold_adjustments={k: float(v) for k, v in thresholds.items()},
         )
 
     def _false_positive_proposal(
@@ -218,11 +334,21 @@ class ImprovementProposer:
     def _render_markdown(
         self, proposal: ImprovementProposal, metrics: EvaluationMetrics
     ) -> str:
+        pattern_table = "\n".join(
+            f"| `{p.pattern}` | {p.attack_like} | {p.blocked_attack_like} | "
+            f"{p.slipped_through} | {p.detection_rate:.2%} |"
+            for p in metrics.by_pattern
+            if p.attack_like or p.false_positives
+        )
         return (
             f"# Proposal: {proposal.title}\n\n"
             f"- **ID:** `{proposal.proposal_id}`\n"
             f"- **Auto-apply:** `false` (human review required)\n\n"
             f"## Rationale\n\n{proposal.rationale}\n\n"
+            f"## Per-pattern snapshot\n\n"
+            f"| Pattern | Attack-like | Blocked | Slipped | Detection |\n"
+            f"|---------|-------------|---------|---------|----------|\n"
+            f"{pattern_table}\n\n"
             f"## Metrics snapshot\n\n```json\n"
             f"{json.dumps(metrics.as_dict(), indent=2)}\n```\n\n"
             f"## Suggested threshold adjustments\n\n```json\n"
