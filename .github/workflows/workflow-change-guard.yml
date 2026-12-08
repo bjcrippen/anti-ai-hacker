@@ -27,30 +27,26 @@ jobs:
           set -euo pipefail
           MARKER='<!-- workflow-path-guard -->'
           BODY_FILE="$(mktemp)"
-          python3 - <<'PY' > "${BODY_FILE}"
-          import os
-          actor = os.environ["ACTOR"]
-          marker = "<!-- workflow-path-guard -->"
-          print(f"""{marker}
-          ### Workflow / ownership path change
-
-          This PR touches `.github/workflows/**`, `CODEOWNERS`, and/or Dependabot config.
-
-          | Check | Guidance |
-          |---|---|
-          | Actor | `@{actor}` |
-          | Why it matters | Workflow YAML can run with `GITHUB_TOKEN` / secrets and is a common supply-chain target. |
-          | Solo-dev auto-merge | Keep **Require review from Code Owners** OFF (or bypass Cursor App + owner) so viability-green PRs still merge. |
-          | Rate / anomaly | Prefer one workflow-edit PR at a time; unexpected bursts of workflow pushes from a new actor should be treated as suspicious. |
-          | Owner action | `@bjcrippen` should skim the diff even when Project agents auto-merge product code. |
-
-          _Advisory comment only — this job always succeeds and does not gate merge._
-          """)
-          PY
+          {
+            echo "${MARKER}"
+            echo "### Workflow / ownership path change"
+            echo
+            echo "This PR touches \`.github/workflows/**\`, \`CODEOWNERS\`, and/or Dependabot config."
+            echo
+            echo "| Check | Guidance |"
+            echo "|---|---|"
+            echo "| Actor | \`@${ACTOR}\` |"
+            echo "| Why it matters | Workflow YAML can run with \`GITHUB_TOKEN\` / secrets and is a common supply-chain target. |"
+            echo "| Solo-dev auto-merge | Keep **Require review from Code Owners** OFF (or bypass Cursor App + owner) so viability-green PRs still merge. |"
+            echo "| Rate / anomaly | Prefer one workflow-edit PR at a time; unexpected bursts of workflow pushes from a new actor should be treated as suspicious. |"
+            echo "| Owner action | \`@bjcrippen\` should skim the diff even when Project agents auto-merge product code. |"
+            echo
+            echo "_Advisory comment only — this job always succeeds and does not gate merge._"
+          } > "${BODY_FILE}"
 
           EXISTING="$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate --jq ".[] | select(.user.login==\"github-actions[bot]\" and (.body|contains(\"${MARKER}\"))) | .id" | head -n1 || true)"
           if [[ -n "${EXISTING}" ]]; then
-            gh api --method PATCH "repos/${REPO}/issues/comments/${EXISTING}" -f body="$(cat "${BODY_FILE}")"
+            jq -Rs '{body: .}' < "${BODY_FILE}" | gh api --method PATCH "repos/${REPO}/issues/comments/${EXISTING}" --input -
           else
             gh pr comment "${PR}" --repo "${REPO}" --body-file "${BODY_FILE}"
           fi
