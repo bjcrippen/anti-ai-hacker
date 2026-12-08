@@ -62,20 +62,32 @@ jobs:
           $tag = "v$version-demo-windows"
           Write-Host "Resolved demo release tag: $tag (from package version $version)"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
+          $docExcerpt = ""
+          if (Test-Path "docs/RELEASE_NOTES.md") {
+            $doc = Get-Content -Raw "docs/RELEASE_NOTES.md"
+            $pattern = "(?ms)^##\s+$([regex]::Escape($version))\b.*?(?=^##\s+\d|\z)"
+            $m = [regex]::Match($doc, $pattern)
+            if ($m.Success) {
+              $docExcerpt = $m.Value.Trim()
+            }
+          }
           $notes = @"
-          Anti AI Hacker Windows demo executable ($tag).
+Anti AI Hacker Windows demo executable ($tag).
 
-          v$version / this release is a **live threat detection** change: real host-signal monitoring via Live Threat Monitor — **not** synthetic-only lab traffic.
+v$version / this release is a **live threat detection** change: real host-signal monitoring via Live Threat Monitor — **not** synthetic-only lab traffic.
 
-          - Tray app with Defended by AI icon
-          - Demo mode + 7-day trial
-          - Always-on background research + auto-update bots (no tray toggles)
-          - Live Threat Monitor watches real host process/file/port signals (status surface only; no auto-remediation)
-          - Synthetic sim/eval traffic remains available for the separate lab loop
-          - No X / Twitter posting
+- Tray app with Defended by AI icon
+- Demo mode + 7-day trial
+- Always-on background research + auto-update bots (no tray toggles)
+- Live Threat Monitor watches real host process/file/port signals (status surface only; no auto-remediation)
+- Synthetic sim/eval traffic remains available for the separate lab loop
+- No X / Twitter posting
 
-          Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``
-          "@
+Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``
+"@
+          if ($docExcerpt) {
+            $notes = $notes + "`n`n---`n`n" + $docExcerpt
+          }
           gh release delete $tag --yes 2>$null
           gh release create $tag $exe --title "Windows Demo EXE $tag" --notes $notes --latest
           Write-Host "Release URL: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
