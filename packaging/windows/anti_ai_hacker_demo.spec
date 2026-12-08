@@ -30,6 +30,8 @@ a = Analysis(
         "anti_ai_hacker.ui.build_version",
         "anti_ai_hacker.ui.autostart",
         "anti_ai_hacker.ui.monitor",
+        "anti_ai_hacker.ui.live_monitor",
+        "anti_ai_hacker.ui.live_settings",
         "anti_ai_hacker.ui.icon_factory",
         "anti_ai_hacker.ui.status_store",
         "anti_ai_hacker.ui.demo_data",

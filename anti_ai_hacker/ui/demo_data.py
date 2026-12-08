@@ -1,7 +1,8 @@
 """
 Preloaded synthetic demo events for sharing builds.
 
-Demo mode uses synthetic traffic only — no real host monitoring.
+Demo mode still uses synthetic eval traffic for lab scores. Separately, the
+Live Threat Monitor (default ON) watches real host signals.
 """
 
 from __future__ import annotations
@@ -49,5 +50,5 @@ def preload_demo_status(store: StatusStore) -> None:
     )
     store.add_event(
         "info",
-        "DEMO MODE: synthetic traffic only — no real host monitoring",
+        "DEMO MODE: synthetic eval for lab scores; Live Threat Monitor watches host signals separately",
     )

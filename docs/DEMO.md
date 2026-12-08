@@ -1,16 +1,22 @@
 # Anti AI Hacker — Demo build
 
-**Demonstration only.** This build shows the Windows tray UI and synthetic
-defense evaluation loop. It does **not** monitor real hosts, capture live
-network traffic, or run attacks.
+**Demonstration build.** Shows the Windows tray UI with:
+
+1. **Live Threat Monitor** (default **ON**) — pragmatic host-signal detection
+   (suspicious AI/agent processes, sensitive-dir changes, local AI ports /
+   API-host cmdline markers). Detection + status surface only; no auto-remediation.
+2. **Synthetic EvalMonitor** — lab scores from preloaded sample detections and
+   in-process synthetic eval rounds (unchanged for demos / metrics).
+
+It does **not** capture full packet captures or act as antivirus-scale EDR.
 
 ## What it does
 
-- Runs in the system tray with a status window (detection counts, synthetic
-  blocked IPs, recent events).
-- Uses **synthetic traffic only** (preloaded sample detections + optional
-  in-process eval rounds).
-- Shows a visible **DEMO MODE** banner.
+- Runs in the system tray with a status window (live hit counts, synthetic
+  blocked IPs from eval, recent events mixing `live_*` and eval kinds).
+- Tray toggle: **Live Threat Monitor** (default ON).
+- Shows a visible **DEMO MODE** banner clarifying live host signals + synthetic
+  lab eval.
 - Includes a **7-day trial** (see below). After expiry the tray icon stays
   visible but grayed out and non-functional except **Exit**.
 
@@ -51,6 +57,7 @@ Requires a desktop session for the tray (pystray) and Tk status window.
 
 ## Safety
 
-Synthetic fixtures only. No real exploit payloads, malware, or unauthorized
-access tooling. Defender core detection logic is unchanged by this packaging
-layer.
+Synthetic eval fixtures remain non-functional lab inputs (no real exploit
+payloads). Live monitoring only **observes and surfaces** host signals — it does
+not kill processes, quarantine files, or block network traffic. Defender core
+detection logic for the synthetic loop is unchanged by this packaging layer.

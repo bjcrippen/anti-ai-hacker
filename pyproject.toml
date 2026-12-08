@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "anti-ai-hacker"
-version = "0.1.7"
-description = "Self-improving defense framework: simulate, evaluate, propose (review-only)."
+version = "0.1.8"
+description = "Defense framework: live host-signal monitor + synthetic simulate/evaluate/propose."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
