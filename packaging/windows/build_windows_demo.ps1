@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
   Build AntiAIHacker-Demo.exe (one-file, windowed, demo defaults + 7-day trial).
+  Copies the result to C:\dist\AntiAIHacker-Demo.exe when running on Windows.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
@@ -16,7 +17,9 @@ python -m pip install -r requirements-windows.txt
 python -m pip install -e .
 
 $Icon = Join-Path $Root "packaging\windows\AntiAIHacker.ico"
-if (-not (Test-Path $Icon)) {
+$Png = Join-Path $Root "packaging\windows\defended-by-ai-icon.png"
+if (-not (Test-Path $Icon) -or -not (Test-Path $Png)) {
+    Write-Host "Generating Defended-by-AI icon..."
     python packaging\windows\generate_icon.py
 }
 
@@ -27,6 +30,14 @@ $Exe = Join-Path $Root "dist\AntiAIHacker-Demo.exe"
 if (-not (Test-Path $Exe)) {
     throw "Build failed: $Exe not found"
 }
+
+# Preferred Windows publish path
+$DistDir = "C:\dist"
+New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
+$Published = Join-Path $DistDir "AntiAIHacker-Demo.exe"
+Copy-Item -Force $Exe $Published
+
 Write-Host "OK: $Exe"
+Write-Host "Published copy: $Published"
 Write-Host "Install: powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo"
 Write-Host "See docs\DEMO.md"

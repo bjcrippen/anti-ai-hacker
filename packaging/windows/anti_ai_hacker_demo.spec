@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Demo/publishing build: same tray UI with --demo defaults + 7-day trial.
+# Demo/publishing build: tray UI with --demo defaults + 7-day trial + custom icon.
 #   pyinstaller packaging/windows/anti_ai_hacker_demo.spec
 
 from pathlib import Path
@@ -7,14 +7,21 @@ from pathlib import Path
 block_cipher = None
 root = Path(SPECPATH).resolve().parents[1]
 icon_path = root / "packaging" / "windows" / "AntiAIHacker.ico"
+png_path = root / "packaging" / "windows" / "defended-by-ai-icon.png"
+tray_path = root / "packaging" / "windows" / "tray-icon.png"
 if not icon_path.is_file():
     icon_path = None
+
+datas = []
+for asset in (png_path, tray_path, icon_path):
+    if asset and Path(asset).is_file():
+        datas.append((str(asset), "."))
 
 a = Analysis(
     [str(root / "anti_ai_hacker" / "win_app.py")],
     pathex=[str(root)],
     binaries=[],
-    datas=[],
+    datas=datas,
     hiddenimports=[
         "anti_ai_hacker",
         "anti_ai_hacker.ui",
@@ -26,6 +33,11 @@ a = Analysis(
         "anti_ai_hacker.ui.status_store",
         "anti_ai_hacker.ui.demo_data",
         "anti_ai_hacker.ui.trial",
+        "anti_ai_hacker.bots",
+        "anti_ai_hacker.bots.scheduler",
+        "anti_ai_hacker.bots.research_bot",
+        "anti_ai_hacker.bots.update_bot",
+        "anti_ai_hacker.bots.x_poster",
         "anti_ai_hacker.defender",
         "anti_ai_hacker.evaluation",
         "anti_ai_hacker.simulation",
@@ -33,6 +45,7 @@ a = Analysis(
         "pystray._win32",
         "PIL.Image",
         "PIL.ImageDraw",
+        "PIL.ImageFont",
     ],
     hookspath=[],
     hooksconfig={},

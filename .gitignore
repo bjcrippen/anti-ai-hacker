@@ -21,4 +21,4 @@ x_credentials.json
 .env
 .env.*
 *.pem
-packaging/windows/*.ico
+# packaging/windows icons (AntiAIHacker.ico, defended-by-ai-icon.png) are tracked

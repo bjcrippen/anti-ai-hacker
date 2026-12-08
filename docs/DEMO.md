@@ -16,15 +16,19 @@ network traffic, or run attacks.
 
 ## Launch (Windows)
 
-1. Build on a Windows machine:
+1. Build on a Windows machine (also runs in GitHub Actions on `windows-latest`):
    ```powershell
    powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
    ```
+   Output: repo `dist\AntiAIHacker-Demo.exe` **and** preferred path `C:\dist\AntiAIHacker-Demo.exe`.
 2. Install (optional):
    ```powershell
    powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
    ```
-3. Run `AntiAIHacker-Demo.exe` (from `dist\` or the install folder).
+3. Run `AntiAIHacker-Demo.exe` (from `C:\dist\`, repo `dist\`, or the install folder).
+
+On Linux build agents: PyInstaller cannot emit a Windows PE here — use the
+`Build Windows Demo EXE` GitHub Actions workflow, then download the Release asset.
 
 ## Launch (dev / any OS with deps)
 
