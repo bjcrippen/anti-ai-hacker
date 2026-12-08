@@ -1,0 +1,76 @@
+# Community Intel Responder (CIR) — independent host (no Cursor/Project agent).
+# Issues Q&A + threat → daytime-research flag + owner notify.
+# Hard rule: does not run on pull_request and never merges product code.
+name: Community Intel Responder
+
+on:
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+  # Wired for when Discussions are enabled in repo settings (currently off).
+  discussion:
+    types: [created]
+  discussion_comment:
+    types: [created]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/community_intel_responder/**"
+      - ".github/workflows/community-intel-responder.yml"
+      - "tests/test_community_intel_responder.py"
+      - "docs/community-intel-responder.md"
+
+# Least privilege: issues/discussions write only. No contents:write, no PR merge.
+permissions:
+  contents: read
+  issues: write
+  discussions: write
+  pull-requests: read
+
+concurrency:
+  group: cir-${{ github.event.issue.number || github.event.discussion.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  self-check:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: CIR unit tests + self-check
+        run: |
+          python -m pip install -q pytest
+          PYTHONPATH=. python -m pytest tests/test_community_intel_responder.py -q
+          PYTHONPATH=. python -m tools.community_intel_responder self-check
+
+  respond:
+    if: >
+      github.event_name == 'issues' ||
+      github.event_name == 'issue_comment' ||
+      github.event_name == 'discussion' ||
+      github.event_name == 'discussion_comment'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Skip pull request threads
+        if: github.event.issue.pull_request != null
+        run: echo "CIR ignores pull request threads (no product merges)."
+
+      - name: Run Community Intel Responder
+        if: github.event.issue.pull_request == null
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CIR_OWNER_LOGIN: bjcrippen
+          # Optional out-of-band ping (Slack/email bridge). Leave unset to skip.
+          CIR_OWNER_NOTIFY_WEBHOOK: ${{ secrets.CIR_OWNER_NOTIFY_WEBHOOK }}
+        run: |
+          PYTHONPATH=. python -m tools.community_intel_responder
