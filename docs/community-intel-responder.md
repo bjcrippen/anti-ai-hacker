@@ -13,6 +13,7 @@ Independent community Q&A for GitHub **issues** / **discussions** on
 | --- | --- |
 | Workflow | `.github/workflows/community-intel-responder.yml` |
 | Logic | `tools/community_intel_responder/` (stdlib Python) |
+| Grok client | `anti_ai_hacker/intelligence/` (optional replies) |
 | Self-check | `tests/test_community_intel_responder.py` |
 
 After this workflow is on `main`, CIR replies on issue open/reopen and issue comments (non-PR). Discussion events are wired for when Discussions are enabled (currently off).
@@ -22,29 +23,35 @@ After this workflow is on `main`, CIR replies on issue open/reopen and issue com
 | Behavior | How |
 | --- | --- |
 | AI disclosure | Same public disclosure line as the Agent SDK bot |
+| Intelligence | When repo secret **`XAI_API_KEY`** is set, Grok drafts knowledge-grounded replies; otherwise templates |
 | Threat → daytime research | Label **`research-queue`** + `<!-- cir:research-queue -->` |
-| Owner-contact path | Label **`owner-contact`** + public instructions |
+| Owner-contact path | Label **`owner-contact`** + public instructions (template; not LLM) |
 | Internal owner notification | Comment on `[Internal] Owner contact inbox` (`owner-contact-inbox`), assign `bjcrippen`, Actions Job Summary; optional `CIR_OWNER_NOTIFY_WEBHOOK` |
 | No product merges | No merge permissions; PR threads / merge events ignored |
 
 ### Local check
 
 ```bash
-PYTHONPATH=. python3 -m pytest tests/test_community_intel_responder.py -q
+PYTHONPATH=. python3 -m pytest tests/test_community_intel_responder.py tests/test_grok_intelligence.py -q
 PYTHONPATH=. python3 -m tools.community_intel_responder self-check
 ```
 
-### Optional secret
+### Secrets / variables
 
-| Secret | Purpose |
+| Name | Purpose |
 | --- | --- |
+| `XAI_API_KEY` | xAI Grok API key ([console.x.ai](https://console.x.ai) prepaid credits). Unset = template replies |
+| `XAI_MODEL` (optional variable) | Override model id (default `grok-4.7`) |
 | `CIR_OWNER_NOTIFY_WEBHOOK` | Extra out-of-band ping (unset = skip) |
+
+Full setup: [`docs/grok-api.md`](grok-api.md).
 
 ## Agent SDK project (optional richer host)
 
 Scaffold on main: [`community-intel-responder/`](../community-intel-responder/README.md)
 
 - Same labels / disclosure / no-merge contract
+- Model already set to `grok-4.7` in `bot/agent.ts` (Grok Build Agent SDK hosting)
 - Needs Cursor hosted deploy + `cursorAccount` GitHub connection to go live
 - **Not required** once the Actions host is enabled; keep only one live reply host active to avoid duplicate comments
 

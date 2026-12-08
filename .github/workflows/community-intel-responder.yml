@@ -17,9 +17,12 @@ on:
   pull_request:
     paths:
       - "tools/community_intel_responder/**"
+      - "anti_ai_hacker/intelligence/**"
       - ".github/workflows/community-intel-responder.yml"
       - "tests/test_community_intel_responder.py"
+      - "tests/test_grok_intelligence.py"
       - "docs/community-intel-responder.md"
+      - "docs/grok-api.md"
 
 # Least privilege: issues/discussions write only. No contents:write, no PR merge.
 permissions:
@@ -70,6 +73,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CIR_OWNER_LOGIN: bjcrippen
+          # xAI Grok API — optional intelligence layer for issue/discussion replies.
+          # Repo secret XAI_API_KEY (from https://console.x.ai prepaid credits).
+          # When unset, CIR uses deterministic template replies (still discloses AI).
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          # Optional override; client defaults to grok-4.7 when unset.
+          XAI_MODEL: ${{ vars.XAI_MODEL }}
           # Optional out-of-band ping (Slack/email bridge). Leave unset to skip.
           CIR_OWNER_NOTIFY_WEBHOOK: ${{ secrets.CIR_OWNER_NOTIFY_WEBHOOK }}
         run: |

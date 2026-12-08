@@ -14,8 +14,9 @@ from anti_ai_hacker.bots.paths import (
 from anti_ai_hacker.bots.research_bot import run_research_once
 from anti_ai_hacker.bots.scheduler import BotScheduler, windows_task_xml_hint
 from anti_ai_hacker.bots.update_bot import run_update_once
+from anti_ai_hacker.intelligence.grok_client import grok_available
 from anti_ai_hacker.ui.miss_consent import load_miss_consent, miss_consent_path
-from anti_ai_hacker.ui.miss_telemetry import export_pending_json
+from anti_ai_hacker.ui.miss_telemetry import export_pending_json, pending_miss_telemetry
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -48,6 +49,24 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--analyze-miss-telemetry",
+        action="store_true",
+        help=(
+            "Run Grok analysis on research-eligible pending miss rows "
+            "(requires XAI_API_KEY; no-op skip JSON when unset)"
+        ),
+    )
+    parser.add_argument(
+        "--analyze-intel",
+        metavar="TEXT",
+        help="Run Grok daytime threat-intel analysis on free text (requires XAI_API_KEY)",
+    )
+    parser.add_argument(
+        "--no-grok",
+        action="store_true",
+        help="Skip optional Grok enrichment on research-once / once",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Accepted for compatibility; bots are always on",
@@ -68,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
                     "miss_consent": str(miss_consent_path()),
                     "miss_research_consented": consent.research_eligible,
                     "miss_consent_decision": consent.decision,
+                    "grok_available": grok_available(),
                     "schtasks_hint": windows_task_xml_hint(sys.executable, "."),
                 },
                 indent=2,
@@ -77,9 +97,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.export_miss_telemetry:
         print(json.dumps(export_pending_json(), indent=2))
         return 0
+    if args.analyze_miss_telemetry:
+        from anti_ai_hacker.intelligence.miss_analysis import analyze_miss_rows
 
+        rows = pending_miss_telemetry(research_eligible_only=True)
+        print(json.dumps(analyze_miss_rows(rows), indent=2))
+        return 0
+    if args.analyze_intel is not None:
+        from anti_ai_hacker.intelligence.research_analysis import analyze_threat_intel
+
+        print(json.dumps(analyze_threat_intel(args.analyze_intel), indent=2))
+        return 0
+
+    use_grok = not args.no_grok
     if args.research_once or args.once:
-        print(json.dumps(run_research_once(), indent=2))
+        print(json.dumps(run_research_once(use_grok=use_grok), indent=2))
     if args.update_once or args.once:
         print(json.dumps(run_update_once(), indent=2))
     if args.loop:

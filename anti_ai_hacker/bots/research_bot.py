@@ -87,10 +87,15 @@ def run_research_once(
     *,
     proposals_dir: Path | None = None,
     log_path: Path | None = None,
+    use_grok: bool = True,
 ) -> dict[str, Any]:
     """
     One research cycle: pick a catalog candidate not yet in the simulator,
     add a synthetic stand-in + proposal draft, append the research log.
+
+    When ``XAI_API_KEY`` is set and ``use_grok`` is true, optionally enrich the
+    candidate with a Grok analysis pass (synthetic markers only). Catalog work
+    still completes if the key is missing or the API fails.
     """
     log_path = log_path or research_log_path()
     proposals_dir = proposals_dir or (log_path.parent.parent / "proposals")
@@ -106,11 +111,32 @@ def run_research_once(
         "message": "No new public AI-pattern stand-ins to add",
         "known_patterns": sorted(known),
         "processed_by_update": False,
+        "grok_analysis": None,
     }
 
     if entry is None:
         _append_jsonl(log_path, record)
         return record
+
+    body_markers = list(entry.suggested_body_markers)
+    path_markers = list(entry.suggested_path_markers)
+    grok_analysis: dict[str, Any] | None = None
+    if use_grok:
+        from anti_ai_hacker.intelligence.research_analysis import enrich_catalog_candidate
+
+        grok_analysis = enrich_catalog_candidate(
+            pattern_id=entry.pattern_id,
+            title=entry.title,
+            summary=entry.summary,
+            references=[{"title": t, "url": u} for t, u in entry.references],
+        )
+        if grok_analysis and not grok_analysis.get("skipped"):
+            for marker in grok_analysis.get("suggested_body_markers") or []:
+                if isinstance(marker, str) and marker and marker not in body_markers:
+                    body_markers.append(marker)
+            for marker in grok_analysis.get("suggested_path_markers") or []:
+                if isinstance(marker, str) and marker and marker not in path_markers:
+                    path_markers.append(marker)
 
     spec = {
         "pattern_id": entry.pattern_id,
@@ -122,8 +148,8 @@ def run_research_once(
         "body": entry.body,
         "headers": entry.headers,
         "scenario": entry.pattern_id,
-        "suggested_body_markers": list(entry.suggested_body_markers),
-        "suggested_path_markers": list(entry.suggested_path_markers),
+        "suggested_body_markers": body_markers,
+        "suggested_path_markers": path_markers,
         "safety": "synthetic non-functional stand-in only",
     }
     pattern_path = save_pattern(spec, into_app_data=True)
@@ -138,6 +164,7 @@ def run_research_once(
             "message": f"Added synthetic stand-in for `{entry.pattern_id}`",
             "references": spec["references"],
             "proposed_rules": draft,
+            "grok_analysis": grok_analysis,
         }
     )
     _append_jsonl(log_path, record)

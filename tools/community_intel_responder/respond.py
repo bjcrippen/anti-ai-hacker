@@ -34,8 +34,8 @@ def desired_labels(classification: Classification) -> list[str]:
     return labels
 
 
-def build_reply(classification: Classification, *, issue_url: str = "") -> str | None:
-    """Return markdown body for a public comment, or None to stay silent."""
+def build_template_reply(classification: Classification, *, issue_url: str = "") -> str | None:
+    """Deterministic template reply (no LLM). Used as fallback and for owner-contact."""
     if classification.intent == Intent.IGNORE:
         return None
 
@@ -89,6 +89,48 @@ def build_reply(classification: Classification, *, issue_url: str = "") -> str |
 
     parts.extend(["", MARKER_HANDLED, MARKER_BOT_FOOTER])
     return "\n".join(parts)
+
+
+def build_reply(
+    classification: Classification,
+    *,
+    issue_url: str = "",
+    title: str = "",
+    body: str = "",
+    use_grok: bool = True,
+) -> str | None:
+    """Return markdown body for a public comment, or None to stay silent.
+
+    When ``XAI_API_KEY`` is set and ``use_grok`` is true, question/threat replies
+    may be written by xAI Grok (disclosure still enforced). Owner-contact and
+    API failures use the template path.
+    """
+    if classification.intent == Intent.IGNORE:
+        return None
+
+    if use_grok and classification.intent != Intent.OWNER_CONTACT:
+        from .grok_reply import generate_grok_reply
+
+        generated = generate_grok_reply(
+            classification,
+            title=title,
+            body=body,
+            issue_url=issue_url,
+        )
+        if generated:
+            # Preserve research-queue marker for threat reports.
+            if (
+                classification.intent == Intent.THREAT_REPORT
+                and MARKER_RESEARCH_QUEUE not in generated
+            ):
+                generated = generated.replace(
+                    MARKER_HANDLED,
+                    f"{MARKER_RESEARCH_QUEUE}\n{MARKER_HANDLED}",
+                    1,
+                )
+            return generated
+
+    return build_template_reply(classification, issue_url=issue_url)
 
 
 def owner_inbox_alert_body(
