@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Callable
 
+from anti_ai_hacker.ui.build_version import display_version
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
 
@@ -52,6 +53,20 @@ class StatusWindow:
 
         frame = ttk.Frame(root, padding=10)
         frame.pack(fill=tk.BOTH, expand=True)
+
+        # Version badge — top-right (demo: vX.Y.Z-demo-windows; packaging: vX.Y.Z).
+        header = ttk.Frame(frame)
+        header.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(header, text="Anti AI Hacker", font=("Segoe UI", 11, "bold")).pack(
+            side=tk.LEFT, anchor=tk.NW
+        )
+        ttk.Label(
+            header,
+            text=display_version(demo_mode=self.demo_mode),
+            foreground="#64748b",
+            font=("Segoe UI", 9),
+            justify=tk.RIGHT,
+        ).pack(side=tk.RIGHT, anchor=tk.NE)
 
         if self.demo_mode:
             banner = tk.Label(
