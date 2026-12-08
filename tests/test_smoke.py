@@ -73,3 +73,12 @@ def test_cli_runs(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert "Per-pattern detection" in out
     assert "prompt_injection" in out
+
+
+def test_three_ai_patterns_no_longer_slip() -> None:
+    result = EvaluationLoop().run_round(1)
+    by = {p.pattern: p for p in result.metrics.by_pattern}
+    for name in ("ai_phishing", "model_poisoning_probe", "prompt_injection"):
+        assert by[name].slipped_through == 0, name
+        assert by[name].detection_rate == 1.0, name
+    assert result.metrics.false_positive_rate == 0.0

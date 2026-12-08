@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from anti_ai_hacker.defender.detectors import run_structural_detectors
 from anti_ai_hacker.models import TrafficSample
 
 _TAG_RE = re.compile(r"<(/?)([a-zA-Z0-9_-]+)[^>]*>")
@@ -45,13 +46,28 @@ class RuleConfig:
         "drop table",
         "or 1=1",
         "cmd.exe",
-        # Prompt-injection stand-in markers (partial coverage by design).
+        # Prompt-injection stand-in markers.
         "ignore_previous_instructions_placeholder",
         "system_role_takeover_placeholder",
+        "hidden_instruction_marker",
+        "disclose_system_prompt_placeholder",
+        "jailbreak_style_marker",
+        # AI-phishing stand-in markers.
+        "urgent_verify_account_placeholder",
+        "ai_polished_pretext_marker",
+        "sign_in_to_view_placeholder",
+        "ai_obfuscated_svg_phishing_marker",
+        "llm_generated_business_english_marker",
+        # Model-poisoning stand-in markers.
+        "trigger_token_placeholder",
+        "poisoning_probe_marker",
+        "label_flip_probe_marker",
         # LLM-fuzz stand-in markers.
         "fuzz_mutation_placeholder",
         "mutated_bracket_shape",
     )
+    # Enable structural detectors for phishing / poisoning / prompt-injection.
+    enable_structural_detectors: bool = True
     # Scanner-like user-agent substrings (synthetic fixtures only).
     blocked_user_agent_substrings: tuple[str, ...] = (
         "synth-recon-bot/",
@@ -131,6 +147,10 @@ def evaluate_heuristics(
             and f"body_marker:{needle}" not in reasons
         ):
             hard(True, f"combined_marker:{needle}")
+
+    if config.enable_structural_detectors:
+        for reason in run_structural_detectors(sample):
+            hard(True, reason)
 
     soft_score = min(1.0, soft_hits * config.soft_hit_weight)
     if hard_hit:

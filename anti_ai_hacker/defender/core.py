@@ -21,6 +21,9 @@ FEATURE_KEYS = (
     "unusual_method",
     "header_count",
     "unbalanced_delimiters",
+    "ai_pattern_hints",
+    "ml_train_path",
+    "mail_path",
 )
 
 
