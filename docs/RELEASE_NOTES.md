@@ -34,6 +34,16 @@
 - **SRC-AGENTSEAL** — https://github.com/AgentSeal/agentseal — `commercial_eval_only` (FSL)
 - **SRC-NIST-COSIS** — https://csrc.nist.gov/projects/cosis — `taxonomy_tag_only`
 
+### Verification (build + full-corpus simulation)
+
+- **Unit tests:** `python3 -m pytest` → **33 passed**.
+- **Simulation verdict:** **PASSABLE** (full-corpus pressure review of `builtin_0_1_8` + `community_pack_v1` + `artex_aof_pack_v1`).
+- **Caught:** ARTEX / FBI PSA / FBI Flash host markers and other packed malicious_agent / inventory TPs (21/21 ARTEX/AOF TP fixtures); legit LLM APIs stay inventory-only.
+- **Critical misses:** **none** (0 MISS / SEVERITY_WRONG on packed host signals).
+- **Non-blocking FPs (2):** `aider`⊂`raiderio` (pre-existing 0.1.8 baseline substring); broad `zz*` file-prefix under TEMP/Public watch dirs. One additional severity-label issue (MCP well-known path wording) is non-blocking.
+- **Expected coverage gaps:** NIDS (favicon/realm/Suricata), prompt/body injection, SQL Agent `zz201_*`, skill-file / burst modules, taxonomy-only / commercial-eval rows — deferred by design, not regressions.
+- Evidence: project store `docs/signature-pack-simulation-pressure-review.md` (fixture scorecard 33 pass / 0 miss / 2 FP).
+
 ## 0.1.9 — Offline live signature pack
 
 - LiveThreatMonitor loads curated offline packs from `anti_ai_hacker/data/live_signatures/` (merged with the 0.1.8 built-in baseline).
@@ -41,6 +51,7 @@
 - Adds named file IOC watches (e.g. `thinking_robot_log.txt`), script-host∩LLM-API combo heuristic, non-loopback AI-port exposure elevation, and noisy-port gating (5000/8080/5001 require a concurrent AI/agent process).
 - Seeds `data/dynamic_patterns/` with inert eval fixtures (prompt-injection / jailbreak / markdown-exfil shapes).
 - Packaging DisplayVersion / `__version__`: **0.1.9**.
+- **Landed with 0.1.10** via stacked merge to `main`. Combined pack verification (33 pytest passed; simulation **PASSABLE**; research attribution for the 15 daytime sources) is recorded under **0.1.10** above.
 
 ## 0.1.8 — Live Threat Monitor
 
