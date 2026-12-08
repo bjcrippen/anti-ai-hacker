@@ -25,6 +25,7 @@ from anti_ai_hacker.ui.live_signatures import (
     LiveSignatureSet,
     clear_live_signature_cache,
     default_live_signatures,
+    process_marker_matches,
 )
 from anti_ai_hacker.ui.status_store import StatusStore
 
@@ -53,7 +54,11 @@ def refresh_marker_aliases() -> LiveSignatureSet:
     sigs = default_live_signatures()
     global SUSPICIOUS_PROCESS_MARKERS, SUSPICIOUS_LISTEN_PORTS, LLM_API_HOST_MARKERS
     SUSPICIOUS_PROCESS_MARKERS = sigs.all_process_markers
-    SUSPICIOUS_LISTEN_PORTS = frozenset(sigs.ports_ai | sigs.ports_noisy_require_process)
+    SUSPICIOUS_LISTEN_PORTS = frozenset(
+        sigs.ports_ai
+        | sigs.ports_noisy_require_process
+        | sigs.ports_malicious_require_process
+    )
     LLM_API_HOST_MARKERS = tuple(
         dict.fromkeys((*sigs.hosts_malicious_agent, *sigs.hosts_inventory))
     )
@@ -139,13 +144,19 @@ def _ioc_candidate_dirs() -> list[Path]:
 
 def _matches_file_prefix(name: str, sigs: LiveSignatureSet) -> bool:
     lowered = name.lower()
-    prefixes = sigs.file_prefix_markers
-    if not prefixes or not any(lowered.startswith(prefix) for prefix in prefixes):
+    prefix_hit = any(lowered.startswith(prefix) for prefix in sigs.file_prefix_markers)
+    if not prefix_hit:
+        prefix_hit = any(rx.search(lowered) for rx in sigs.file_prefix_regexes())
+    if not prefix_hit:
         return False
     exts = sigs.file_prefix_markers_extensions
     if not exts:
         return True
     return any(lowered.endswith(ext) for ext in exts)
+
+
+def _matches_file_name_regex(name: str, sigs: LiveSignatureSet) -> bool:
+    return any(rx.search(name) for rx in sigs.file_name_regexes())
 
 
 def default_ioc_file_paths(
@@ -157,22 +168,41 @@ def default_ioc_file_paths(
     paths: list[Path] = []
     home = Path.home()
     candidates_dirs = _ioc_candidate_dirs()
+    needs_shallow = bool(
+        sigs.file_prefix_markers
+        or sigs.file_prefix_regex_markers
+        or sigs.file_name_regex_markers
+    )
     for directory in candidates_dirs:
         for name in names:
             paths.append(directory / name)
-        # Shallow prefix scan for ARTEX-style artx_/zz* staging names.
-        if sigs.file_prefix_markers:
+        # Shallow prefix/regex scan for ARTEX-style artx_/zzN*/iNNNN_*.ps1 names.
+        if needs_shallow:
             try:
                 if directory.is_dir():
                     for child in list(directory.iterdir())[:120]:
-                        if child.is_file() and _matches_file_prefix(child.name, sigs):
+                        if not child.is_file():
+                            continue
+                        child_name = child.name
+                        if _matches_file_prefix(child_name, sigs) or _matches_file_name_regex(
+                            child_name, sigs
+                        ):
                             paths.append(child)
             except OSError:
                 pass
-    # Optional well-known MCP/agent manifests under home (basename alone is too noisy).
-    for substr in sigs.file_path_substr_markers:
-        paths.append(home / substr.replace("/", os.sep))
-        paths.append(home / ".cursor" / substr.replace("/", os.sep))
+    # Path-substr watches: malware IOC + shadow MCP/agent inventory configs.
+    for substr in (
+        *sigs.file_path_substr_markers,
+        *sigs.file_path_substr_markers_inventory,
+    ):
+        rel = substr.replace("/", os.sep).lstrip(os.sep)
+        paths.append(home / rel)
+        if not rel.startswith(".cursor"):
+            paths.append(home / ".cursor" / rel)
+        if sys.platform.startswith("win"):
+            roaming = os.environ.get("APPDATA")
+            if roaming:
+                paths.append(Path(roaming) / rel)
     return paths
 
 
@@ -278,7 +308,7 @@ def scan_suspicious_processes(
         if any(self_m in lowered for self_m in SELF_PROCESS_MARKERS):
             continue
         for marker in sigs.all_process_markers:
-            if marker in lowered:
+            if process_marker_matches(marker, lowered):
                 key = f"process:{marker}"
                 if key in seen:
                     break
@@ -297,6 +327,7 @@ def scan_suspicious_processes(
                 break
         findings.extend(_scan_script_host_llm_combo(lowered, sigs, seen))
         findings.extend(_scan_user_agent_markers(lowered, sigs, seen))
+        findings.extend(_scan_cmdline_canaries(lowered, sigs, seen))
         findings.extend(_scan_intent_id_combo(lowered, sigs, seen))
     return findings
 
@@ -344,6 +375,30 @@ def _scan_user_agent_markers(
                     category="process",
                     detail=f"malicious_agent user-agent/marker '{ua}' in cmdline",
                     source=ua,
+                )
+            )
+    return findings
+
+
+def _scan_cmdline_canaries(
+    lowered: str,
+    sigs: LiveSignatureSet,
+    seen: set[str],
+) -> list[LiveFinding]:
+    findings: list[LiveFinding] = []
+    for canary in sigs.cmdline_canary_markers:
+        if canary in lowered:
+            key = f"canary:{canary}"
+            if key in seen:
+                continue
+            seen.add(key)
+            findings.append(
+                LiveFinding(
+                    category="process",
+                    detail=(
+                        f"malicious_agent ARTEX/AOF canary '{canary}' in cmdline"
+                    ),
+                    source=canary,
                 )
             )
     return findings
@@ -416,8 +471,17 @@ def _is_high_file_ioc(path: str, name: str, sigs: LiveSignatureSet) -> bool:
         return True
     if _matches_file_prefix(name, sigs):
         return True
+    if _matches_file_name_regex(name, sigs):
+        return True
     lowered_path = path.lower().replace("\\", "/")
     return any(substr in lowered_path for substr in sigs.file_path_substr_markers)
+
+
+def _is_inventory_file_path(path: str, sigs: LiveSignatureSet) -> bool:
+    lowered_path = path.lower().replace("\\", "/")
+    return any(
+        substr in lowered_path for substr in sigs.file_path_substr_markers_inventory
+    )
 
 
 def diff_file_snapshots(
@@ -437,6 +501,17 @@ def diff_file_snapshots(
                     LiveFinding(
                         category="file",
                         detail=f"AI-malware file IOC appeared: {path}",
+                        source=name,
+                    )
+                )
+            elif _is_inventory_file_path(path, sigs):
+                findings.append(
+                    LiveFinding(
+                        category="file",
+                        detail=(
+                            "shadow_ai_inventory MCP/agent config path appeared: "
+                            f"{path}"
+                        ),
                         source=name,
                     )
                 )
@@ -465,6 +540,17 @@ def diff_file_snapshots(
                         source=name,
                     )
                 )
+            elif _is_inventory_file_path(path, sigs):
+                findings.append(
+                    LiveFinding(
+                        category="file",
+                        detail=(
+                            "shadow_ai_inventory MCP/agent config path mtime change: "
+                            f"{path}"
+                        ),
+                        source=name,
+                    )
+                )
             else:
                 findings.append(
                     LiveFinding(
@@ -490,7 +576,14 @@ def scan_network_indicators(
     findings: list[LiveFinding] = []
     cmds = list(process_commands) if process_commands is not None else list_process_commands()
     process_hit = _commands_match_process_markers(cmds, sigs)
-    findings.extend(_scan_listen_ports(sigs=sigs, process_hit=process_hit))
+    malicious_process_hit = _commands_match_malicious_process(cmds, sigs)
+    findings.extend(
+        _scan_listen_ports(
+            sigs=sigs,
+            process_hit=process_hit,
+            malicious_process_hit=malicious_process_hit,
+        )
+    )
     seen_hosts: set[str] = set()
     for cmd in cmds:
         lowered = cmd.lower()
@@ -521,7 +614,30 @@ def _commands_match_process_markers(
         lowered = cmd.lower()
         if any(self_m in lowered for self_m in SELF_PROCESS_MARKERS):
             continue
-        if any(marker in lowered for marker in sigs.all_process_markers):
+        if any(
+            process_marker_matches(marker, lowered)
+            for marker in sigs.all_process_markers
+        ):
+            return True
+    return False
+
+
+def _commands_match_malicious_process(
+    commands: Iterable[str],
+    sigs: LiveSignatureSet,
+) -> bool:
+    for cmd in commands:
+        lowered = cmd.lower()
+        if any(self_m in lowered for self_m in SELF_PROCESS_MARKERS):
+            continue
+        if any(
+            process_marker_matches(marker, lowered)
+            for marker in sigs.process_malicious_agent
+        ):
+            return True
+        if any(ua in lowered for ua in sigs.user_agent_markers):
+            return True
+        if any(canary in lowered for canary in sigs.cmdline_canary_markers):
             return True
     return False
 
@@ -530,6 +646,7 @@ def _scan_listen_ports(
     *,
     sigs: LiveSignatureSet,
     process_hit: bool,
+    malicious_process_hit: bool,
 ) -> list[LiveFinding]:
     findings: list[LiveFinding] = []
     try:
@@ -574,7 +691,9 @@ def _scan_listen_ports(
             addr = match.group("addr").strip("[]").lower()
             if port in seen_ports:
                 continue
-            finding = _port_finding(port, addr, sigs, process_hit)
+            finding = _port_finding(
+                port, addr, sigs, process_hit, malicious_process_hit
+            )
             if finding:
                 seen_ports.add(port)
                 findings.append(finding)
@@ -585,7 +704,9 @@ def _scan_listen_ports(
             port = int(match.group(1))
             if port in seen_ports:
                 continue
-            finding = _port_finding(port, "", sigs, process_hit)
+            finding = _port_finding(
+                port, "", sigs, process_hit, malicious_process_hit
+            )
             if finding:
                 seen_ports.add(port)
                 findings.append(finding)
@@ -609,6 +730,7 @@ def _port_finding(
     addr: str,
     sigs: LiveSignatureSet,
     process_hit: bool,
+    malicious_process_hit: bool,
 ) -> LiveFinding | None:
     if port in sigs.ports_ai:
         exposed = _is_non_loopback(addr)
@@ -616,6 +738,17 @@ def _port_finding(
         if exposed:
             detail += f" (non-loopback bind {addr or 'unknown'} — elevated exposure)"
         return LiveFinding(category="network", detail=detail, source=str(port))
+    if port in sigs.ports_malicious_require_process:
+        if not malicious_process_hit:
+            return None
+        return LiveFinding(
+            category="network",
+            detail=(
+                f"malicious_agent ARTEX/AOF console port {port} with "
+                "malicious process/UA co-signal"
+            ),
+            source=str(port),
+        )
     if port in sigs.ports_noisy_require_process:
         if not process_hit:
             return None

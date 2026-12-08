@@ -1,5 +1,27 @@
 # Release notes
 
+## 0.1.11 — Signature-pack gap fill (sim FP + noon intel)
+
+**Reason for this update:** close LiveThreatMonitor detection gaps from the 0.1.10 simulation pressure review and the 2026-12-08 noon research pass (`implement_later` host markers).
+
+- New pack `anti_ai_hacker/data/live_signatures/intel_gap_fill_v1.json`.
+- FP hygiene: token-boundary process match (`aider` no longer hits `raiderio`); tighten `zz*` to `zz`+digit / `zzorig` / `zz201_` / `zzartx`; MCP/agent config paths labeled `shadow_ai_inventory` (not AI-malware IOC).
+- Noon intel markers: MMD ARTEX console ports 8787/8790/8890/5435 (malicious process/UA co-signal), Eye/Netskope/Sophos/S-RM UA+canary+path strings, Credenzo/MCPSec MCP config path inventory.
+- Packaging DisplayVersion / `__version__`: **0.1.11**.
+
+### Source attribution (gap-fill set)
+
+- **SRC-MMD-ARTEX-PACK** — MalwareMustDie ARTEX pack v1.1.7 (DRL-1.1) — https://github.com/unixfreaxjp/malwaremustdie/tree/master/etc/artex-stix-osquery-sigma-kql-snort-suricata-yara *(ports/UA/file; Suricata/IPs → skip_nids)*
+- **SRC-EYE-ARTEX-IR** — Eye Research IR — https://labs.eye.security/how-we-defended-against-an-ai-driven-attack/ *(UA/canary/file; domains/IPs → skip_nids)*
+- **SRC-SOPHOS-ARTEX** — Sophos X-Ops — https://www.sophos.com/en-us/blog/artex-attackers-apply-agentic-ai *(iNNNN_*.ps1 + MARKER123/ARTX123)*
+- **SRC-NETSKOPE-ARTEX-BEHAVIOR** — Netskope Threat Labs — https://threatlabs.netskope.com/blog/2026/11/artex-behavior-detection *(artex-selfupdate UA; burst → deferred)*
+- **SRC-NETSKOPE-PHP2SHELL** — Netskope — https://threatlabs.netskope.com/blog/2026/11/artex_php2shell
+- **SRC-SRM-ARTEX** — S-RM IR catalog — https://openattacks.ai/attacks/srm-artex-ir-host-artifacts-2026-11/ *(`/opt/artex/`, norma/0.4)*
+- **SRC-CREDENZO** / **SRC-MCPSEC** / **SRC-AGUARA** / **SRC-SHADOW-MCP** — MCP client config path inventory
+- **SRC-HUNTRESS-ARTEX** / **SRC-STRAND-ARTEX** / **SRC-BAWBEL-SCANNER** — FP tighten + inventory severity for prior markers
+
+**Still deferred:** NIDS favicon/realm/IPs; SQL Agent job enum; Cairn `f%03d`/`h%03d`/`proj_%03d`; behavioral burst; prompt-body scanners beyond existing eval fixtures.
+
 ## 0.1.10 — Daily ARTEX / AOF signature pack
 
 **Reason for this update:** incorporate the daily community AI threat research findings into the LiveThreatMonitor offline signature packs (2026-12-08 America/Los_Angeles 5 PM build, early-authorized).

@@ -57,7 +57,6 @@
   "file_prefix_markers": [
     "artx_",
     "artx.",
-    "zz",
     "zz201_",
     "zzorig"
   ],
@@ -66,9 +65,14 @@
     ".jsp",
     ".aspx",
     ".txt",
-    ".zip"
+    ".zip",
+    ".php"
   ],
-  "file_path_substr_markers": [
+  "file_prefix_regex_markers": [
+    "zz\\d"
+  ],
+  "file_path_substr_markers": [],
+  "file_path_substr_markers_inventory": [
     ".well-known/mcp.json",
     ".well-known/agent.json",
     ".well-known/ai-plugin.json"
