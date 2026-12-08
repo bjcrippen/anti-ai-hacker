@@ -11,7 +11,6 @@ and local LLM / API network indicators. Markers load from offline
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -74,6 +73,10 @@ class LiveFinding:
     detail: str
     source: str = ""
 
+
+# Windowed (console=False) builds would otherwise flash a console for every
+# tasklist/netstat call.
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 ProcessLister = Callable[[], list[str]]
 FileSnapshotter = Callable[[], dict[str, float]]
@@ -236,6 +239,7 @@ def _list_processes_windows() -> list[str]:
             text=True,
             timeout=8,
             check=False,
+            creationflags=_NO_WINDOW,
         )
     except (OSError, subprocess.SubprocessError):
         return []
@@ -259,6 +263,7 @@ def _list_processes_windows() -> list[str]:
             text=True,
             timeout=10,
             check=False,
+            creationflags=_NO_WINDOW,
         )
         for raw in completed.stdout.splitlines():
             if raw.lower().startswith("commandline="):
@@ -562,8 +567,19 @@ def diff_file_snapshots(
     return findings
 
 
-_PORT_RE = re.compile(r"(?P<addr>\d+\.\d+\.\d+\.\d+|\[::\]|::|\[::1\]|::1|0\.0\.0\.0|127\.0\.0\.1):(?P<port>\d+)\b", re.I)
-_PORT_RE_SIMPLE = re.compile(r":(\d+)\s")
+def _run_quiet(args: list[str]) -> str:
+    try:
+        completed = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            creationflags=_NO_WINDOW,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return completed.stdout if completed.returncode == 0 else ""
 
 
 def scan_network_indicators(
@@ -648,68 +664,53 @@ def _scan_listen_ports(
     process_hit: bool,
     malicious_process_hit: bool,
 ) -> list[LiveFinding]:
-    findings: list[LiveFinding] = []
-    try:
-        if sys.platform.startswith("win"):
-            completed = subprocess.run(
-                ["netstat", "-an"],
-                capture_output=True,
-                text=True,
-                timeout=8,
-                check=False,
-            )
-            text = completed.stdout
-        else:
-            completed = subprocess.run(
-                ["ss", "-lntu"],
-                capture_output=True,
-                text=True,
-                timeout=8,
-                check=False,
-            )
-            if completed.returncode != 0 or not completed.stdout.strip():
-                completed = subprocess.run(
-                    ["netstat", "-lntu"],
-                    capture_output=True,
-                    text=True,
-                    timeout=8,
-                    check=False,
-                )
-            text = completed.stdout
-    except (OSError, subprocess.SubprocessError):
-        return findings
+    if sys.platform.startswith("win"):
+        text = _run_quiet(["netstat", "-an"])
+    else:
+        # FileNotFoundError / empty / non-zero → fall back to netstat.
+        text = _run_quiet(["ss", "-lntu"]) or _run_quiet(["netstat", "-lntu"])
+    return parse_listen_ports(
+        text,
+        signatures=sigs,
+        process_hit=process_hit,
+        malicious_process_hit=malicious_process_hit,
+    )
 
+
+def parse_listen_ports(
+    text: str,
+    *,
+    signatures: LiveSignatureSet | None = None,
+    process_hit: bool = False,
+    malicious_process_hit: bool = False,
+) -> list[LiveFinding]:
+    """Flag suspicious ports in the *local* address column of LISTEN sockets."""
+    sigs = signatures or _sigs()
+    findings: list[LiveFinding] = []
     seen_ports: set[int] = set()
     for line in text.splitlines():
-        lower = line.lower()
-        if "listen" not in lower and "listening" not in lower:
-            if not sys.platform.startswith("win") and ":" not in line:
-                continue
-        matched = False
-        for match in _PORT_RE.finditer(line):
-            port = int(match.group("port"))
-            addr = match.group("addr").strip("[]").lower()
-            if port in seen_ports:
-                continue
-            finding = _port_finding(
-                port, addr, sigs, process_hit, malicious_process_hit
-            )
-            if finding:
-                seen_ports.add(port)
-                findings.append(finding)
-                matched = True
-        if matched:
+        cols = line.split()
+        if not {"LISTEN", "LISTENING"} & {c.upper() for c in cols}:
             continue
-        for match in _PORT_RE_SIMPLE.finditer(line + " "):
-            port = int(match.group(1))
-            if port in seen_ports:
-                continue
-            finding = _port_finding(
-                port, "", sigs, process_hit, malicious_process_hit
-            )
-            if finding:
-                seen_ports.add(port)
-                findings.append(finding)
+        # First host:port column is the local address in ss, netstat -an
+        # (Windows) and netstat -lnt (Linux); the peer column follows it.
+        local = next((c for c in cols if ":" in c), "")
+        port_text = local.rsplit(":", 1)[-1]
+        if not port_text.isdigit():
+            continue
+        port = int(port_text)
+        if port in seen_ports:
+            continue
+        finding = _port_finding(
+            port, local.rsplit(":", 1)[0].strip("[]").lower(),
+            sigs, process_hit, malicious_process_hit,
+        )
+        if finding:
+            seen_ports.add(port)
+            findings.append(finding)
+    return findings
+
+
     return findings
 
 
@@ -870,10 +871,13 @@ class LiveThreatMonitor:
 
         published: list[LiveFinding] = []
         for finding in findings:
-            key = f"{finding.category}:{finding.source}:{finding.detail}"
-            if key in self._reported:
-                continue
-            self._reported.add(key)
+            # File findings are already edge-triggered by the snapshot diff;
+            # deduping them would hide every change after the first per path.
+            if finding.category != "file":
+                key = f"{finding.category}:{finding.source}:{finding.detail}"
+                if key in self._reported:
+                    continue
+                self._reported.add(key)
             self.store.record_live_hit(
                 category=finding.category,
                 detail=finding.detail,
