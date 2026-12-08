@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from anti_ai_hacker.ui import local_mirror as lm
 from anti_ai_hacker.ui.local_mirror import (
     authority_allows_remote_apply,
     authority_path,
@@ -94,3 +95,77 @@ def test_digest_mismatch_requires_explicit_approval(
     )
     assert approved.allowed is True
     assert approved.matches_local is False
+
+
+def test_public_paths_doc_mentions_appdata_and_dist(monkeypatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\Owner\AppData\Local")
+    doc = lm.public_paths_doc()
+    assert "local_mirror" in doc["mirror_root"]
+    assert doc["dist_cache"] == r"C:\dist"
+    assert "authority_allows_remote_apply" in doc["gate_api"]
+
+
+def test_looks_secret_path_and_redact() -> None:
+    assert lm.looks_secret_path("secrets/token.json")
+    assert lm.looks_secret_path("foo.pem")
+    assert lm.looks_secret_path("machine_lock.json")
+    assert not lm.looks_secret_path("anti_ai_hacker/ui/app_updater.py")
+    redacted = lm.redact_text("Authorization Bearer ghp_ABC123 and xai-DEADBEEF")
+    assert "ghp_ABC123" not in redacted
+    assert "[REDACTED]" in redacted
+
+
+def test_snapshot_and_compare_match(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "lad"))
+    monkeypatch.setenv("ANTI_AI_HACKER_LOCAL_MIRROR", str(tmp_path / "mirror"))
+
+    repo = tmp_path / "repo"
+    for rel in lm.REPO_KEY_PATHS:
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"content-for-{rel}\n", encoding="utf-8")
+
+    app = tmp_path / "lad" / "AntiAIHacker"
+    app.mkdir(parents=True)
+    (app / "rule_overrides.json").write_text("{}\n", encoding="utf-8")
+
+    authority = lm.snapshot_local(repo_root=repo, include_dist=False)
+    assert authority["key_files"]
+    assert Path(authority["mirror_root"]).is_dir()
+    assert (tmp_path / "mirror" / "authority.json").is_file()
+
+    remote = {
+        rel.replace("\\", "/"): lm.sha256_bytes(f"content-for-{rel}\n".encode())
+        for rel in lm.REPO_KEY_PATHS
+    }
+    report = lm.compare_local_vs_github(
+        fetch_remote=False,
+        remote_digests=remote,
+    )
+    assert report.ok
+    assert report.match_count == len(lm.REPO_KEY_PATHS)
+    assert not report.unauthorized_remote_alterations
+
+
+def test_compare_flags_unauthorized_remote(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("ANTI_AI_HACKER_LOCAL_MIRROR", str(tmp_path / "mirror"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "lad"))
+
+    repo = tmp_path / "repo"
+    for rel in lm.REPO_KEY_PATHS:
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"local-{rel}\n", encoding="utf-8")
+    lm.snapshot_local(repo_root=repo, include_dist=False)
+
+    remote = {
+        rel.replace("\\", "/"): lm.sha256_bytes(f"REMOTE-TAMPER-{rel}\n".encode())
+        for rel in lm.REPO_KEY_PATHS
+    }
+    report = lm.compare_local_vs_github(
+        fetch_remote=False,
+        remote_digests=remote,
+    )
+    assert not report.ok
+    assert report.unauthorized_remote_alterations
+    assert "local wins" in report.message.lower()

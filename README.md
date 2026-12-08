@@ -93,14 +93,23 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps
 # → dist\AntiAIHacker-Demo.exe (also C:\dist\AntiAIHacker-Demo.exe)
 
 powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
+# install.ps1 also refreshes the local authority mirror under
+# %LOCALAPPDATA%\AntiAIHacker\local_mirror\
+```
+
+Owner-machine mirror (Cloud Agents VM ≠ this PC):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\Initialize-LocalMirror.ps1
+powershell -ExecutionPolicy Bypass -File packaging\windows\Compare-LocalMirror.ps1
 ```
 
 Tray menu: **Open Status…** · **Run Eval Now** · **Check for updates now** ·
 **Live Threat Monitor** (default **ON**) · **Start on Login** (default OFF,
 HKCU Run key / Startup shortcut) · **Exit**. App updates from GitHub releases
-always ask first and are gated by the local authority mirror (match or explicit
-approval only; No leaves the current build unchanged) — no silent auto-install
-and no silent trust of GitHub.
+always ask first and are gated by `authority_allows_remote_apply` (match or
+explicit approval only; No leaves the current build unchanged) — no silent
+auto-install and no silent trust of GitHub.
 
 Dev tray launch:
 
