@@ -31,6 +31,11 @@ class StatusSnapshot:
     blocked_ips: tuple[str, ...]
     recent_events: tuple[StatusEvent, ...]
     by_pattern: dict[str, dict[str, int]] = field(default_factory=dict)
+    # LIVE host-signal monitor (distinct from synthetic EvalMonitor).
+    live_enabled: bool = True
+    live_hit_count: int = 0
+    live_hits_by_category: dict[str, int] = field(default_factory=dict)
+    last_live_scan_at: float | None = None
 
 
 class StatusStore:
@@ -49,6 +54,10 @@ class StatusStore:
         self._by_pattern: dict[str, dict[str, int]] = {}
         self._blocked_ips: Deque[str] = deque(maxlen=max_ips)
         self._events: Deque[StatusEvent] = deque(maxlen=max_events)
+        self._live_enabled = True
+        self._live_hit_count = 0
+        self._live_hits_by_category: dict[str, int] = {}
+        self._last_live_scan_at: float | None = None
 
     def stop(self) -> None:
         with self._lock:
@@ -57,6 +66,14 @@ class StatusStore:
     def is_running(self) -> bool:
         with self._lock:
             return self._running
+
+    def set_live_enabled(self, enabled: bool) -> None:
+        with self._lock:
+            self._live_enabled = bool(enabled)
+
+    def is_live_enabled(self) -> bool:
+        with self._lock:
+            return self._live_enabled
 
     def record_eval(
         self,
@@ -102,6 +119,33 @@ class StatusStore:
                 )
             )
 
+    def record_live_hit(
+        self,
+        *,
+        category: str,
+        detail: str,
+        source: str = "",
+    ) -> None:
+        """Record a LIVE host-signal hit (not a synthetic eval event)."""
+        with self._lock:
+            self._live_hit_count += 1
+            self._live_hits_by_category[category] = (
+                self._live_hits_by_category.get(category, 0) + 1
+            )
+            kind = f"live_{category}" if category else "live_hit"
+            self._events.appendleft(
+                StatusEvent(
+                    timestamp=time.time(),
+                    kind=kind,
+                    detail=detail,
+                    client_ip=source[:64] if source else "",
+                )
+            )
+
+    def note_live_scan(self) -> None:
+        with self._lock:
+            self._last_live_scan_at = time.time()
+
     def add_event(self, kind: str, detail: str, client_ip: str = "") -> None:
         with self._lock:
             self._events.appendleft(
@@ -132,6 +176,10 @@ class StatusStore:
                 blocked_ips=tuple(self._blocked_ips),
                 recent_events=tuple(self._events),
                 by_pattern=dict(self._by_pattern),
+                live_enabled=self._live_enabled,
+                live_hit_count=self._live_hit_count,
+                live_hits_by_category=dict(self._live_hits_by_category),
+                last_live_scan_at=self._last_live_scan_at,
             )
 
 

@@ -14,3 +14,4 @@ def test_preload_demo_status_has_events_and_ips() -> None:
     assert snap.blocked_ips
     assert any(e.kind == "blocked" for e in snap.recent_events)
     assert any("DEMO MODE" in e.detail for e in snap.recent_events)
+    assert any("Live Threat Monitor" in e.detail for e in snap.recent_events)

@@ -5,11 +5,13 @@ Active menu
 -----------
 - Open Status…
 - Run Eval Now
+- Live Threat Monitor (default ON)
 - Start on Login (default OFF)
 - Exit
 
 Research + auto-update bots run in the background whenever the tray is active
-(no user toggles).
+(no user toggles). Live Threat Monitor watches real host signals (processes /
+sensitive dirs / local AI ports) separately from the synthetic EvalMonitor.
 
 Expired demo trial menu
 -----------------------
@@ -25,6 +27,11 @@ from anti_ai_hacker.bots.scheduler import BotScheduler
 from anti_ai_hacker.ui import autostart
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
+from anti_ai_hacker.ui.live_monitor import LiveThreatMonitor
+from anti_ai_hacker.ui.live_settings import (
+    is_live_monitor_enabled,
+    toggle_live_monitor,
+)
 from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
@@ -36,6 +43,7 @@ class TrayApplication:
         self,
         eval_interval_sec: float = 30.0,
         demo_mode: bool = False,
+        live_interval_sec: float = 15.0,
     ) -> None:
         self.demo_mode = demo_mode
         self.trial: TrialStatus | None = check_trial() if demo_mode else None
@@ -43,6 +51,9 @@ class TrayApplication:
         self.store = StatusStore()
         interval = 60.0 if demo_mode else eval_interval_sec
         self.monitor = EvalMonitor(self.store, interval_sec=interval)
+        self.live_monitor = LiveThreatMonitor(
+            self.store, interval_sec=live_interval_sec
+        )
         self.status_window = StatusWindow(
             self.store,
             on_refresh_request=None if self.expired else self.monitor.run_once,
@@ -70,7 +81,7 @@ class TrayApplication:
                 preload_demo_status(self.store)
                 self.store.add_event(
                     "info",
-                    "DEMO MODE ready — preloaded synthetic detections (no host monitoring)",
+                    "DEMO MODE ready — synthetic eval for lab scores + Live Threat Monitor for host signals",
                 )
                 if self.trial:
                     self.store.add_event("info", self.trial.message)
@@ -78,6 +89,7 @@ class TrayApplication:
                 self.store.add_event("info", "Anti AI Hacker tray started")
 
             self.monitor.start()
+            self.live_monitor.start()
             self.bot_scheduler.start()
             self.store.add_event(
                 "info",
@@ -90,9 +102,20 @@ class TrayApplication:
                 except Exception:  # noqa: BLE001
                     return False
 
+            def live_checked(_item: Any) -> bool:
+                try:
+                    return is_live_monitor_enabled()
+                except Exception:  # noqa: BLE001
+                    return True
+
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
                 Item("Run Eval Now", self._on_run_eval),
+                Item(
+                    "Live Threat Monitor",
+                    self._on_toggle_live,
+                    checked=live_checked,
+                ),
                 Item(
                     "Start on Login",
                     self._on_toggle_autostart,
@@ -125,6 +148,23 @@ class TrayApplication:
         threading.Thread(
             target=self._safe_eval, name="aah-manual-eval", daemon=True
         ).start()
+
+    def _on_toggle_live(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        try:
+            enabled = toggle_live_monitor()
+            self.live_monitor.set_enabled(enabled)
+            self.store.add_event(
+                "info",
+                (
+                    "Live Threat Monitor enabled (detection only)"
+                    if enabled
+                    else "Live Threat Monitor disabled"
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.store.add_event("error", f"live monitor toggle failed: {exc}")
 
     def _on_toggle_autostart(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
@@ -161,6 +201,7 @@ class TrayApplication:
         self.store.add_event("info", "Shutting down…")
         self.store.stop()
         self.monitor.stop()
+        self.live_monitor.stop()
         self.bot_scheduler.stop()
         self.status_window.close()
 

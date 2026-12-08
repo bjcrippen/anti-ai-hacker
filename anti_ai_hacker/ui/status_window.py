@@ -47,8 +47,8 @@ class StatusWindow:
         if self.demo_mode:
             title = "Anti AI Hacker — DEMO MODE"
         root.title(title)
-        root.geometry("540x460")
-        root.minsize(420, 320)
+        root.geometry("560x520")
+        root.minsize(420, 360)
         self.root = root
 
         frame = ttk.Frame(root, padding=10)
@@ -71,14 +71,36 @@ class StatusWindow:
         if self.demo_mode:
             banner = tk.Label(
                 frame,
-                text="DEMO MODE — synthetic traffic only · no real host monitoring",
+                text=(
+                    "DEMO MODE — Live Threat Monitor watches host signals · "
+                    "synthetic eval remains for lab scores"
+                ),
                 bg="#b45309",
                 fg="#fff7ed",
                 font=("Segoe UI", 10, "bold"),
                 padx=8,
                 pady=6,
+                wraplength=520,
+                justify=tk.LEFT,
             )
             banner.pack(fill=tk.X, pady=(0, 8))
+        else:
+            about = tk.Label(
+                frame,
+                text=(
+                    "Live Threat Monitor (default ON) surfaces process / file / "
+                    "network AI-tooling signals — detection only, no auto-remediation. "
+                    "Synthetic eval is separate (lab scores)."
+                ),
+                bg="#0f172a",
+                fg="#e2e8f0",
+                font=("Segoe UI", 9),
+                padx=8,
+                pady=6,
+                wraplength=520,
+                justify=tk.LEFT,
+            )
+            about.pack(fill=tk.X, pady=(0, 8))
 
         if self.trial and self.trial.active:
             trial_banner = tk.Label(
@@ -98,8 +120,8 @@ class StatusWindow:
         mid = ttk.Panedwindow(frame, orient=tk.HORIZONTAL)
         mid.pack(fill=tk.BOTH, expand=True)
 
-        left = ttk.Labelframe(mid, text="Blocked IPs (synthetic)", padding=6)
-        right = ttk.Labelframe(mid, text="Recent events", padding=6)
+        left = ttk.Labelframe(mid, text="Blocked IPs (synthetic eval)", padding=6)
+        right = ttk.Labelframe(mid, text="Recent events (live + eval)", padding=6)
         mid.add(left, weight=1)
         mid.add(right, weight=2)
 
@@ -130,6 +152,14 @@ class StatusWindow:
 
         frame = ttk.Frame(root, padding=16)
         frame.pack(fill=tk.BOTH, expand=True)
+
+        # Version still visible on expired window for support.
+        ttk.Label(
+            frame,
+            text=display_version(demo_mode=self.demo_mode),
+            foreground="#64748b",
+            font=("Segoe UI", 9),
+        ).pack(anchor=tk.NE)
 
         tk.Label(
             frame,
@@ -180,6 +210,11 @@ class StatusWindow:
             if snap.last_eval_at
             else "never"
         )
+        last_live = (
+            time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(snap.last_live_scan_at))
+            if snap.last_live_scan_at
+            else "never"
+        )
         pattern_lines = []
         for name, stats in sorted(snap.by_pattern.items()):
             if not stats.get("attack_like") and name == "benign":
@@ -189,7 +224,11 @@ class StatusWindow:
                 f"slipped={stats.get('slipped', 0)}"
             )
         patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
-        mode_line = "Mode: DEMO (synthetic only)\n" if self.demo_mode else ""
+        live_cats = ", ".join(
+            f"{k}={v}" for k, v in sorted(snap.live_hits_by_category.items())
+        ) or "none"
+        live_state = "ON" if snap.live_enabled else "OFF"
+        mode_line = "Mode: DEMO (live host signals + synthetic lab eval)\n" if self.demo_mode else ""
         trial_line = ""
         if self.trial and self.trial.active:
             trial_line = f"Trial: {self.trial.days_remaining} day(s) remaining\n"
@@ -197,13 +236,15 @@ class StatusWindow:
             text=(
                 f"{mode_line}"
                 f"{trial_line}"
-                f"Last eval: {last}\n"
+                f"Live Threat Monitor: {live_state}   hits: {snap.live_hit_count} "
+                f"({live_cats})   last scan: {last_live}\n"
+                f"Last synthetic eval: {last}\n"
                 f"Classified: {snap.total_classified}   "
                 f"Blocked: {snap.blocked}   "
                 f"Slipped: {snap.slipped}\n"
                 f"Detection: {snap.detection_rate:.1%}   "
                 f"FPR: {snap.false_positive_rate:.1%}\n"
-                f"Per-pattern:\n{patterns}"
+                f"Per-pattern (synthetic):\n{patterns}"
             )
         )
 

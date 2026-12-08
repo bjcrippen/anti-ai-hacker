@@ -73,7 +73,7 @@ Write-Host "Start Menu shortcut: $ShortcutPath"
 $UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AntiAIHacker$(if($Demo){'Demo'} else {''})"
 New-Item -Path $UninstallKey -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayName" -Value $ProductName -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "0.1.7" -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "0.1.8" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "Publisher" -Value "Anti AI Hacker" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "InstallLocation" -Value $InstallDir -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayIcon" -Value $DestExe -PropertyType String -Force | Out-Null
@@ -83,6 +83,7 @@ New-ItemProperty -Path $UninstallKey -Name "UninstallString" -Value $UninstallCm
 Write-Host ""
 Write-Host "Done. Launch: $DestExe"
 Write-Host "Note: Start on Login remains OFF until enabled from the tray menu."
+Write-Host "Live Threat Monitor defaults ON (tray toggle); detection only — no auto-remediation."
 if ($Demo) {
-    Write-Host "This is the DEMO build (synthetic traffic only)."
+    Write-Host "This is the DEMO build: Live Threat Monitor + synthetic eval for lab scores."
 }
