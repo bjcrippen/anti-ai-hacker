@@ -39,7 +39,6 @@ a = Analysis(
         "anti_ai_hacker.bots.scheduler",
         "anti_ai_hacker.bots.research_bot",
         "anti_ai_hacker.bots.update_bot",
-        "anti_ai_hacker.bots.x_poster",
         "anti_ai_hacker.defender",
         "anti_ai_hacker.ui.disclaimers",
         "anti_ai_hacker.ui.about_window",

@@ -1,24 +1,22 @@
 """
 Schedule helpers: in-process 24h loop + Windows Task Scheduler registration script.
 
-The tray runtime starts the loop when research/update toggles are enabled.
+Tray builds always run daily research + rules auto-update (no enable toggles).
 """
 
 from __future__ import annotations
 
 import threading
 import time
-from typing import Callable
 
 from anti_ai_hacker.bots.research_bot import run_research_once
-from anti_ai_hacker.bots.toggles import load_toggles
 from anti_ai_hacker.bots.update_bot import run_update_once
 
 DAY_SECONDS = 24 * 60 * 60
 
 
 class BotScheduler:
-    """Background 24h loop respecting independent tray toggles."""
+    """Background 24h loop — research and rules updater always on."""
 
     def __init__(self, interval_sec: float = DAY_SECONDS) -> None:
         self.interval_sec = interval_sec
@@ -42,12 +40,10 @@ class BotScheduler:
             self._thread.join(timeout=join_timeout)
 
     def run_cycle(self) -> None:
-        toggles = load_toggles()
-        if toggles.research_bot:
-            self.last_research = run_research_once()
-        if toggles.update_bot:
-            # Chains off research log (pending new_pattern_added rows).
-            self.last_update = run_update_once()
+        # Always on for demo + personal tray builds.
+        self.last_research = run_research_once()
+        # Chains off research log (pending new_pattern_added rows).
+        self.last_update = run_update_once()
 
     def _loop(self) -> None:
         # Small startup delay so tray UI is ready.

@@ -339,21 +339,20 @@ class AppUpdateScheduler:
         return result
 
     def _loop(self) -> None:
-        # Startup check shortly after tray is up.
+        # Startup + daily checks are always on (no tray disable toggle).
         if self._stop.wait(3.0):
             return
         while not self._stop.is_set():
             state = load_update_state()
             interval = float(state.get("interval_sec") or DAY_SECONDS)
-            if state.get("check_enabled", True):
-                last = float(state.get("last_check_epoch") or 0)
-                due = (time.time() - last) >= interval or last <= 0
-                if due:
-                    try:
-                        # Scheduled path honors silent_install without forcing prompt.
-                        self.check_now(force_prompt=False)
-                    except Exception as exc:  # noqa: BLE001
-                        self.on_message("error", f"Scheduled update check failed: {exc}")
+            last = float(state.get("last_check_epoch") or 0)
+            due = (time.time() - last) >= interval or last <= 0
+            if due:
+                try:
+                    # Scheduled path honors silent_install without forcing prompt.
+                    self.check_now(force_prompt=False)
+                except Exception as exc:  # noqa: BLE001
+                    self.on_message("error", f"Scheduled update check failed: {exc}")
             if self._stop.wait(min(interval, 3600.0)):
                 break
 

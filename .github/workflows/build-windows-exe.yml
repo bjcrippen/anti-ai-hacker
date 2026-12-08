@@ -47,7 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v0.1.1-demo-windows"
+          $tag = "v0.1.2-demo-windows"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $notes = @"
           Anti AI Hacker Windows demo executable.
@@ -58,9 +58,9 @@ jobs:
           - Vendor publisher auto-authorize (Microsoft, Google, Adobe, …)
           - Steam client + installed games on default whitelist
           - Allow / Block / Always Allow prompt for unknown programs
-          - Daily GitHub app update check (tray toggle + Check now)
+          - Daily research + rules updater always on (no tray toggles)
+          - Daily GitHub app update check always on (manual Check now kept)
           - Legal/safety disclaimers (status, About, first-run)
-          - Background research/update bots (disabled by default)
           - Synthetic traffic only
 
           Preferred local path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``

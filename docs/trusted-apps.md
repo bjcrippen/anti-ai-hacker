@@ -35,7 +35,7 @@ Headless / disabled UI fails closed (**Block**).
 
 ## App updates
 
-Both builds can check GitHub `bjcrippen/anti-ai-hacker` once per day (startup + scheduled; tray toggle). Demo downloads `AntiAIHacker-Demo.exe`; personal looks for `AntiAIHacker-Personal.exe` (skipped if absent). Tray: enable/disable checks, silent install, Check now. Prompt to install+restart unless silent install is on.
+Both builds check GitHub `bjcrippen/anti-ai-hacker` once per day (startup + scheduled; always on). Demo downloads `AntiAIHacker-Demo.exe`; personal looks for `AntiAIHacker-Personal.exe` (skipped if absent). Tray keeps **Check for updates now** and optional silent install. Prompt to install+restart unless silent install is on.
 
 ## Disclaimers
 

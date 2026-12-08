@@ -1,6 +1,6 @@
 # Anti AI Hacker
 
-Self-improving anti-AI-hacking **defense** framework in Python: synthetic attack simulation, an evaluation loop, improvement proposals for human review, a Windows demo build with system tray and seven-day trial, a daily threat-research bot, an auto-update bot, and optional X posting.
+Self-improving anti-AI-hacking **defense** framework in Python: synthetic attack simulation, an evaluation loop, improvement proposals for human review, a Windows demo build with system tray and seven-day trial, a daily threat-research bot, and a rules auto-update bot.
 
 Proposals from the CLI improvement loop are **never auto-applied** unless the separate auto-update bot is explicitly enabled.
 
@@ -90,8 +90,10 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
 powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
 ```
 
-Tray menu: **Open Status…** · **Run Eval Now** · **Start on Login** (default OFF,
-HKCU Run key / Startup shortcut) · **Exit**.
+Tray menu: **Open Status…** · **About / Disclaimers…** · **Run Eval Now** ·
+**Trusted Apps Whitelist…** · **Check for updates now** · **Silent install updates** ·
+**Start on Login** (default OFF) · **Exit**. Daily research, rules updater, and
+GitHub app update checks run always on (no enable toggles).
 
 Dev tray launch:
 
@@ -105,12 +107,12 @@ Demo details and trial behavior: [`docs/DEMO.md`](docs/DEMO.md).
 
 ## Research & auto-update bots
 
-Tray toggles (all default **OFF**): **Research Bot (daily)**, **Auto-Update Bot**, **Post Defense Updates to X**.
+Always on in tray builds: daily research bot and rules auto-update bot (no X/Twitter posting).
 
 ```bash
 python -m anti_ai_hacker.bots --print-paths
-python -m anti_ai_hacker.bots --research-once --force
-python -m anti_ai_hacker.bots --update-once --force
+python -m anti_ai_hacker.bots --research-once
+python -m anti_ai_hacker.bots --update-once
 ```
 
 Details: [`docs/bots.md`](docs/bots.md).

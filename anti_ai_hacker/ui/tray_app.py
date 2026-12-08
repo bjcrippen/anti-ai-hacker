@@ -8,13 +8,12 @@ Active menu
 - Run Eval Now
 - Trusted Apps Whitelist…
 - Check for updates now
-- Auto-check for app updates (default ON)
 - Silent install updates (default OFF)
 - Start on Login (default OFF)
-- Research Bot (daily)
-- Auto-Update Bot (rules)
-- Post Defense Updates to X
 - Exit
+
+Always on (no tray toggles): daily research bot, rules auto-update bot,
+and GitHub exe update checks. X/Twitter posting is not included.
 
 Unknown programs get Allow / Block / Always Allow (name + publisher).
 First run shows legal/safety disclaimers.
@@ -32,8 +31,6 @@ from pathlib import Path
 from typing import Any
 
 from anti_ai_hacker.bots.scheduler import BotScheduler
-from anti_ai_hacker.bots.toggles import load_toggles, toggle as flip_toggle
-from anti_ai_hacker.bots.x_poster import write_credentials_template
 from anti_ai_hacker.ui import autostart
 from anti_ai_hacker.ui.about_window import AboutWindow, show_first_run_if_needed
 from anti_ai_hacker.ui.app_updater import (
@@ -101,8 +98,6 @@ class TrayApplication:
             title = "Anti AI Hacker [DEMO] — expired"
             image = create_tray_image(grayed=True)
         else:
-            # First-run legal/safety acknowledgment (blocks briefly on tray thread
-            # via dedicated Tk — run before icon loop in a short sync call).
             try:
                 show_first_run_if_needed()
             except Exception as exc:  # noqa: BLE001
@@ -119,28 +114,19 @@ class TrayApplication:
             else:
                 self.store.add_event("info", "Anti AI Hacker tray started")
 
+            self.store.add_event(
+                "info",
+                "Daily research, rules updater, and app update checks are always on",
+            )
             self.monitor.start()
             self.bot_scheduler.start()
             self.app_updater.start()
-            write_credentials_template()
 
             def autostart_checked(_item: Any) -> bool:
                 try:
                     return autostart.is_enabled()
                 except Exception:  # noqa: BLE001
                     return False
-
-            def research_checked(_item: Any) -> bool:
-                return load_toggles().research_bot
-
-            def update_checked(_item: Any) -> bool:
-                return load_toggles().update_bot
-
-            def x_checked(_item: Any) -> bool:
-                return load_toggles().x_posting
-
-            def app_check_checked(_item: Any) -> bool:
-                return bool(load_update_state().get("check_enabled", True))
 
             def silent_checked(_item: Any) -> bool:
                 return bool(load_update_state().get("silent_install", False))
@@ -153,11 +139,6 @@ class TrayApplication:
                 pystray.Menu.SEPARATOR,
                 Item("Check for updates now", self._on_check_updates),
                 Item(
-                    "Auto-check for app updates",
-                    self._on_toggle_app_check,
-                    checked=app_check_checked,
-                ),
-                Item(
                     "Silent install updates",
                     self._on_toggle_silent,
                     checked=silent_checked,
@@ -166,22 +147,6 @@ class TrayApplication:
                     "Start on Login",
                     self._on_toggle_autostart,
                     checked=autostart_checked,
-                ),
-                pystray.Menu.SEPARATOR,
-                Item(
-                    "Research Bot (daily)",
-                    self._on_toggle_research,
-                    checked=research_checked,
-                ),
-                Item(
-                    "Auto-Update Bot (rules)",
-                    self._on_toggle_update,
-                    checked=update_checked,
-                ),
-                Item(
-                    "Post Defense Updates to X",
-                    self._on_toggle_x,
-                    checked=x_checked,
                 ),
                 pystray.Menu.SEPARATOR,
                 Item("Exit", self._on_exit),
@@ -257,17 +222,6 @@ class TrayApplication:
             daemon=True,
         ).start()
 
-    def _on_toggle_app_check(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        state = load_update_state()
-        enabled = not bool(state.get("check_enabled", True))
-        save_update_state(check_enabled=enabled)
-        self.store.add_event(
-            "info",
-            "App update checks enabled" if enabled else "App update checks disabled",
-        )
-
     def _on_toggle_silent(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
             return
@@ -296,38 +250,6 @@ class TrayApplication:
             )
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"autostart toggle failed: {exc}")
-
-    def _on_toggle_research(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        toggles = flip_toggle("research_bot")
-        self.store.add_event(
-            "info",
-            "Research Bot enabled" if toggles.research_bot else "Research Bot disabled",
-        )
-
-    def _on_toggle_update(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        toggles = flip_toggle("update_bot")
-        self.store.add_event(
-            "info",
-            "Auto-Update Bot enabled" if toggles.update_bot else "Auto-Update Bot disabled",
-        )
-
-    def _on_toggle_x(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        toggles = flip_toggle("x_posting")
-        path = write_credentials_template()
-        self.store.add_event(
-            "info",
-            (
-                f"X posting enabled — paste credentials into {path}"
-                if toggles.x_posting
-                else "X posting disabled"
-            ),
-        )
 
     def _on_exit(self, icon: Any = None, _item: Any = None) -> None:
         self.shutdown()

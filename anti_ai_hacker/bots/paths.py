@@ -56,13 +56,6 @@ def dynamic_patterns_dir() -> Path:
     return path
 
 
-def x_credentials_path() -> Path:
-    """User-provided X API credentials — never hardcoded."""
-    path = app_data_dir() / "x_credentials.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    return path
-
-
 def package_dynamic_patterns_dir() -> Path:
     """Repo-shipped dynamic patterns (checked into source for demos/tests)."""
     return Path(__file__).resolve().parents[1] / "data" / "dynamic_patterns"
