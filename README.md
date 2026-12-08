@@ -72,6 +72,37 @@ python3 -m anti_ai_hacker --json --rounds 1 | python3 -c "import json,sys; d=jso
 4. Write human-reviewable proposals for any pattern that slipped (diffs / rule snippets / threshold tweaks).
 5. Repeat for `--rounds N` without applying any proposal.
 
+## Windows packaging (tray + installer)
+
+On a **Windows** build machine:
+
+```powershell
+# Standard tray exe
+powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows.ps1
+# → dist\AntiAIHacker.exe
+
+# Demo / sharing build (DEMO banner, preloaded synthetic data, 7-day trial)
+powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
+# → dist\AntiAIHacker-Demo.exe
+
+# Install to a user-chosen folder under C: (default %LOCALAPPDATA%\Programs\…)
+powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
+powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
+```
+
+Tray menu: **Open Status…** · **Run Eval Now** · **Start on Login** (default OFF,
+HKCU Run key / Startup shortcut) · **Exit**.
+
+Dev tray launch:
+
+```bash
+pip install -r requirements-windows.txt
+python -m anti_ai_hacker.win_app          # standard
+python -m anti_ai_hacker.win_app --demo   # demo mode
+```
+
+Demo details and trial behavior: [`docs/DEMO.md`](docs/DEMO.md).
+
 ## Development
 
 ```bash

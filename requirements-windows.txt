@@ -1,0 +1,6 @@
+# Windows tray + packaging (install on a Windows build machine).
+pystray>=0.19.5
+Pillow>=10.0.0
+pyinstaller>=6.0.0
+# winreg is stdlib on Windows; pywin32 is optional for richer shortcut APIs.
+# pywin32>=306; sys_platform == "win32"

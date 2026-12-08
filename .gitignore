@@ -12,3 +12,5 @@ venv/
 proposals/
 *.json.bak
 .DS_Store
+demo_trial.json
+packaging/windows/*.ico

@@ -1,3 +1,5 @@
-# Runtime: standard library only (Python >= 3.10).
+# Core runtime: standard library only (Python >= 3.10).
 # Optional for development:
-# pytest>=7.0
+#   pytest>=7.0
+# Windows tray + packaging:
+#   pip install -r requirements-windows.txt

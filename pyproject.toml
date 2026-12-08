@@ -14,9 +14,11 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
+windows = ["pystray>=0.19.5", "Pillow>=10.0.0"]
 
 [project.scripts]
 anti-ai-hacker = "anti_ai_hacker.cli:main"
+anti-ai-hacker-tray = "anti_ai_hacker.win_app:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

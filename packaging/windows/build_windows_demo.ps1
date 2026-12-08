@@ -1,0 +1,32 @@
+<#
+.SYNOPSIS
+  Build AntiAIHacker-Demo.exe (one-file, windowed, demo defaults + 7-day trial).
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
+#>
+
+$ErrorActionPreference = "Stop"
+$Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+Set-Location $Root
+
+Write-Host "Repo root: $Root"
+python -m pip install -U pip
+python -m pip install -r requirements-windows.txt
+python -m pip install -e .
+
+$Icon = Join-Path $Root "packaging\windows\AntiAIHacker.ico"
+if (-not (Test-Path $Icon)) {
+    python packaging\windows\generate_icon.py
+}
+
+Write-Host "Running PyInstaller (demo)..."
+python -m PyInstaller --noconfirm --clean packaging\windows\anti_ai_hacker_demo.spec
+
+$Exe = Join-Path $Root "dist\AntiAIHacker-Demo.exe"
+if (-not (Test-Path $Exe)) {
+    throw "Build failed: $Exe not found"
+}
+Write-Host "OK: $Exe"
+Write-Host "Install: powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo"
+Write-Host "See docs\DEMO.md"
