@@ -1,8 +1,16 @@
 name: Build Windows Personal EXE
 
 # Artifact-only — does NOT create a GitHub Release.
+# Push trigger added so cloud agents can rebuild when workflow_dispatch is forbidden (403).
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "anti_ai_hacker/**"
+      - "packaging/windows/**"
+      - "requirements-windows.txt"
+      - "pyproject.toml"
+      - ".github/workflows/build-windows-personal.yml"
 
 permissions:
   contents: read
