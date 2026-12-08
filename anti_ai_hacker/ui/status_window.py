@@ -8,6 +8,7 @@ from tkinter import ttk
 from typing import Callable
 
 from anti_ai_hacker.ui.build_version import display_version
+from anti_ai_hacker.ui.diagnose_window import DiagnoseWindow
 from anti_ai_hacker.ui.disclaimers import DISCLAIMER_ITEMS, SYNTHETIC_STATUS_LINE
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
@@ -33,6 +34,7 @@ class StatusWindow:
         self._poll_ms = 1000
         self._wrap_widgets: list[tk.Misc] = []
         self._pad = 36  # approximate horizontal chrome for wraplength
+        self._diagnose: DiagnoseWindow | None = None
 
     def open(self) -> None:
         if self.root is not None:
@@ -194,6 +196,9 @@ class StatusWindow:
         ttk.Button(buttons, text="Refresh now", command=self._refresh_clicked).pack(
             side=tk.LEFT
         )
+        ttk.Button(
+            buttons, text="Check Connection", command=self._diagnose_clicked
+        ).pack(side=tk.LEFT, padx=(6, 0))
         ttk.Button(buttons, text="Close", command=self.close).pack(
             side=tk.RIGHT, padx=(6, 0)
         )
@@ -308,6 +313,13 @@ class StatusWindow:
         self.close()
         if callback is not None:
             callback()
+
+    def _diagnose_clicked(self) -> None:
+        if self.trial and self.trial.expired:
+            return
+        if self._diagnose is None:
+            self._diagnose = DiagnoseWindow(parent=self.root)
+        self._diagnose.open()
 
     def _refresh_clicked(self) -> None:
         if self.trial and self.trial.expired:

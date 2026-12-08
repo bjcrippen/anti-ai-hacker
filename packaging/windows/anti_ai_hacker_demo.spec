@@ -28,6 +28,8 @@ a = Analysis(
         "anti_ai_hacker.ui.tray_app",
         "anti_ai_hacker.ui.status_window",
         "anti_ai_hacker.ui.build_version",
+        "anti_ai_hacker.ui.diagnose",
+        "anti_ai_hacker.ui.diagnose_window",
         "anti_ai_hacker.ui.autostart",
         "anti_ai_hacker.ui.monitor",
         "anti_ai_hacker.ui.icon_factory",

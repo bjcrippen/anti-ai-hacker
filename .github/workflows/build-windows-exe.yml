@@ -47,7 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v0.1.5-demo-windows"
+          $tag = "v0.1.6-demo-windows"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $notes = @"
           Anti AI Hacker Windows demo executable.
@@ -65,6 +65,7 @@ jobs:
           - Status window shows build version (top-right)
           - Status text wraps within window width
           - Status window Quit Program button shuts down tray + schedulers
+          - Check Connection diagnose (buffer path + whitelist/session allow)
           - Legal/safety disclaimers (status, About, first-run)
           - Synthetic traffic only
 
