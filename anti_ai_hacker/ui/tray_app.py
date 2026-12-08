@@ -4,6 +4,7 @@ Windows system-tray application (pystray).
 Active menu
 -----------
 - Open Status…
+- Get Help…
 - Run Eval Now
 - Start on Login (default OFF)
 - Exit
@@ -13,7 +14,7 @@ Research + auto-update bots run in the background whenever the tray is active
 
 Expired demo trial menu
 -----------------------
-- Trial expired… / Exit only (grayed tray)
+- Trial expired… / Get Help… / Exit (grayed tray)
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from anti_ai_hacker.ui.icon_factory import create_tray_image
 from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
+from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus, check_trial
 
 
@@ -60,6 +62,7 @@ class TrayApplication:
             self.store.add_event("info", EXPIRED_MESSAGE)
             menu = pystray.Menu(
                 Item("Trial expired…", self._on_open_status, default=True),
+                Item("Get Help…", self._on_get_help),
                 pystray.Menu.SEPARATOR,
                 Item("Exit", self._on_exit),
             )
@@ -92,6 +95,7 @@ class TrayApplication:
 
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
+                Item("Get Help…", self._on_get_help),
                 Item("Run Eval Now", self._on_run_eval),
                 Item(
                     "Start on Login",
@@ -118,6 +122,14 @@ class TrayApplication:
         threading.Thread(
             target=self.status_window.open, name="aah-status-ui", daemon=True
         ).start()
+
+    def _on_get_help(self, _icon: Any = None, _item: Any = None) -> None:
+        threading.Thread(
+            target=self._open_help_dialog, name="aah-support-ui", daemon=True
+        ).start()
+
+    def _open_help_dialog(self) -> None:
+        open_support_dialog(demo_mode=self.demo_mode)
 
     def _on_run_eval(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
