@@ -31,7 +31,7 @@
 
 ### Verification (build + simulation gap-fill)
 
-- **Unit tests:** `python3 -m pytest -q` → **35 passed** (recorded on PR #11 / gap-fill viability; not the later 0.1.10 “33 passed” count).
+- **Unit tests:** `python3 -m pytest -q` → **35 passed** (recorded on PR #11 / gap-fill viability; differs from 0.1.10’s **33 passed**).
 - **Simulation verdict:** Prior full-corpus review was **PASSABLE** (`builtin_0_1_8` + `community_pack_v1` + `artex_aof_pack_v1`) with **0 MISS** on packed host signals and **2 non-blocking FPs** + **1 severity-label issue**. Gap-fill closed those recorded sim issues: `aider`⊂`raiderio`, bare `zz*` (`zz_notes.txt`), MCP well-known path malware wording → inventory.
 - **Caught (gap-fill confirmations):** token-boundary process match; `zz`+digit / Sophos `iNNNN_*.ps1`; MCP path as `shadow_ai_inventory`; noon markers (MMD console ports with malicious co-signal, Eye/Netskope/Sophos/S-RM UA+canary+path).
 - **Critical misses:** **none** reported for packed host signals in the pressure review that this release closes.
