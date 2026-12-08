@@ -9,6 +9,7 @@ from typing import Callable
 
 from anti_ai_hacker.ui.build_version import display_version
 from anti_ai_hacker.ui.status_store import StatusStore
+from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
 
 
@@ -135,6 +136,9 @@ class StatusWindow:
         ttk.Button(buttons, text="Refresh now", command=self._refresh_clicked).pack(
             side=tk.LEFT
         )
+        ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         ttk.Button(buttons, text="Close", command=self.close).pack(side=tk.RIGHT)
 
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -142,12 +146,17 @@ class StatusWindow:
         root.mainloop()
         self.root = None
 
+    def _open_help(self) -> None:
+        if self.root is None:
+            return
+        open_support_dialog(self.root, demo_mode=self.demo_mode)
+
     def _open_expired_only(self) -> None:
         """Expired trial: show only the expiry message — no monitoring UI."""
         root = tk.Tk()
         root.title("Anti AI Hacker — Trial Expired")
-        root.geometry("420x180")
-        root.minsize(360, 140)
+        root.geometry("420x200")
+        root.minsize(360, 160)
         self.root = root
 
         frame = ttk.Frame(root, padding=16)
@@ -177,7 +186,12 @@ class StatusWindow:
             justify=tk.CENTER,
         ).pack(pady=(0, 8))
 
-        ttk.Button(frame, text="Close", command=self.close).pack()
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill=tk.X)
+        ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
+            side=tk.LEFT
+        )
+        ttk.Button(buttons, text="Close", command=self.close).pack(side=tk.RIGHT)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.mainloop()
         self.root = None
