@@ -21,7 +21,9 @@ remote matches local or the user explicitly approves a mismatch; No leaves the
 current build unchanged.
 
 Live Threat Monitor watches real host signals (processes / sensitive dirs /
-local AI ports) separately from the synthetic EvalMonitor.
+local AI ports) separately from the synthetic EvalMonitor. Installed-payload
+hits may enqueue a containment offer (quarantine or delete) that never acts
+without explicit user confirmation.
 
 Expired demo trial menu
 -----------------------
@@ -49,6 +51,16 @@ from anti_ai_hacker.ui.app_updater import (
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
 from anti_ai_hacker.bots.paths import miss_telemetry_path
+from anti_ai_hacker.ui.containment import (
+    Action,
+    ContainmentError,
+    PermissionRequired,
+)
+from anti_ai_hacker.ui.containment_candidates import (
+    ContainmentOfferQueue,
+    default_containment_queue,
+)
+from anti_ai_hacker.ui.containment_prompt import run_containment_offer
 from anti_ai_hacker.ui.live_monitor import LiveThreatMonitor
 from anti_ai_hacker.ui.live_settings import (
     is_live_monitor_enabled,
@@ -82,8 +94,11 @@ class TrayApplication:
         self.store = StatusStore()
         interval = 60.0 if demo_mode else eval_interval_sec
         self.monitor = EvalMonitor(self.store, interval_sec=interval)
+        self.containment_queue: ContainmentOfferQueue = default_containment_queue()
         self.live_monitor = LiveThreatMonitor(
-            self.store, interval_sec=live_interval_sec
+            self.store,
+            interval_sec=live_interval_sec,
+            containment_queue=self.containment_queue,
         )
         self.status_window = StatusWindow(
             self.store,
@@ -106,6 +121,8 @@ class TrayApplication:
         self._icon: Any = None
         self._pending_restart = False
         self._shutting_down = False
+        self._containment_stop = threading.Event()
+        self._containment_thread: threading.Thread | None = None
 
     def run(self) -> None:
         import pystray
@@ -155,12 +172,17 @@ class TrayApplication:
 
             self.monitor.start()
             self.live_monitor.start()
+            self._start_containment_offers()
             self.bot_scheduler.start()
             self.app_updater.start()
             self._shutdown_watch.start()
             self.store.add_event(
                 "info",
                 "Research, rules updater, and app update checks running (always on)",
+            )
+            self.store.add_event(
+                "info",
+                "Threat containment ready — quarantine/delete only after explicit confirm",
             )
 
             def autostart_checked(_item: Any) -> bool:
@@ -210,6 +232,43 @@ class TrayApplication:
 
     def _updater_message(self, level: str, message: str) -> None:
         self.store.add_event(level, message)
+
+    def _start_containment_offers(self) -> None:
+        if self._containment_thread and self._containment_thread.is_alive():
+            return
+        self._containment_stop.clear()
+        self._containment_thread = threading.Thread(
+            target=self._containment_offer_loop,
+            name="aah-containment-offers",
+            daemon=True,
+        )
+        self._containment_thread.start()
+
+    def _containment_offer_loop(self) -> None:
+        """Drain the containment queue one offer at a time (prompted; never silent)."""
+        while not self._containment_stop.wait(2.0):
+            if self._shutting_down or not self.store.is_running():
+                break
+            candidate = self.containment_queue.pop_pending()
+            if candidate is None:
+                continue
+            try:
+                result = run_containment_offer(candidate)
+                kind = (
+                    "containment_ok"
+                    if result.ok and result.action != Action.IGNORE
+                    else "containment_info"
+                )
+                self.store.add_event(kind, result.message)
+            except PermissionRequired as exc:
+                self.store.add_event(
+                    "containment_denied",
+                    f"Containment refused without permission: {exc}",
+                )
+            except ContainmentError as exc:
+                self.store.add_event("error", f"Containment failed: {exc}")
+            except Exception as exc:  # noqa: BLE001
+                self.store.add_event("error", f"Containment offer failed: {exc}")
 
     def _prepare_install_shutdown(self) -> None:
         """Save status/state, stop schedulers + tray (used before replace+relaunch)."""
@@ -387,7 +446,8 @@ class TrayApplication:
             self.store.add_event(
                 "info",
                 (
-                    "Live Threat Monitor enabled (detection only)"
+                    "Live Threat Monitor enabled "
+                    "(offers containment only with user confirm)"
                     if enabled
                     else "Live Threat Monitor disabled"
                 ),
@@ -439,8 +499,11 @@ class TrayApplication:
         if not self._pending_restart:
             self.store.add_event("info", "Shutting down…")
         self.store.stop()
+        self._containment_stop.set()
         self.monitor.stop()
         self.live_monitor.stop()
+        if self._containment_thread and self._containment_thread.is_alive():
+            self._containment_thread.join(timeout=2.0)
         self.bot_scheduler.stop()
         self.app_updater.stop()
         self._shutdown_watch.stop()

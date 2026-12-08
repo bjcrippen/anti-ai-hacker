@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.12 — Threat containment (quarantine / delete with confirm)
+
+- Installed-payload hits may **offer** quarantine (recoverable + manifest) or delete.
+- **Never** acts without explicit user confirmation; quarantine and delete each have separate confirms.
+- No silent remediation; network blocking still out of scope.
+- Packaging DisplayVersion / `__version__`: **0.1.12**.
+
 ## Unreleased — Live monitor miss / FP / FN telemetry
 
 - User/operator can **mark false positive / false negative** on live events (Status window) or **report a miss** (Status + tray). Not automatic/passive FP/FN detection.

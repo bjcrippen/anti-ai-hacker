@@ -87,6 +87,22 @@ def local_mirror_dir() -> Path:
     return path
 
 
+def quarantine_dir() -> Path:
+    """
+    Recoverable quarantine root for installed-threat containment.
+
+    Windows default: ``%LOCALAPPDATA%\\AntiAIHacker\\quarantine``.
+    Override: ``ANTI_AI_HACKER_QUARANTINE``.
+    """
+    override = os.environ.get("ANTI_AI_HACKER_QUARANTINE", "").strip()
+    if override:
+        path = Path(override)
+    else:
+        path = app_data_dir() / "quarantine"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def package_dynamic_patterns_dir() -> Path:
     """Repo-shipped dynamic patterns (checked into source for demos/tests)."""
     return Path(__file__).resolve().parents[1] / "data" / "dynamic_patterns"

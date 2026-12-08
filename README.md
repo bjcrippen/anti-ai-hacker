@@ -9,7 +9,7 @@ Proposals from the CLI improvement loop are **never auto-applied** by the CLI it
 ```
 simulate (synthetic) → evaluate → propose improvements → repeat
                 +
-Live Threat Monitor (host signals → status UI; detection only)
+Live Threat Monitor (host signals → status UI; containment only with user confirm)
 ```
 
 | Module | Role |
@@ -19,6 +19,7 @@ Live Threat Monitor (host signals → status UI; detection only)
 | `anti_ai_hacker/evaluation/` | Overall + **per-pattern** blocked / slipped / FPR metrics |
 | `anti_ai_hacker/improvement/` | Writes suggested diffs and rule snippets under `proposals/` for review |
 | `anti_ai_hacker/ui/live_monitor.py` | Background LIVE host-signal watcher (processes / sensitive dirs / AI ports) |
+| `anti_ai_hacker/ui/containment*.py` | Permission-gated quarantine / delete for installed-payload candidates |
 | `anti_ai_hacker/ui/miss_telemetry.py` | User-labeled miss/FP/FN → local JSONL for research handoff (not phone-home) |
 | `anti_ai_hacker/cli.py` | Main loop entry point |
 
@@ -35,7 +36,7 @@ xAI API intelligence layer (CIR / daytime research / miss analysis): [`docs/grok
 
 - Simulations use **synthetic test inputs only**: malformed strings, inert injection-*style* keyword markers, prompt-injection placeholders, recon-bot path probes, phishing-pretext markers, poisoning-probe tokens, fuzz-mutation shapes, rate-spike sequences, unusual method names.
 - **No** real exploit payloads, malware, unauthorized-access tooling, or attack procedures against live systems.
-- The **Live Threat Monitor** observes host signals and surfaces hits in the tray status UI. It does **not** auto-remediate (no process kill, quarantine, or network block).
+- The **Live Threat Monitor** observes host signals and surfaces hits in the tray status UI. Installed-payload hits may **offer** quarantine or delete, but **never** act without explicit user confirmation (quarantine and delete each have their own confirm). No silent remediation; network blocking is out of scope.
 - The improvement module emits review artifacts (`proposals/*.md`, `*.json`) and does not patch defender source or reload rules automatically.
 
 ## Quick start

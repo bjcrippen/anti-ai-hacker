@@ -19,6 +19,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
+from anti_ai_hacker.ui.containment_candidates import (
+    ContainmentOfferQueue,
+    default_containment_queue,
+)
 from anti_ai_hacker.ui.live_settings import is_live_monitor_enabled
 from anti_ai_hacker.ui.live_signatures import (
     LiveSignatureSet,
@@ -711,9 +715,6 @@ def parse_listen_ports(
     return findings
 
 
-    return findings
-
-
 def _is_non_loopback(addr: str) -> bool:
     if not addr:
         return False
@@ -776,6 +777,7 @@ class LiveThreatMonitor:
         network_scanner: NetworkScanner | None = None,
         enabled_getter: Callable[[], bool] | None = None,
         signatures: LiveSignatureSet | None = None,
+        containment_queue: ContainmentOfferQueue | None = None,
     ) -> None:
         self.store = store
         self.interval_sec = interval_sec
@@ -784,6 +786,11 @@ class LiveThreatMonitor:
         self._network_scanner = network_scanner
         self._enabled_getter = enabled_getter or is_live_monitor_enabled
         self._signatures = signatures
+        self._containment_queue = (
+            containment_queue
+            if containment_queue is not None
+            else default_containment_queue()
+        )
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._prev_files: dict[str, float] | None = None
@@ -802,8 +809,10 @@ class LiveThreatMonitor:
         if enabled:
             self.store.add_event(
                 "live_info",
-                "Live Threat Monitor enabled (default ON) — detection only, "
-                f"no auto-remediation; packs={packs}",
+                "Live Threat Monitor enabled (default ON) — detection surfaces "
+                "hits; installed-payload candidates may offer quarantine/delete "
+                "only after explicit user confirm (never silent); "
+                f"packs={packs}",
             )
         else:
             self.store.add_event("live_info", "Live Threat Monitor disabled")
@@ -884,6 +893,23 @@ class LiveThreatMonitor:
                 source=finding.source,
             )
             published.append(finding)
+        # Installed-payload hits → containment offer queue (prompted; never auto).
+        try:
+            offered = self._containment_queue.enqueue_from_findings(
+                published, signatures=sigs
+            )
+            for candidate in offered:
+                self.store.add_event(
+                    "containment_offer",
+                    (
+                        f"Containment candidate queued (awaiting user permission): "
+                        f"{candidate.threat_id} @ {candidate.path}"
+                    ),
+                )
+        except Exception as exc:  # noqa: BLE001 — UI resilience
+            self.store.add_event(
+                "error", f"containment candidate enqueue failed: {exc}"
+            )
         self.store.note_live_scan()
         return published
 

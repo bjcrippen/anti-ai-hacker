@@ -35,7 +35,7 @@ xAI API intelligence layer (CIR / daytime research / miss analysis): [`docs/grok
 
 - Simulations use **synthetic test inputs only**: malformed strings, inert injection-*style* keyword markers, prompt-injection placeholders, recon-bot path probes, phishing-pretext markers, poisoning-probe tokens, fuzz-mutation shapes, rate-spike sequences, unusual method names.
 - **No** real exploit payloads, malware, unauthorized-access tooling, or attack procedures against live systems.
-- The **Live Threat Monitor** observes host signals and surfaces hits in the tray status UI. It does **not** auto-remediate (no process kill, quarantine, or network block).
+- The **Live Threat Monitor** observes host signals and surfaces hits in the tray status UI. Installed-payload hits may offer quarantine/delete only after explicit user confirmation (never silent; no network block).
 - The improvement module emits review artifacts (`proposals/*.md`, `*.json`) and does not patch defender source or reload rules automatically.
 
 ## Quick start
