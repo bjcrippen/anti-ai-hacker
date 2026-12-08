@@ -66,6 +66,27 @@ def dynamic_patterns_dir() -> Path:
     return path
 
 
+def local_mirror_dir() -> Path:
+    """
+    Owner-machine authority mirror (Windows: under LocalAppData).
+
+    Cloud Agents VMs are not the user's PC — this path is for the installed
+    product host. Same location as ``anti_ai_hacker.ui.local_mirror``:
+    ``%LOCALAPPDATA%\\AntiAIHacker\\local_mirror`` (override
+    ``ANTI_AI_HACKER_LOCAL_MIRROR``).
+    """
+    override = (
+        os.environ.get("ANTI_AI_HACKER_LOCAL_MIRROR", "").strip()
+        or os.environ.get("ANTI_AI_HACKER_MIRROR_ROOT", "").strip()
+    )
+    if override:
+        path = Path(override)
+    else:
+        path = app_data_dir() / "local_mirror"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def package_dynamic_patterns_dir() -> Path:
     """Repo-shipped dynamic patterns (checked into source for demos/tests)."""
     return Path(__file__).resolve().parents[1] / "data" / "dynamic_patterns"

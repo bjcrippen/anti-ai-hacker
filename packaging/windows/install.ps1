@@ -153,6 +153,22 @@ if ($decision -eq "denied") {
     Write-Host "Install continues. Product use is unchanged; miss data stays local only."
 }
 
+# Owner-machine local authority mirror (Cloud Agents VM ≠ this PC).
+$InitMirror = Join-Path $PSScriptRoot "Initialize-LocalMirror.ps1"
+if (Test-Path $InitMirror) {
+    Write-Host ""
+    Write-Host "Refreshing local authority mirror (local wins vs GitHub)…"
+    try {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $InitMirror
+    } catch {
+        Write-Host "Local mirror init skipped: $($_.Exception.Message)"
+    }
+    Write-Host "Mirror path: $env:LOCALAPPDATA\AntiAIHacker\local_mirror"
+    Write-Host "Authority:   $env:LOCALAPPDATA\AntiAIHacker\local_mirror\authority.json"
+    Write-Host "Compare later: packaging\windows\Compare-LocalMirror.ps1"
+    Write-Host "Gate API: anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply"
+}
+
 Write-Host ""
 Write-Host "Done. Installed: $DestExe"
 Write-Host "Note: Start on Login remains OFF until enabled from the tray menu."

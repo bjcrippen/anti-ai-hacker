@@ -2,6 +2,7 @@
 
 ## Unreleased — Live monitor miss / FP / FN telemetry
 
+- **Local mirror authority (owner PC):** `%LOCALAPPDATA%\AntiAIHacker\local_mirror\` backup of key repo/runtime files + EXE digests (`C:\dist`); `Initialize-LocalMirror.ps1` / `Compare-LocalMirror.ps1`; GitHub `main` cross-check; local wins unless match or explicit approval. Gate API: `authority_allows_remote_apply` (extends AAHP-44 stub).
 - User/operator can **mark false positive / false negative** on live events (Status window) or **report a miss** (Status + tray). Not automatic/passive FP/FN detection.
 - **Install-time / first-run consent** (`miss_consent.json` via `install.ps1` or tray). **Approve** → research-eligible with no per-miss prompts. **Deny → local only; does not block install or product use.**
 - Structured rows append to local `logs/miss_telemetry.jsonl` with major/minor classification, `research_eligible`, and build track. No network upload from the app.
