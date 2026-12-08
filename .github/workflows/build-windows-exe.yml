@@ -47,16 +47,32 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v0.1.7-demo-windows"
+          $version = $null
+          if (Test-Path "pyproject.toml") {
+            $m = Select-String -Path "pyproject.toml" -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $version = $m.Matches[0].Groups[1].Value }
+          }
+          if (-not $version -and (Test-Path "anti_ai_hacker/__init__.py")) {
+            $m = Select-String -Path "anti_ai_hacker/__init__.py" -Pattern '__version__\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $version = $m.Matches[0].Groups[1].Value }
+          }
+          if (-not $version) {
+            throw "Could not determine package version from pyproject.toml or anti_ai_hacker/__init__.py"
+          }
+          $tag = "v$version-demo-windows"
+          Write-Host "Resolved demo release tag: $tag (from package version $version)"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $notes = @"
-          Anti AI Hacker Windows demo executable.
+          Anti AI Hacker Windows demo executable ($tag).
+
+          v$version / this release is a **live threat detection** change: real host-signal monitoring via Live Threat Monitor — **not** synthetic-only lab traffic.
 
           - Tray app with Defended by AI icon
           - Demo mode + 7-day trial
           - Always-on background research + auto-update bots (no tray toggles)
+          - Live Threat Monitor watches real host process/file/port signals (status surface only; no auto-remediation)
+          - Synthetic sim/eval traffic remains available for the separate lab loop
           - No X / Twitter posting
-          - Synthetic traffic only
 
           Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``
           "@
