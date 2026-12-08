@@ -2,6 +2,10 @@
 
 Synthetic patterns only. No real exploits or live-system attacks.
 
+Community GitHub Q&A / intel routing (separate Agent SDK project): see
+[`docs/community-intel-responder.md`](community-intel-responder.md) and
+`community-intel-responder/`.
+
 Research and auto-update bots are **always on** when the tray app (or
 `python -m anti_ai_hacker.bots --loop`) is running. There are no tray toggles
 and no optional X / Twitter posting.

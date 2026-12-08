@@ -1,0 +1,114 @@
+# Release notes
+
+## Unreleased — Live monitor miss / FP / FN telemetry
+
+- User/operator can **mark false positive / false negative** on live events (Status window) or **report a miss** (Status + tray). Not automatic/passive FP/FN detection.
+- **Install-time / first-run consent** (`miss_consent.json` via `install.ps1` or tray). **Approve** → research-eligible with no per-miss prompts. **Deny → local only; does not block install or product use.**
+- Structured rows append to local `logs/miss_telemetry.jsonl` with major/minor classification, `research_eligible`, and build track. No network upload from the app.
+- CLI: `python -m anti_ai_hacker.bots --print-paths` includes miss + consent paths; `--export-miss-telemetry` dumps approved pending rows only.
+- **Project status:** maintained by a **single developer** trying this out to see if it is a **viable approach**.
+- **Community Intel Responder** (Agent SDK): answers GitHub issues/discussions from docs + research snapshots with an automated-AI disclosure; flags `research-queue` intel; routes `owner-contact` with an internal owner inbox alert.
+
+## 0.1.11 — Signature-pack gap fill (sim FP + noon intel)
+
+**Reason for this update:** close LiveThreatMonitor detection gaps from the 0.1.10 simulation pressure review and the 2026-12-08 noon research pass (`implement_later` host markers).
+
+**Project status:** maintained by a **single developer** trying this out to see if it is a **viable approach**.
+
+- New pack `anti_ai_hacker/data/live_signatures/intel_gap_fill_v1.json`.
+- FP hygiene: token-boundary process match (`aider` no longer hits `raiderio`); tighten `zz*` to `zz`+digit / `zzorig` / `zz201_` / `zzartx`; MCP/agent config paths labeled `shadow_ai_inventory` (not AI-malware IOC).
+- Noon intel markers: MMD ARTEX console ports 8787/8790/8890/5435 (malicious process/UA co-signal), Eye/Netskope/Sophos/S-RM UA+canary+path strings, Credenzo/MCPSec MCP config path inventory.
+- Packaging DisplayVersion / `__version__`: **0.1.11**.
+- Community contact: public GitHub issues (including **`owner-contact`** and **`research-queue`** templates); Community Intel Responder bot scaffolds under `community-intel-responder/`.
+
+### Source attribution (gap-fill set)
+
+- **SRC-MMD-ARTEX-PACK** — MalwareMustDie ARTEX pack v1.1.7 (DRL-1.1) — https://github.com/unixfreaxjp/malwaremustdie/tree/master/etc/artex-stix-osquery-sigma-kql-snort-suricata-yara *(ports/UA/file; Suricata/IPs → skip_nids)*
+- **SRC-EYE-ARTEX-IR** — Eye Research IR — https://labs.eye.security/how-we-defended-against-an-ai-driven-attack/ *(UA/canary/file; domains/IPs → skip_nids)*
+- **SRC-SOPHOS-ARTEX** — Sophos X-Ops — https://www.sophos.com/en-us/blog/artex-attackers-apply-agentic-ai *(iNNNN_*.ps1 + MARKER123/ARTX123)*
+- **SRC-NETSKOPE-ARTEX-BEHAVIOR** — Netskope Threat Labs — https://threatlabs.netskope.com/blog/2026/11/artex-behavior-detection *(artex-selfupdate UA; burst → deferred)*
+- **SRC-NETSKOPE-PHP2SHELL** — Netskope — https://threatlabs.netskope.com/blog/2026/11/artex_php2shell
+- **SRC-SRM-ARTEX** — S-RM IR catalog — https://openattacks.ai/attacks/srm-artex-ir-host-artifacts-2026-11/ *(`/opt/artex/`, norma/0.4)*
+- **SRC-CREDENZO** / **SRC-MCPSEC** / **SRC-AGUARA** / **SRC-SHADOW-MCP** — MCP client config path inventory
+- **SRC-HUNTRESS-ARTEX** / **SRC-STRAND-ARTEX** / **SRC-BAWBEL-SCANNER** — FP tighten + inventory severity for prior markers
+
+**Still deferred:** NIDS favicon/realm/IPs; SQL Agent job enum; Cairn `f%03d`/`h%03d`/`proj_%03d`; behavioral burst; prompt-body scanners beyond existing eval fixtures.
+
+### Verification (build + simulation gap-fill)
+
+- **Unit tests:** `python3 -m pytest -q` → **35 passed** (recorded on PR #11 / gap-fill viability; differs from 0.1.10’s **33 passed**).
+- **Simulation verdict:** Prior full-corpus review was **PASSABLE** (`builtin_0_1_8` + `community_pack_v1` + `artex_aof_pack_v1`) with **0 MISS** on packed host signals and **2 non-blocking FPs** + **1 severity-label issue**. Gap-fill closed those recorded sim issues: `aider`⊂`raiderio`, bare `zz*` (`zz_notes.txt`), MCP well-known path malware wording → inventory.
+- **Caught (gap-fill confirmations):** token-boundary process match; `zz`+digit / Sophos `iNNNN_*.ps1`; MCP path as `shadow_ai_inventory`; noon markers (MMD console ports with malicious co-signal, Eye/Netskope/Sophos/S-RM UA+canary+path).
+- **Critical misses:** **none** reported for packed host signals in the pressure review that this release closes.
+- **Expected coverage gaps (unchanged / deferred):** NIDS favicon/realm/IPs; SQL Agent job enum; Cairn naming shapes; behavioral burst; prompt-body scanners beyond existing eval fixtures.
+- Evidence: PR #11 viability (`35 passed`); project store `docs/signature-pack-simulation-pressure-review.md` + `internal/signature-gap-fill-0-1-11.md`; pack tests `test_fp_hygiene_aider_zz_and_mcp_inventory` / `test_gap_fill_canaries_and_console_ports`.
+
+## 0.1.10 — Daily ARTEX / AOF signature pack
+
+**Reason for this update:** incorporate the daily community AI threat research findings into the LiveThreatMonitor offline signature packs (2026-12-08 America/Los_Angeles 5 PM build, early-authorized).
+
+- New pack `anti_ai_hacker/data/live_signatures/artex_aof_pack_v1.json` stacked on the 0.1.9 community pack.
+- ARTEX host markers: `artx_` / `zz*` file prefixes, UA substrings (`artex-auth-pentest`, `artex-verify-i`, …), intent-id combo (`anchor ∩ iNNNN`).
+- Widens shadow-AI inventory (OpenClaw `:18789`, Splunk/MSFT local-LLM process names) and AOF malicious-agent process names (`cairn`, webshell/C2 name markers from FBI PSA).
+- Well-known MCP/agent path substr watches; legitimate LLM API hosts remain inventory-only (never `hosts_malicious_agent`).
+- Packaging DisplayVersion / `__version__`: **0.1.10**.
+
+### Source attribution (today’s research set)
+
+**Top P0 (coded):**
+- **SRC-HUNTRESS-ARTEX** — Huntress, “Detecting ARTeX Intrusions” (2026-12-07) — https://www.huntress.com/blog/detecting-artex-intrusions
+- **SRC-FBI-PSA-SI** — FBI IC3 PSA I-120526-PSA (2026-12-05) — https://www.ic3.gov/PSA/2026/PSA261205
+- **SRC-FBI-ARTEX-FLASH** — FBI IC3 FLASH-20261113-001 (2026-11-13) — https://www.ic3.gov/CSA/2026/261113.pdf
+
+**Also coded (detection_list_addition / patterns support):**
+- **SRC-CISA-AOF** — CISA alert on agentic offensive frameworks (2026-11-30) — https://www.cisa.gov/news-events/alerts/2026/11/30/defending-against-malicious-use-agentic-offensive-frameworks *(framework process names; burst heuristic deferred)*
+- **SRC-GTIG-ARTEX-FRIENDS** — Google Threat Intelligence / Mandiant blog — https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks
+- **SRC-WIZ-INTENT-IDS** — Wiz Research — https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn
+- **SRC-STRAND-ARTEX** — Strand Intelligence — https://strandintelligence.com/blog/anatomy-of-artex-infrastructure-indicators-and-implications *(host path/name markers; favicon/realm → deferred skip_nids)*
+- **SRC-MSFT-MACOS-AI-HUNT** — Microsoft Tech Community (MDE macOS local AI hunt) — https://techcommunity.microsoft.com/blog/coreinfrastructureandsecurityblog/hunting-local-ai-tools-on-macos-with-microsoft-defender-for-endpoint/4536965
+- **SRC-SPLUNK-LOCAL-LLM** — Splunk security_content detection — https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_local_llm_framework_execution.yml
+- **SRC-UHLMANN-MDE-SHADOW-AI** — David Uhlmann blog (2026-12-03) — https://daviduhlmann.cloud/blog/tracking-shadow-ai-with-microsoft-defender-for-endpoint/ *(process widen; MDE table deferred)*
+- **SRC-BAWBEL-SCANNER** — bawbel/scanner + AVE project — https://github.com/bawbel/scanner *(`.well-known/mcp.json` path markers; full scanner deferred)*
+- **SRC-REDDIT-LLM-HONEYPOT** — r/ollama discussion (probe paths / well-known manifests) — https://www.reddit.com/r/ollama/comments/1sff7i0/30_days_of_an_llm_honeypot/
+
+**Deferred this build (tagged, not coded into runtime packs):**
+- **SRC-SPLUNK-PROMPTFLUX** — Splunk story — https://research.splunk.com/stories/promptflux/ — covered by prior GTIG/DFIR encodings; combo already in 0.1.9
+- **SRC-AVE-STANDARD** — https://github.com/bawbel/ave / https://aveproject.org — `taxonomy_tag_only`
+- **SRC-AGENTSEAL** — https://github.com/AgentSeal/agentseal — `commercial_eval_only` (FSL)
+- **SRC-NIST-COSIS** — https://csrc.nist.gov/projects/cosis — `taxonomy_tag_only`
+
+### Verification (build + full-corpus simulation)
+
+- **Unit tests:** `python3 -m pytest` → **33 passed**.
+- **Simulation verdict:** **PASSABLE** (full-corpus pressure review of `builtin_0_1_8` + `community_pack_v1` + `artex_aof_pack_v1`).
+- **Caught:** ARTEX / FBI PSA / FBI Flash host markers and other packed malicious_agent / inventory TPs (21/21 ARTEX/AOF TP fixtures); legit LLM APIs stay inventory-only.
+- **Critical misses:** **none** (0 MISS / SEVERITY_WRONG on packed host signals).
+- **Non-blocking FPs (2):** `aider`⊂`raiderio` (pre-existing 0.1.8 baseline substring); broad `zz*` file-prefix under TEMP/Public watch dirs. One additional severity-label issue (MCP well-known path wording) is non-blocking.
+- **Expected coverage gaps:** NIDS (favicon/realm/Suricata), prompt/body injection, SQL Agent `zz201_*`, skill-file / burst modules, taxonomy-only / commercial-eval rows — deferred by design, not regressions.
+- Evidence: project store `docs/signature-pack-simulation-pressure-review.md` (fixture scorecard 33 pass / 0 miss / 2 FP).
+
+## 0.1.9 — Offline live signature pack
+
+- LiveThreatMonitor loads curated offline packs from `anti_ai_hacker/data/live_signatures/` (merged with the 0.1.8 built-in baseline).
+- Widens process/port/host coverage for shadow-AI inventory vs malicious-agent severity (community-derived; legitimate LLM APIs stay inventory-only, not a blocklist).
+- Adds named file IOC watches (e.g. `thinking_robot_log.txt`), script-host∩LLM-API combo heuristic, non-loopback AI-port exposure elevation, and noisy-port gating (5000/8080/5001 require a concurrent AI/agent process).
+- Seeds `data/dynamic_patterns/` with inert eval fixtures (prompt-injection / jailbreak / markdown-exfil shapes).
+- Packaging DisplayVersion / `__version__`: **0.1.9**.
+- **Landed with 0.1.10** via stacked merge to `main`. Combined pack verification (33 pytest passed; simulation **PASSABLE**; research attribution for the 15 daytime sources) is recorded under **0.1.10** above.
+
+## 0.1.8 — Live Threat Monitor
+
+- **Live Threat Monitor** runs in the tray (default **ON**, toggle from the tray menu).
+- Watches pragmatic host signals relevant to AI-driven tooling:
+  - suspicious process / agent CLI name matches (e.g. `ollama`, `aider`, `autogpt`)
+  - mtime / new-path changes under a few sensitive directories (`.ssh`, `.aws`, …)
+  - local AI-tooling listen ports and process cmdlines that reference common LLM API hosts
+- Hits appear in the status store / Status window as `live_*` events with per-category counts — **distinct** from the synthetic **EvalMonitor** lab loop.
+- **Detection + surface only** — no auto-quarantine or kill.
+- Demo builds keep synthetic eval (and preloaded demo scores) for lab metrics; copy no longer claims “synthetic-only / no host monitoring” for the tray path.
+- Packaging DisplayVersion / `__version__`: **0.1.8**.
+
+## 0.1.7
+
+- Status window version badge (demo: `v0.1.7-demo-windows`; packaging: `v0.1.7`).
+- Scrubbed user-facing “personal edition” wording; research/update bots always on.
