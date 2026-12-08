@@ -1,0 +1,138 @@
+# Anti AI Hacker
+
+Self-improving anti-AI-hacking **defense** framework in Python: synthetic attack simulation for lab scores, a **Live Threat Monitor** for pragmatic host signals, an evaluation loop, improvement proposals for human review, a Windows demo build with system tray and seven-day trial, plus always-on daily threat-research and auto-update bots.
+
+Proposals from the CLI improvement loop are **never auto-applied** by the CLI itself; the always-on auto-update bot may apply proposed rule markers after a synthetic FPR check (with backup/revert).
+
+## Architecture
+
+```
+simulate (synthetic) → evaluate → propose improvements → repeat
+                +
+Live Threat Monitor (host signals → status UI; detection only)
+```
+
+| Module | Role |
+|--------|------|
+| `anti_ai_hacker/defender/` | Heuristic rules + lightweight anomaly-detection stub; classifies requests as allow/block |
+| `anti_ai_hacker/simulation/` | Builds benign and attack-*like* **synthetic** test batches (incl. AI-driven stand-ins) |
+| `anti_ai_hacker/evaluation/` | Overall + **per-pattern** blocked / slipped / FPR metrics |
+| `anti_ai_hacker/improvement/` | Writes suggested diffs and rule snippets under `proposals/` for review |
+| `anti_ai_hacker/ui/live_monitor.py` | Background LIVE host-signal watcher (processes / sensitive dirs / AI ports) |
+| `anti_ai_hacker/ui/miss_telemetry.py` | User-labeled miss/FP/FN → local JSONL for research handoff (not phone-home) |
+| `anti_ai_hacker/cli.py` | Main loop entry point |
+
+Shared types live in `anti_ai_hacker/models.py`.
+
+Public references for AI-driven pattern stand-ins: [`docs/ai-attack-patterns.md`](docs/ai-attack-patterns.md).  
+Release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).  
+Community GitHub Q&A bot: [`docs/community-intel-responder.md`](docs/community-intel-responder.md) (`owner-contact` / `research-queue` issue templates).
+
+**Project status:** maintained by a single developer trying this out to see if it is a viable approach.
+
+## Safety boundary
+
+- Simulations use **synthetic test inputs only**: malformed strings, inert injection-*style* keyword markers, prompt-injection placeholders, recon-bot path probes, phishing-pretext markers, poisoning-probe tokens, fuzz-mutation shapes, rate-spike sequences, unusual method names.
+- **No** real exploit payloads, malware, unauthorized-access tooling, or attack procedures against live systems.
+- The **Live Threat Monitor** observes host signals and surfaces hits in the tray status UI. It does **not** auto-remediate (no process kill, quarantine, or network block).
+- The improvement module emits review artifacts (`proposals/*.md`, `*.json`) and does not patch defender source or reload rules automatically.
+
+## Quick start
+
+Requires Python 3.10+. Runtime dependencies: **stdlib only** (tray UI optional extras).
+
+```bash
+# from repo root
+python3 -m anti_ai_hacker --rounds 1
+
+# JSON summary including metrics.by_pattern
+python3 -m anti_ai_hacker --json --proposals-dir ./proposals
+
+# list synthetic scenarios / AI pattern stand-ins
+python3 -m anti_ai_hacker --list-scenarios
+```
+
+Optional editable install:
+
+```bash
+pip install -e .
+anti-ai-hacker --rounds 1
+```
+
+## Demo: per-pattern metrics
+
+```bash
+python3 -m anti_ai_hacker --rounds 1 --proposals-dir ./proposals
+```
+
+The CLI prints a **Per-pattern detection** table (`atk` / `block` / `slip` / `detect` / `FPR`) for families such as `prompt_injection`, `vuln_scan_bot`, `ai_phishing`, `model_poisoning_probe`, and `llm_fuzz_campaign`. Patterns that slip generate **review-only** proposal files under `./proposals/`.
+
+For machine-readable output:
+
+```bash
+python3 -m anti_ai_hacker --json --rounds 1 | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d['rounds'][0]['metrics']['by_pattern'], indent=2))"
+```
+
+## Demo loop
+
+1. Fit the anomaly stub on a benign synthetic baseline.
+2. Classify a mixed batch (benign holdout + classic + AI-driven attack-like fixtures).
+3. Print overall and per-pattern metrics.
+4. Write human-reviewable proposals for any pattern that slipped (diffs / rule snippets / threshold tweaks).
+5. Repeat for `--rounds N` without applying any proposal.
+
+## Windows demo packaging (tray + installer)
+
+The public Windows product is the **demo** build (DEMO banner, preloaded
+synthetic lab data, Live Threat Monitor, 7-day trial). Build on a **Windows**
+machine (or via the `Build Windows Demo EXE` GitHub Actions workflow):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
+# → dist\AntiAIHacker-Demo.exe (also C:\dist\AntiAIHacker-Demo.exe)
+
+powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
+```
+
+Tray menu: **Open Status…** · **Run Eval Now** · **Live Threat Monitor**
+(default **ON**) · **Start on Login** (default OFF, HKCU Run key / Startup
+shortcut) · **Exit**.
+
+Dev tray launch:
+
+```bash
+pip install -r requirements-windows.txt
+python -m anti_ai_hacker.win_app --demo
+```
+
+Demo details and trial behavior: [`docs/DEMO.md`](docs/DEMO.md).
+
+### Live Threat Monitor
+
+Enabled **by default**; clear tray checkbox toggles it. Polls:
+
+- process name / cmdline markers for common LLM & agent CLIs
+- shallow mtime changes under sensitive dirs (`.ssh`, `.aws`, …)
+- listening AI-tooling ports and cmdline references to common LLM API hosts
+
+Hits land in the status store as `live_*` events with counts — separate from
+synthetic EvalMonitor metrics used for lab scores.
+
+## Research & auto-update bots
+
+Always on while the tray app (or `python -m anti_ai_hacker.bots --loop`) is running — no tray toggles and no X/Twitter posting from the app.
+
+```bash
+python -m anti_ai_hacker.bots --print-paths
+python -m anti_ai_hacker.bots --research-once
+python -m anti_ai_hacker.bots --update-once
+```
+
+Details: [`docs/bots.md`](docs/bots.md).
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+```

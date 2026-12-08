@@ -6,15 +6,20 @@
 - **Install-time / first-run consent** (`miss_consent.json` via `install.ps1` or tray). **Approve** → research-eligible with no per-miss prompts. **Deny → local only; does not block install or product use.**
 - Structured rows append to local `logs/miss_telemetry.jsonl` with major/minor classification, `research_eligible`, and build track. No network upload from the app.
 - CLI: `python -m anti_ai_hacker.bots --print-paths` includes miss + consent paths; `--export-miss-telemetry` dumps approved pending rows only.
+- **Project status:** maintained by a **single developer** trying this out to see if it is a **viable approach**.
+- **Community Intel Responder** (Agent SDK): answers GitHub issues/discussions from docs + research snapshots with an automated-AI disclosure; flags `research-queue` intel; routes `owner-contact` with an internal owner inbox alert.
 
 ## 0.1.11 — Signature-pack gap fill (sim FP + noon intel)
 
 **Reason for this update:** close LiveThreatMonitor detection gaps from the 0.1.10 simulation pressure review and the 2026-12-08 noon research pass (`implement_later` host markers).
 
+**Project status:** maintained by a **single developer** trying this out to see if it is a **viable approach**.
+
 - New pack `anti_ai_hacker/data/live_signatures/intel_gap_fill_v1.json`.
 - FP hygiene: token-boundary process match (`aider` no longer hits `raiderio`); tighten `zz*` to `zz`+digit / `zzorig` / `zz201_` / `zzartx`; MCP/agent config paths labeled `shadow_ai_inventory` (not AI-malware IOC).
 - Noon intel markers: MMD ARTEX console ports 8787/8790/8890/5435 (malicious process/UA co-signal), Eye/Netskope/Sophos/S-RM UA+canary+path strings, Credenzo/MCPSec MCP config path inventory.
 - Packaging DisplayVersion / `__version__`: **0.1.11**.
+- Community contact: public GitHub issues (including **`owner-contact`** and **`research-queue`** templates); Community Intel Responder bot scaffolds under `community-intel-responder/`.
 
 ### Source attribution (gap-fill set)
 
