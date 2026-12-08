@@ -6,6 +6,7 @@ Packaging/UI only — does not alter defender detection logic.
 Usage:
   python -m anti_ai_hacker.win_app
   python -m anti_ai_hacker.win_app --demo
+  python -m anti_ai_hacker.win_app --personal
 """
 
 from __future__ import annotations
@@ -20,21 +21,50 @@ def build_parser() -> argparse.ArgumentParser:
         prog="anti-ai-hacker-tray",
         description="Anti AI Hacker system-tray UI (Windows packaging).",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--demo",
         action="store_true",
-        help="Demo mode: synthetic traffic only, DEMO banner, preloaded events",
+        help="Demo mode: DEMO banner, preloaded events, 7-day trial",
+    )
+    mode.add_argument(
+        "--personal",
+        action="store_true",
+        help="Personal build: no trial, machine-locked, no DEMO banner",
     )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    # Frozen demo builds can also set ANTI_AI_HACKER_DEMO=1 at build/install time.
-    demo = bool(args.demo or os.environ.get("ANTI_AI_HACKER_DEMO") == "1")
+    # Frozen personal builds set ANTI_AI_HACKER_PERSONAL via runtime hook.
+    personal = bool(args.personal or os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1")
+    demo = bool(args.demo or os.environ.get("ANTI_AI_HACKER_DEMO") == "1") and not personal
+
+    if personal:
+        from anti_ai_hacker.ui.machine_lock import MISMATCH_MESSAGE, check_or_bind
+
+        lock = check_or_bind()
+        if not lock.ok:
+            _show_lock_failure(lock.message or MISMATCH_MESSAGE)
+            return 2
+
     from anti_ai_hacker.ui.tray_app import main as tray_main
 
-    return tray_main(demo_mode=demo)
+    return tray_main(demo_mode=demo and not personal)
+
+
+def _show_lock_failure(message: str) -> None:
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror("Anti AI Hacker", message)
+        root.destroy()
+    except Exception:  # noqa: BLE001
+        print(message, file=sys.stderr)
 
 
 if __name__ == "__main__":

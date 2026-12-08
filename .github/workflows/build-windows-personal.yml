@@ -1,0 +1,37 @@
+name: Build Windows Personal EXE
+
+# Artifact-only — does NOT create a GitHub Release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps and build personal exe
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows_personal.ps1
+          if (-not (Test-Path "C:\dist\AntiAIHacker-Personal.exe")) {
+            throw "Missing C:\dist\AntiAIHacker-Personal.exe"
+          }
+          Get-Item "C:\dist\AntiAIHacker-Personal.exe" | Format-List Name, Length, FullName
+
+      - name: Upload artifact (local download only — no Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntiAIHacker-Personal-windows
+          path: C:\dist\AntiAIHacker-Personal.exe
+          if-no-files-found: error
+          retention-days: 7

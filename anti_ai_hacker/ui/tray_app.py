@@ -136,6 +136,7 @@ class TrayApplication:
             title,
             menu,
         )
+        # Note: personal builds use demo_mode=False (no trial / no DEMO banner).
         self._icon.run()
 
     def _on_open_status(self, _icon: Any = None, _item: Any = None) -> None:
