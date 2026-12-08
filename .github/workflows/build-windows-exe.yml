@@ -1,0 +1,64 @@
+name: Build Windows Demo EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "anti_ai_hacker/**"
+      - "packaging/windows/**"
+      - "requirements-windows.txt"
+      - "pyproject.toml"
+      - ".github/workflows/build-windows-exe.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps and build
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows_demo.ps1
+          if (-not (Test-Path "C:\dist\AntiAIHacker-Demo.exe")) {
+            throw "Missing C:\dist\AntiAIHacker-Demo.exe"
+          }
+          Get-Item "C:\dist\AntiAIHacker-Demo.exe" | Format-List Name, Length, FullName
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntiAIHacker-Demo-windows
+          path: C:\dist\AntiAIHacker-Demo.exe
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v0.1.0-demo-windows"
+          $exe = "C:\dist\AntiAIHacker-Demo.exe"
+          $notes = @"
+          Anti AI Hacker Windows demo executable.
+
+          - Tray app with Defended by AI icon
+          - Demo mode + 7-day trial
+          - Background research/update bots (disabled by default)
+          - Synthetic traffic only
+
+          Preferred local path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``
+          "@
+          gh release delete $tag --yes 2>$null
+          gh release create $tag $exe --title "Windows Demo EXE $tag" --notes $notes --latest
+          Write-Host "Release URL: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
