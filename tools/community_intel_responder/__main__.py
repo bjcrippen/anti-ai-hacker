@@ -275,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         from .respond import build_reply as _br
 
         sample = classify(title="Question: how to install?", body="How do I run the tray app?")
-        reply = _br(sample)
+        reply = _br(sample, use_grok=False)
         assert sample.intent == _Intent.QUESTION
         assert reply and "automated AI" in reply
         threat = classify(title="Threat report: ARTEX sighting", body="Saw artx_ payload")
@@ -313,7 +313,13 @@ def main(argv: list[str] | None = None) -> int:
     if classification.intent == Intent.IGNORE:
         return 0
 
-    reply = build_reply(classification, issue_url=ctx.get("html_url") or "")
+    reply = build_reply(
+        classification,
+        issue_url=ctx.get("html_url") or "",
+        title=ctx.get("title") or "",
+        body=ctx.get("body") or "",
+        use_grok=True,
+    )
     if not reply:
         return 0
 
