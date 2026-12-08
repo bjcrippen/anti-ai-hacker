@@ -8,6 +8,7 @@
 - CLI: `python -m anti_ai_hacker.bots --print-paths` includes miss + consent paths; `--export-miss-telemetry` dumps approved pending rows only.
 - **Project status:** maintained by a **single developer** trying this out to see if it is a **viable approach**.
 - **Community Intel Responder** (Agent SDK): answers GitHub issues/discussions from docs + research snapshots with an automated-AI disclosure; flags `research-queue` intel; routes `owner-contact` with an internal owner inbox alert.
+- **xAI API** is the intelligence layer for Community Intel Responder, daytime threat research, and miss analysis.
 
 ## 0.1.11 — Signature-pack gap fill (sim FP + noon intel)
 
@@ -20,6 +21,7 @@
 - Noon intel markers: MMD ARTEX console ports 8787/8790/8890/5435 (malicious process/UA co-signal), Eye/Netskope/Sophos/S-RM UA+canary+path strings, Credenzo/MCPSec MCP config path inventory.
 - Packaging DisplayVersion / `__version__`: **0.1.11**.
 - Community contact: public GitHub issues (including **`owner-contact`** and **`research-queue`** templates); Community Intel Responder bot scaffolds under `community-intel-responder/`.
+- **xAI API** is the intelligence layer for Community Intel Responder, daytime threat research, and miss analysis (PR #19).
 
 ### Source attribution (gap-fill set)
 

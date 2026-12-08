@@ -39,8 +39,8 @@ npx --yes "@grok/agent-sdk@0.7.8" tool call lookup_knowledge --dir . --input '{"
 
 Deploy with Cursor account GitHub connection (`cursorAccount`) and `serve --cursor-events --repo bjcrippen/anti-ai-hacker` (or hosted deploy with the same repo). Optional secret/env: `OWNER_NOTIFY_EMAIL`.
 
-Model in `bot/agent.ts` is **`grok-4.7`** (Grok Build Agent SDK hosting / team billing). For the **prepaid Console** path (`api.x.ai`), use the Actions host with repo secret **`XAI_API_KEY`** — see repo [`docs/grok-api.md`](../docs/grok-api.md).
+Model in `bot/agent.ts` is **`grok-4.7`** (Grok Build Agent SDK hosting / team billing). The **xAI API** is the intelligence layer for the Actions host — see repo [`docs/grok-api.md`](../docs/grok-api.md).
 
-**Independent (no Cursor) host:** GitHub Actions workflow `.github/workflows/community-intel-responder.yml` + `tools/community_intel_responder/` — same labels/disclosure/no-merge contract; optional Grok replies via `XAI_API_KEY`. Prefer that path when a live Cursor Project/agent must not be required; keep only one live reply host enabled.
+**Independent (no Cursor) host:** GitHub Actions workflow `.github/workflows/community-intel-responder.yml` + `tools/community_intel_responder/` — same labels/disclosure/no-merge contract; xAI API for richer replies when owner-configured. Prefer that path when a live Cursor Project/agent must not be required; keep only one live reply host enabled.
 
 See `docs/knowledge-access.md` for store-notes vs repo-docs access.

@@ -27,7 +27,7 @@ Shared types live in `anti_ai_hacker/models.py`.
 Public references for AI-driven pattern stand-ins: [`docs/ai-attack-patterns.md`](docs/ai-attack-patterns.md).  
 Release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).  
 Community GitHub Q&A bot: [`docs/community-intel-responder.md`](docs/community-intel-responder.md) (`owner-contact` / `research-queue` issue templates).  
-Optional xAI Grok intelligence layer (CIR / research / miss analysis): [`docs/grok-api.md`](docs/grok-api.md) — secret `XAI_API_KEY` only, never hardcode.
+xAI API intelligence layer (CIR / daytime research / miss analysis): [`docs/grok-api.md`](docs/grok-api.md).
 
 **Project status:** maintained by a single developer trying this out to see if it is a viable approach.
 

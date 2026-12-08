@@ -23,7 +23,7 @@ After this workflow is on `main`, CIR replies on issue open/reopen and issue com
 | Behavior | How |
 | --- | --- |
 | AI disclosure | Same public disclosure line as the Agent SDK bot |
-| Intelligence | When repo secret **`XAI_API_KEY`** is set, Grok drafts knowledge-grounded replies; otherwise templates |
+| Intelligence | **xAI API** drafts knowledge-grounded replies when the owner has configured credentials |
 | Threat → daytime research | Label **`research-queue`** + `<!-- cir:research-queue -->` |
 | Owner-contact path | Label **`owner-contact`** + public instructions (template; not LLM) |
 | Internal owner notification | Comment on `[Internal] Owner contact inbox` (`owner-contact-inbox`), assign `bjcrippen`, Actions Job Summary; optional `CIR_OWNER_NOTIFY_WEBHOOK` |
@@ -36,15 +36,13 @@ PYTHONPATH=. python3 -m pytest tests/test_community_intel_responder.py tests/tes
 PYTHONPATH=. python3 -m tools.community_intel_responder self-check
 ```
 
-### Secrets / variables
+### Optional notify webhook
 
 | Name | Purpose |
 | --- | --- |
-| `XAI_API_KEY` | xAI Grok API key ([console.x.ai](https://console.x.ai) prepaid credits). Unset = template replies |
-| `XAI_MODEL` (optional variable) | Override model id (default `grok-4.7`) |
 | `CIR_OWNER_NOTIFY_WEBHOOK` | Extra out-of-band ping (unset = skip) |
 
-Full setup: [`docs/grok-api.md`](grok-api.md).
+xAI API intelligence overview: [`docs/grok-api.md`](grok-api.md). Owner credential setup is in the Project Library (private checklist), not in release notes.
 
 ## Agent SDK project (optional richer host)
 
