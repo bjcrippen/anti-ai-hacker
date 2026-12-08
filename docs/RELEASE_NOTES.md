@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased — Live monitor miss / FP / FN telemetry
+
+- User/operator can **mark false positive / false negative** on live events (Status window) or **report a miss** (Status + tray). Not automatic/passive FP/FN detection.
+- **Install-time / first-run consent** (`miss_consent.json` via `install.ps1` or tray). **Approve** → research-eligible with no per-miss prompts. **Deny → local only; does not block install or product use.**
+- Structured rows append to local `logs/miss_telemetry.jsonl` with major/minor classification, `research_eligible`, and build track. No network upload from the app.
+- CLI: `python -m anti_ai_hacker.bots --print-paths` includes miss + consent paths; `--export-miss-telemetry` dumps approved pending rows only.
+
 ## 0.1.11 — Signature-pack gap fill (sim FP + noon intel)
 
 **Reason for this update:** close LiveThreatMonitor detection gaps from the 0.1.10 simulation pressure review and the 2026-12-08 noon research pass (`implement_later` host markers).

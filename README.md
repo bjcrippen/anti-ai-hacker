@@ -19,6 +19,7 @@ Live Threat Monitor (host signals → status UI; detection only)
 | `anti_ai_hacker/evaluation/` | Overall + **per-pattern** blocked / slipped / FPR metrics |
 | `anti_ai_hacker/improvement/` | Writes suggested diffs and rule snippets under `proposals/` for review |
 | `anti_ai_hacker/ui/live_monitor.py` | Background LIVE host-signal watcher (processes / sensitive dirs / AI ports) |
+| `anti_ai_hacker/ui/miss_telemetry.py` | User-labeled miss/FP/FN → local JSONL for research handoff (not phone-home) |
 | `anti_ai_hacker/cli.py` | Main loop entry point |
 
 Shared types live in `anti_ai_hacker/models.py`.

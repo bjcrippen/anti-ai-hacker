@@ -6,6 +6,7 @@ Active menu
 - Open Status…
 - Get Help…
 - Run Eval Now
+- Report detection miss…
 - Check for updates now
 - Silent install updates (default OFF)
 - Live Threat Monitor (default ON)
@@ -42,11 +43,14 @@ from anti_ai_hacker.ui.app_updater import (
 )
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
+from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.live_monitor import LiveThreatMonitor
 from anti_ai_hacker.ui.live_settings import (
     is_live_monitor_enabled,
     toggle_live_monitor,
 )
+from anti_ai_hacker.ui.miss_consent import ensure_miss_consent_interactive
+from anti_ai_hacker.ui.miss_telemetry import record_miss_telemetry
 from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
@@ -124,6 +128,26 @@ class TrayApplication:
             else:
                 self.store.add_event("info", "Anti AI Hacker tray started")
 
+            # One-time install/first-run consent. Deny is non-blocking — tray
+            # and monitors always start; deny only disables research handoff.
+            try:
+                consent = ensure_miss_consent_interactive()
+                if consent.approved:
+                    self.store.add_event(
+                        "info",
+                        "Miss telemetry research handoff: approved (install-time)",
+                    )
+                else:
+                    self.store.add_event(
+                        "info",
+                        "Miss telemetry research handoff: denied — local log only "
+                        "(product use unchanged)",
+                    )
+            except Exception as exc:  # noqa: BLE001
+                self.store.add_event(
+                    "error", f"miss consent check failed (non-blocking): {exc}"
+                )
+
             self.monitor.start()
             self.live_monitor.start()
             self.bot_scheduler.start()
@@ -153,6 +177,7 @@ class TrayApplication:
                 Item("Open Status…", self._on_open_status, default=True),
                 Item("Get Help…", self._on_get_help),
                 Item("Run Eval Now", self._on_run_eval),
+                Item("Report detection miss…", self._on_report_miss),
                 pystray.Menu.SEPARATOR,
                 Item("Check for updates now", self._on_check_updates),
                 Item(
@@ -254,6 +279,84 @@ class TrayApplication:
         threading.Thread(
             target=self._safe_eval, name="aah-manual-eval", daemon=True
         ).start()
+
+    def _on_report_miss(self, _icon: Any = None, _item: Any = None) -> None:
+        """User-labeled miss report (local JSONL only — not automatic telemetry)."""
+        if self.expired:
+            return
+        threading.Thread(
+            target=self._report_miss_ui, name="aah-miss-report", daemon=True
+        ).start()
+
+    def _report_miss_ui(self) -> None:
+        # Prefer the Status window flow when available; otherwise a minimal Tk prompt.
+        try:
+            import tkinter as tk
+            from tkinter import messagebox, simpledialog
+        except Exception as exc:  # noqa: BLE001
+            self.store.add_event("error", f"miss report UI unavailable: {exc}")
+            return
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            detail = simpledialog.askstring(
+                "Report detection miss",
+                "What was missed? (required — not detected by Live Threat Monitor)",
+                parent=root,
+            )
+            if detail is None:
+                return
+            detail = detail.strip()
+            if not detail:
+                messagebox.showinfo(
+                    "Need a description",
+                    "A miss report needs a short description.",
+                    parent=root,
+                )
+                return
+            notes = simpledialog.askstring(
+                "Optional notes",
+                "Extra context (optional). Critical/compromise language → major track:",
+                parent=root,
+            )
+            if notes is None:
+                notes = ""
+            recorded = record_miss_telemetry(
+                label="miss",
+                detail=detail,
+                notes=notes,
+                event_kind="miss_report",
+            )
+            self.store.note_miss_report()
+            handoff = (
+                "research-eligible (install consent approved)"
+                if recorded.research_eligible
+                else "local only (install consent denied/undecided)"
+            )
+            self.store.add_event(
+                "miss_report",
+                (
+                    f"recorded miss ({recorded.severity}/{recorded.build_track}, "
+                    f"{handoff}) → {miss_telemetry_path().name}"
+                ),
+            )
+            messagebox.showinfo(
+                "Saved locally",
+                (
+                    f"Saved miss as {recorded.severity} ({recorded.build_track}).\n"
+                    f"{handoff.capitalize()}.\n"
+                    f"{miss_telemetry_path()}"
+                ),
+                parent=root,
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.store.add_event("error", f"miss report failed: {exc}")
+        finally:
+            try:
+                root.destroy()
+            except Exception:  # noqa: BLE001
+                pass
 
     def _on_toggle_live(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:

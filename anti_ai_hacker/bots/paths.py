@@ -29,6 +29,18 @@ def update_log_path() -> Path:
     return logs_dir() / "update.jsonl"
 
 
+def miss_telemetry_path() -> Path:
+    """
+    Append-only JSONL of LiveThreatMonitor miss / FP / FN reports.
+
+    Research intake uses rows with ``research_eligible: true`` (install-time
+    consent approved) and ``processed_by_research: false``. Deny consent keeps
+    local logs only and does not block product use. Major → out-of-cycle PR;
+    minor → daily 5 PM Pacific — auto-merge after viability when consented.
+    """
+    return logs_dir() / "miss_telemetry.jsonl"
+
+
 def toggles_path() -> Path:
     path = app_data_dir() / "bot_toggles.json"
     path.parent.mkdir(parents=True, exist_ok=True)

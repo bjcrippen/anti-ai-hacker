@@ -9,6 +9,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Deque
 
+from anti_ai_hacker.ui.miss_telemetry import new_event_id
+
 
 @dataclass
 class StatusEvent:
@@ -16,6 +18,7 @@ class StatusEvent:
     kind: str
     detail: str
     client_ip: str = ""
+    event_id: str = ""
 
 
 @dataclass
@@ -36,6 +39,7 @@ class StatusSnapshot:
     live_hit_count: int = 0
     live_hits_by_category: dict[str, int] = field(default_factory=dict)
     last_live_scan_at: float | None = None
+    miss_report_count: int = 0
 
 
 class StatusStore:
@@ -58,6 +62,7 @@ class StatusStore:
         self._live_hit_count = 0
         self._live_hits_by_category: dict[str, int] = {}
         self._last_live_scan_at: float | None = None
+        self._miss_report_count = 0
 
     def stop(self) -> None:
         with self._lock:
@@ -106,6 +111,7 @@ class StatusStore:
                         kind="blocked",
                         detail=f"blocked synthetic sample {sample_id}",
                         client_ip=ip,
+                        event_id=new_event_id(),
                     )
                 )
             self._events.appendleft(
@@ -116,6 +122,7 @@ class StatusStore:
                         f"eval complete: blocked={blocked} slipped={slipped} "
                         f"FPR={false_positive_rate:.2%}"
                     ),
+                    event_id=new_event_id(),
                 )
             )
 
@@ -125,8 +132,10 @@ class StatusStore:
         category: str,
         detail: str,
         source: str = "",
-    ) -> None:
+        event_id: str | None = None,
+    ) -> str:
         """Record a LIVE host-signal hit (not a synthetic eval event)."""
+        eid = event_id or new_event_id()
         with self._lock:
             self._live_hit_count += 1
             self._live_hits_by_category[category] = (
@@ -139,14 +148,23 @@ class StatusStore:
                     kind=kind,
                     detail=detail,
                     client_ip=source[:64] if source else "",
+                    event_id=eid,
                 )
             )
+        return eid
 
     def note_live_scan(self) -> None:
         with self._lock:
             self._last_live_scan_at = time.time()
 
-    def add_event(self, kind: str, detail: str, client_ip: str = "") -> None:
+    def add_event(
+        self,
+        kind: str,
+        detail: str,
+        client_ip: str = "",
+        event_id: str | None = None,
+    ) -> str:
+        eid = event_id or new_event_id()
         with self._lock:
             self._events.appendleft(
                 StatusEvent(
@@ -154,8 +172,21 @@ class StatusStore:
                     kind=kind,
                     detail=detail,
                     client_ip=client_ip,
+                    event_id=eid,
                 )
             )
+        return eid
+
+    def note_miss_report(self) -> None:
+        with self._lock:
+            self._miss_report_count += 1
+
+    def find_event(self, event_id: str) -> StatusEvent | None:
+        with self._lock:
+            for event in self._events:
+                if event.event_id == event_id:
+                    return event
+        return None
 
     def note_blocked_ip(self, ip: str) -> None:
         with self._lock:
@@ -180,6 +211,7 @@ class StatusStore:
                 live_hit_count=self._live_hit_count,
                 live_hits_by_category=dict(self._live_hits_by_category),
                 last_live_scan_at=self._last_live_scan_at,
+                miss_report_count=self._miss_report_count,
             )
 
 
