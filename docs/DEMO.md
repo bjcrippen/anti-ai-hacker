@@ -79,6 +79,9 @@ authority work (AAHP-45).
 ## Safety
 
 Synthetic eval fixtures remain non-functional lab inputs (no real exploit
-payloads). Live monitoring only **observes and surfaces** host signals — it does
-not kill processes, quarantine files, or block network traffic. Defender core
-detection logic for the synthetic loop is unchanged by this packaging layer.
+payloads). Live monitoring **observes and surfaces** host signals. When an
+**installed** payload candidate is found, the tray may offer **quarantine**
+(recoverable move + manifest) or **delete** (permanent) — each requires its own
+explicit Yes. There is **no** silent remediation and **no** network blocking in
+this build. Defender core detection logic for the synthetic loop is unchanged
+by this packaging layer.

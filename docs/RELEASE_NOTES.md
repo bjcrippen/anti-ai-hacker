@@ -1,5 +1,22 @@
 # Release notes
 
+## 0.1.12 — Threat containment (quarantine / delete with confirm)
+
+**Reason for this update:** when Live Threat Monitor (or research-backed installs)
+identifies an **installed** payload on the host, offer permission-gated
+quarantine or delete — never silent remediation.
+
+- New modules: `ui/containment.py`, `ui/containment_candidates.py`,
+  `ui/containment_prompt.py`.
+- Detect → clear description → user chooses Quarantine / Delete / Ignore →
+  dedicated confirm → act.
+- **Quarantine:** move into `%LOCALAPPDATA%\AntiAIHacker\quarantine` (override
+  `ANTI_AI_HACKER_QUARANTINE`) + JSON manifest (original path, SHA-256, threat
+  id, timestamp); restore helper included.
+- **Delete:** separate, harder confirmation distinct from quarantine consent.
+- Inventory-only / network / TEMP / credential-watch hits do **not** auto-offer.
+- Packaging DisplayVersion / `__version__`: **0.1.12**.
+
 ## Unreleased — Live monitor miss / FP / FN telemetry
 
 - **Local mirror authority (owner PC):** `%LOCALAPPDATA%\AntiAIHacker\local_mirror\` backup of key repo/runtime files + EXE digests (`C:\dist`); `Initialize-LocalMirror.ps1` / `Compare-LocalMirror.ps1`; GitHub `main` cross-check; local wins unless match or explicit approval. Gate API: `authority_allows_remote_apply` (extends AAHP-44 stub).

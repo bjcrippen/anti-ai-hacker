@@ -8,6 +8,7 @@ import sys
 
 from anti_ai_hacker.bots.paths import (
     miss_telemetry_path,
+    quarantine_dir,
     research_log_path,
     update_log_path,
 )
@@ -87,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
                     "miss_consent": str(miss_consent_path()),
                     "miss_research_consented": consent.research_eligible,
                     "miss_consent_decision": consent.decision,
+                    "quarantine": str(quarantine_dir()),
                     "grok_available": grok_available(),
                     "schtasks_hint": windows_task_xml_hint(sys.executable, "."),
                 },
