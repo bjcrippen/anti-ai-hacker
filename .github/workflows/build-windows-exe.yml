@@ -64,7 +64,7 @@ jobs:
           - Demo trial: version change resets first_run_date (fresh 7 days)
           - Status window shows build version (top-right)
           - Status text wraps within window width
-          - Status window Exit button shuts down tray + schedulers
+          - Status window Quit Program button shuts down tray + schedulers
           - Legal/safety disclaimers (status, About, first-run)
           - Synthetic traffic only
 

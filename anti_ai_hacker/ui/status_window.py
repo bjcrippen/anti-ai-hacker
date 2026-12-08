@@ -197,7 +197,9 @@ class StatusWindow:
         ttk.Button(buttons, text="Close", command=self.close).pack(
             side=tk.RIGHT, padx=(6, 0)
         )
-        ttk.Button(buttons, text="Exit", command=self._exit_clicked).pack(side=tk.RIGHT)
+        ttk.Button(buttons, text="Quit Program", command=self._exit_clicked).pack(
+            side=tk.RIGHT
+        )
 
         root.bind("<Configure>", self._on_resize, add="+")
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -283,7 +285,9 @@ class StatusWindow:
         ttk.Button(btns, text="Close", command=self.close).pack(
             side=tk.RIGHT, padx=(6, 0)
         )
-        ttk.Button(btns, text="Exit", command=self._exit_clicked).pack(side=tk.RIGHT)
+        ttk.Button(btns, text="Quit Program", command=self._exit_clicked).pack(
+            side=tk.RIGHT
+        )
         root.bind("<Configure>", self._on_resize, add="+")
         root.protocol("WM_DELETE_WINDOW", self.close)
         self._apply_wraplength()
