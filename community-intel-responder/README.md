@@ -39,4 +39,6 @@ npx --yes "@grok/agent-sdk@0.7.8" tool call lookup_knowledge --dir . --input '{"
 
 Deploy with Cursor account GitHub connection (`cursorAccount`) and `serve --cursor-events --repo bjcrippen/anti-ai-hacker` (or hosted deploy with the same repo). Optional secret/env: `OWNER_NOTIFY_EMAIL`.
 
+**Independent (no Cursor) host:** GitHub Actions workflow `.github/workflows/community-intel-responder.yml` + `tools/community_intel_responder/` — same labels/disclosure/no-merge contract. Prefer that path when a live Cursor Project/agent must not be required; keep only one live reply host enabled.
+
 See `docs/knowledge-access.md` for store-notes vs repo-docs access.
