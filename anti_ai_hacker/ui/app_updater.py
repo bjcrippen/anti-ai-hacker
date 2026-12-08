@@ -1,9 +1,23 @@
 """
 Daily GitHub release update checks for demo and personal Windows builds.
 
-Both flavors query ``bjcrippen/anti-ai-hacker`` releases. Demo prefers
-``AntiAIHacker-Demo.exe``; personal prefers ``AntiAIHacker-Personal.exe``
-(skips if that asset is absent — personal remains local-only by default).
+Both flavors query ``bjcrippen/anti-ai-hacker`` releases (built from ``main``).
+Demo prefers ``AntiAIHacker-Demo.exe``; personal prefers
+``AntiAIHacker-Personal.exe`` (skips if that asset is absent — personal remains
+local-only by default).
+
+**Confirm-before-update:** when a newer release asset is found, the tray prompts
+the user. Install runs only on Yes; Decline leaves the running build unchanged
+and remembers the declined tag so scheduled checks do not re-nag until a newer
+tag appears (manual “Check for updates now” still re-prompts).
+
+**Local mirror authority:** before applying a GitHub asset, the updater calls
+``anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply``. Remote apply
+is allowed only when the asset **matches** the local authority mirror **or**
+the user gives **explicit** approval on a mismatch / missing-local prompt.
+GitHub ``main``/releases are never silently trusted.
+
+There is no silent / auto-install path.
 
 Before install+relaunch, shared ``update_shutdown.prepare_for_update_install``
 stops older instances gracefully (save state → schedulers/tray → force if needed).
@@ -27,6 +41,11 @@ from typing import Any, Callable
 
 from anti_ai_hacker import __version__
 from anti_ai_hacker.bots.paths import app_data_dir
+from anti_ai_hacker.ui.local_mirror import (
+    AuthorityDecision,
+    authority_allows_remote_apply,
+    record_local_file,
+)
 from anti_ai_hacker.ui.update_shutdown import prepare_for_update_install
 
 GITHUB_REPO = "bjcrippen/anti-ai-hacker"
@@ -90,30 +109,41 @@ def update_state_path() -> Path:
     return path
 
 
+def _default_update_state() -> dict[str, Any]:
+    return {
+        "check_enabled": True,
+        # Legacy key kept so older state files still load; always ignored.
+        "silent_install": False,
+        "last_check_epoch": 0,
+        "interval_sec": DAY_SECONDS,
+        "declined_tag": "",
+    }
+
+
 def load_update_state() -> dict[str, Any]:
     path = update_state_path()
     if not path.is_file():
-        return {
-            "check_enabled": True,
-            "silent_install": False,
-            "last_check_epoch": 0,
-            "interval_sec": DAY_SECONDS,
-        }
+        return _default_update_state()
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         return {
             "check_enabled": bool(raw.get("check_enabled", True)),
-            "silent_install": bool(raw.get("silent_install", False)),
+            "silent_install": False,  # never honor silent install
             "last_check_epoch": float(raw.get("last_check_epoch", 0) or 0),
             "interval_sec": float(raw.get("interval_sec", DAY_SECONDS) or DAY_SECONDS),
+            "declined_tag": str(raw.get("declined_tag") or ""),
         }
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
-        return {
-            "check_enabled": True,
-            "silent_install": False,
-            "last_check_epoch": 0,
-            "interval_sec": DAY_SECONDS,
-        }
+        return _default_update_state()
+
+
+def record_update_declined(tag: str) -> dict[str, Any]:
+    """Remember a declined release tag so scheduled checks skip re-prompting it."""
+    return save_update_state(declined_tag=str(tag or "").strip())
+
+
+def clear_declined_update() -> dict[str, Any]:
+    return save_update_state(declined_tag="")
 
 
 def save_update_state(**updates: Any) -> dict[str, Any]:
@@ -349,28 +379,32 @@ class AppUpdateScheduler:
         state = load_update_state()
         result = check_for_update(self.flavor)
         self.on_message("info" if result.ok else "error", result.message)
-        if result.newer and result.asset:
-            staged: Path | None = None
-            try:
-                staged = stage_update(result.asset)
-                self.on_message("info", f"Downloaded update to {staged}")
-            except Exception as exc:  # noqa: BLE001
-                self.on_message("error", f"Download/verify failed: {exc}")
-                return result
-            if state.get("silent_install") and not force_prompt:
-                try:
-                    apply_update_and_restart(
-                        staged,
-                        shutdown_hook=self.on_prepare_install,
-                        status_store=self.status_store,
-                    )
-                    self.on_message("info", "Silent install started — restarting…")
-                except Exception as exc:  # noqa: BLE001
-                    self.on_message("error", f"Silent install failed: {exc}")
-                    if self.on_update_available:
-                        self.on_update_available(result, staged)
-            elif self.on_update_available:
-                self.on_update_available(result, staged)
+        if not (result.newer and result.asset):
+            return result
+
+        declined = str(state.get("declined_tag") or "")
+        if (
+            not force_prompt
+            and declined
+            and declined == result.asset.tag
+        ):
+            self.on_message(
+                "info",
+                f"Update {result.asset.tag} previously declined — leaving current build unchanged.",
+            )
+            return result
+
+        staged: Path | None = None
+        try:
+            staged = stage_update(result.asset)
+            self.on_message("info", f"Downloaded update to {staged}")
+        except Exception as exc:  # noqa: BLE001
+            self.on_message("error", f"Download/verify failed: {exc}")
+            return result
+
+        # Always prompt — never silent-install.
+        if self.on_update_available:
+            self.on_update_available(result, staged)
         return result
 
     def _loop(self) -> None:
@@ -384,7 +418,7 @@ class AppUpdateScheduler:
             due = (time.time() - last) >= interval or last <= 0
             if due:
                 try:
-                    # Scheduled path honors silent_install without forcing prompt.
+                    # Scheduled path still prompts; skips only previously declined tags.
                     self.check_now(force_prompt=False)
                 except Exception as exc:  # noqa: BLE001
                     self.on_message("error", f"Scheduled update check failed: {exc}")
@@ -392,8 +426,31 @@ class AppUpdateScheduler:
                 break
 
 
-def prompt_install_restart(result: UpdateCheckResult, staged: Path) -> bool:
-    """Tk prompt: Install & restart? Returns True if user accepted."""
+def evaluate_remote_authority(
+    asset: ReleaseAsset, *, user_approved: bool = False
+) -> AuthorityDecision:
+    """Cross-check GitHub asset against the local authority mirror."""
+    return authority_allows_remote_apply(
+        remote_tag=asset.tag,
+        remote_name=asset.name,
+        remote_digest=asset.digest,
+        remote_size=asset.size,
+        user_approved=user_approved,
+    )
+
+
+def prompt_install_restart(
+    result: UpdateCheckResult,
+    staged: Path,
+    *,
+    authority: AuthorityDecision | None = None,
+) -> bool:
+    """
+    Tk prompt: There's an update — would you like to update?
+
+    When the local mirror does not match GitHub, wording requires explicit
+    approval that local is being overridden. Yes installs; No = no change.
+    """
     try:
         import tkinter as tk
         from tkinter import messagebox
@@ -404,16 +461,81 @@ def prompt_install_restart(result: UpdateCheckResult, staged: Path) -> bool:
     root.attributes("-topmost", True)
     tag = result.asset.tag if result.asset else "?"
     name = result.asset.name if result.asset else staged.name
-    ok = messagebox.askyesno(
-        "Anti AI Hacker — Update available",
-        f"A newer release is available: {tag}\n"
-        f"Asset: {name}\n\n"
-        f"Install and restart now?\n\n"
-        f"(File verified: size/PE"
-        + (", sha256" if result.asset and result.asset.digest else "")
-        + ")\n\n"
-        "Any running Anti AI Hacker instance will be stopped first.",
-        parent=root,
-    )
+    decision = authority
+    if decision is None and result.asset is not None:
+        decision = evaluate_remote_authority(result.asset, user_approved=False)
+
+    if decision is not None and not decision.matches_local:
+        title = "Anti AI Hacker — Local mirror vs GitHub"
+        body = (
+            f"There's an update available ({tag}).\n"
+            f"Would you like to update?\n\n"
+            f"LOCAL MIRROR IS AUTHORITATIVE.\n"
+            f"{decision.reason}\n\n"
+            f"Asset: {name}\n\n"
+            "Yes — explicitly approve applying this GitHub asset anyway "
+            "(install and restart).\n"
+            "No — keep the current build unchanged (local wins)."
+        )
+    else:
+        title = "Anti AI Hacker — Update available"
+        match_line = (
+            "Local authority mirror matches this GitHub asset.\n\n"
+            if decision is not None and decision.matches_local
+            else ""
+        )
+        body = (
+            f"There's an update available ({tag}).\n"
+            f"Would you like to update?\n\n"
+            f"{match_line}"
+            f"Asset: {name}\n"
+            f"(Verified: size/PE"
+            + (", sha256" if result.asset and result.asset.digest else "")
+            + ")\n\n"
+            "Yes — install and restart (running instances stop first).\n"
+            "No — keep the current build unchanged."
+        )
+
+    ok = messagebox.askyesno(title, body, parent=root)
     root.destroy()
     return bool(ok)
+
+
+def user_may_apply_remote(
+    result: UpdateCheckResult, staged: Path
+) -> tuple[bool, AuthorityDecision | None]:
+    """
+    Prompt the user and enforce local-mirror authority.
+
+    Returns (apply, decision). ``apply`` is True only when the user confirms
+    and ``authority_allows_remote_apply`` permits the remote (match or
+    explicit approval). Decline → no change.
+    """
+    if result.asset is None:
+        return False, None
+    preliminary = evaluate_remote_authority(result.asset, user_approved=False)
+    confirmed = prompt_install_restart(result, staged, authority=preliminary)
+    if not confirmed:
+        return False, preliminary
+    if preliminary.matches_local:
+        decision = preliminary
+    else:
+        # Yes on a mismatch / missing-local prompt = explicit remote approval.
+        decision = evaluate_remote_authority(result.asset, user_approved=True)
+    if not decision.allowed:
+        return False, decision
+    try:
+        # Fold the staged file into local authority after a permitted apply.
+        record_local_file(
+            staged,
+            tag=result.asset.tag,
+            name=result.asset.name,
+            source=(
+                "matched-update"
+                if decision.matches_local
+                else "user-approved-update"
+            ),
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    return True, decision

@@ -52,6 +52,7 @@ a = Analysis(
         "anti_ai_hacker.ui.machine_lock",
         "anti_ai_hacker.ui.trial",
         "anti_ai_hacker.ui.app_updater",
+        "anti_ai_hacker.ui.local_mirror",
         "anti_ai_hacker.ui.update_shutdown",
         "anti_ai_hacker.bots",
         "anti_ai_hacker.bots.scheduler",

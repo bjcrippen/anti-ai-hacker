@@ -8,15 +8,20 @@ Active menu
 - Run Eval Now
 - Report detection miss…
 - Check for updates now
-- Silent install updates (default OFF)
 - Live Threat Monitor (default ON)
 - Start on Login (default OFF)
 - Exit
 
 Research + rules auto-update bots, and GitHub exe update checks, run in the
-background whenever the tray is active (no enable toggles). Live Threat Monitor
-watches real host signals (processes / sensitive dirs / local AI ports)
-separately from the synthetic EvalMonitor.
+background whenever the tray is active (no enable toggles). When a newer GitHub
+release asset exists, the tray cross-checks the local authority mirror
+(``local_mirror.authority_allows_remote_apply``) and prompts “There's an
+update… would you like to update?” — install only on Yes and only when the
+remote matches local or the user explicitly approves a mismatch; No leaves the
+current build unchanged.
+
+Live Threat Monitor watches real host signals (processes / sensitive dirs /
+local AI ports) separately from the synthetic EvalMonitor.
 
 Expired demo trial menu
 -----------------------
@@ -37,9 +42,9 @@ from anti_ai_hacker.ui.app_updater import (
     UpdateCheckResult,
     apply_update_and_restart,
     build_flavor,
-    load_update_state,
-    prompt_install_restart,
-    save_update_state,
+    clear_declined_update,
+    record_update_declined,
+    user_may_apply_remote,
 )
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
@@ -170,9 +175,6 @@ class TrayApplication:
                 except Exception:  # noqa: BLE001
                     return True
 
-            def silent_checked(_item: Any) -> bool:
-                return bool(load_update_state().get("silent_install", False))
-
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
                 Item("Get Help…", self._on_get_help),
@@ -180,11 +182,6 @@ class TrayApplication:
                 Item("Report detection miss…", self._on_report_miss),
                 pystray.Menu.SEPARATOR,
                 Item("Check for updates now", self._on_check_updates),
-                Item(
-                    "Silent install updates",
-                    self._on_toggle_silent,
-                    checked=silent_checked,
-                ),
                 Item(
                     "Live Threat Monitor",
                     self._on_toggle_live,
@@ -238,16 +235,39 @@ class TrayApplication:
             return
 
         def _ask() -> None:
-            if prompt_install_restart(result, staged):
+            apply, decision = user_may_apply_remote(result, staged)
+            if apply:
                 try:
+                    clear_declined_update()
                     apply_update_and_restart(
                         staged,
                         shutdown_hook=self._prepare_install_shutdown,
                         status_store=self.store,
                     )
-                    self.store.add_event("info", "Installing update — restarting…")
+                    note = (
+                        "matches local mirror"
+                        if decision and decision.matches_local
+                        else "explicit approval (local mirror did not match)"
+                    )
+                    self.store.add_event(
+                        "info", f"Installing update ({note}) — restarting…"
+                    )
                 except Exception as exc:  # noqa: BLE001
                     self.store.add_event("error", f"Install failed: {exc}")
+            else:
+                tag = result.asset.tag if result.asset else ""
+                if tag:
+                    record_update_declined(tag)
+                detail = ""
+                if decision is not None and not decision.allowed:
+                    detail = f" Authority: {decision.reason}"
+                self.store.add_event(
+                    "info",
+                    (
+                        f"Update declined ({tag or 'unknown'}) — "
+                        f"current build unchanged.{detail}"
+                    ),
+                )
 
         threading.Thread(target=_ask, name="aah-update-prompt", daemon=True).start()
 
@@ -383,17 +403,6 @@ class TrayApplication:
             name="aah-check-updates",
             daemon=True,
         ).start()
-
-    def _on_toggle_silent(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        state = load_update_state()
-        enabled = not bool(state.get("silent_install", False))
-        save_update_state(silent_install=enabled)
-        self.store.add_event(
-            "info",
-            "Silent install enabled" if enabled else "Silent install disabled",
-        )
 
     def _on_toggle_autostart(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:

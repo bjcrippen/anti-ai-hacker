@@ -370,7 +370,7 @@ def prepare_for_update_install(
     """
     Full pre-install sequence: save state, stop others, run local shutdown hook.
 
-    Shared entry point for AppUpdateScheduler silent/prompt install paths.
+    Shared entry point for AppUpdateScheduler confirm-before-install path.
     """
     status_payload = snapshot_status_store(status_store) if status_store else {}
     state_path = save_pre_update_state(status_snapshot=status_payload)
