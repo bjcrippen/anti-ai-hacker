@@ -71,21 +71,22 @@ jobs:
               $docExcerpt = $m.Value.Trim()
             }
           }
-          $notes = @"
-Anti AI Hacker Windows demo executable ($tag).
-
-v$version / this release is a **live threat detection** change: real host-signal monitoring via Live Threat Monitor — **not** synthetic-only lab traffic.
-
-- Tray app with Defended by AI icon
-- Demo mode + 7-day trial
-- Always-on background research + auto-update bots (no tray toggles)
-- Graceful pre-update shutdown before install/relaunch
-- Live Threat Monitor watches real host process/file/port signals (status surface only; no auto-remediation)
-- Synthetic sim/eval traffic remains available for the separate lab loop
-- No X / Twitter posting
-
-Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``
-"@
+          # Use -join (not an unindented @" "@ here-string) so this YAML stays valid.
+          $notes = @(
+            "Anti AI Hacker Windows demo executable ($tag).",
+            "",
+            "v$version / this release is a **live threat detection** change: real host-signal monitoring via Live Threat Monitor — **not** synthetic-only lab traffic.",
+            "",
+            "- Tray app with Defended by AI icon",
+            "- Demo mode + 7-day trial",
+            "- Always-on background research + auto-update bots (no tray toggles)",
+            "- Graceful pre-update shutdown before install/relaunch",
+            "- Live Threat Monitor watches real host process/file/port signals (status surface only; no auto-remediation)",
+            "- Synthetic sim/eval traffic remains available for the separate lab loop",
+            "- No X / Twitter posting",
+            "",
+            "Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``"
+          ) -join "`n"
           if ($docExcerpt) {
             $notes = $notes + "`n`n---`n`n" + $docExcerpt
           }
