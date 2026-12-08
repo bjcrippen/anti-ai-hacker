@@ -13,8 +13,8 @@ if (-not $Python) { $Python = (Get-Command py -ErrorAction SilentlyContinue).Sou
 if (-not $Python) { throw "python not found on PATH" }
 
 $TaskName = "AntiAIHacker\DailyBots"
-$Tr = "`"$Python`" -m anti_ai_hacker.bots --once --force"
+$Tr = "`"$Python`" -m anti_ai_hacker.bots --once"
 Write-Host "Creating scheduled task $TaskName"
 schtasks /Create /TN $TaskName /SC DAILY /ST 03:00 /TR $Tr /F | Out-Host
-Write-Host "Note: tray toggles still gate in-process loops; --force runs once from Task Scheduler."
+Write-Host "Note: research + auto-update bots are always on in the tray loop; this task runs one cycle daily."
 Write-Host "Research log: `$env:LOCALAPPDATA\AntiAIHacker\logs\research.jsonl"

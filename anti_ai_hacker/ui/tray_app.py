@@ -6,10 +6,10 @@ Active menu
 - Open Status…
 - Run Eval Now
 - Start on Login (default OFF)
-- Research Bot (daily)          ← independent toggle
-- Auto-Update Bot               ← independent toggle
-- Post Defense Updates to X     ← opt-in, default OFF
 - Exit
+
+Research + auto-update bots run in the background whenever the tray is active
+(no user toggles).
 
 Expired demo trial menu
 -----------------------
@@ -22,8 +22,6 @@ import threading
 from typing import Any
 
 from anti_ai_hacker.bots.scheduler import BotScheduler
-from anti_ai_hacker.bots.toggles import load_toggles, toggle as flip_toggle
-from anti_ai_hacker.bots.x_poster import write_credentials_template
 from anti_ai_hacker.ui import autostart
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
@@ -81,22 +79,16 @@ class TrayApplication:
 
             self.monitor.start()
             self.bot_scheduler.start()
-            write_credentials_template()  # ensure path exists; empty by default
+            self.store.add_event(
+                "info",
+                "Research and auto-update bots running (always on)",
+            )
 
             def autostart_checked(_item: Any) -> bool:
                 try:
                     return autostart.is_enabled()
                 except Exception:  # noqa: BLE001
                     return False
-
-            def research_checked(_item: Any) -> bool:
-                return load_toggles().research_bot
-
-            def update_checked(_item: Any) -> bool:
-                return load_toggles().update_bot
-
-            def x_checked(_item: Any) -> bool:
-                return load_toggles().x_posting
 
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
@@ -105,22 +97,6 @@ class TrayApplication:
                     "Start on Login",
                     self._on_toggle_autostart,
                     checked=autostart_checked,
-                ),
-                pystray.Menu.SEPARATOR,
-                Item(
-                    "Research Bot (daily)",
-                    self._on_toggle_research,
-                    checked=research_checked,
-                ),
-                Item(
-                    "Auto-Update Bot",
-                    self._on_toggle_update,
-                    checked=update_checked,
-                ),
-                Item(
-                    "Post Defense Updates to X",
-                    self._on_toggle_x,
-                    checked=x_checked,
                 ),
                 pystray.Menu.SEPARATOR,
                 Item("Exit", self._on_exit),
@@ -168,38 +144,6 @@ class TrayApplication:
             )
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"autostart toggle failed: {exc}")
-
-    def _on_toggle_research(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        toggles = flip_toggle("research_bot")
-        self.store.add_event(
-            "info",
-            "Research Bot enabled" if toggles.research_bot else "Research Bot disabled",
-        )
-
-    def _on_toggle_update(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        toggles = flip_toggle("update_bot")
-        self.store.add_event(
-            "info",
-            "Auto-Update Bot enabled" if toggles.update_bot else "Auto-Update Bot disabled",
-        )
-
-    def _on_toggle_x(self, _icon: Any = None, _item: Any = None) -> None:
-        if self.expired:
-            return
-        toggles = flip_toggle("x_posting")
-        path = write_credentials_template()
-        self.store.add_event(
-            "info",
-            (
-                f"X posting enabled — paste credentials into {path}"
-                if toggles.x_posting
-                else "X posting disabled"
-            ),
-        )
 
     def _on_exit(self, icon: Any = None, _item: Any = None) -> None:
         self.shutdown()

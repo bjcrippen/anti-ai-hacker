@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from anti_ai_hacker.bots import paths as bot_paths
@@ -11,7 +10,6 @@ from anti_ai_hacker.bots.research_bot import (
     run_research_once,
 )
 from anti_ai_hacker.bots.update_bot import run_update_once
-from anti_ai_hacker.bots.x_poster import format_defense_post
 from anti_ai_hacker.evaluation import EvaluationLoop
 
 
@@ -49,15 +47,3 @@ def test_update_applies_or_reverts(tmp_path: Path, monkeypatch) -> None:
     # Backups directory should exist after apply attempt.
     assert bot_paths.backups_dir().is_dir()
     assert not pending_new_patterns(log)
-
-
-def test_x_post_sample_text() -> None:
-    text = format_defense_post(
-        pattern_id="agentic_tool_abuse",
-        defense_summary="agentic_tool_abuse_marker",
-        before_detection=0.0,
-        after_detection=1.0,
-    )
-    assert "agentic_tool_abuse" in text
-    assert "0%" in text and "100%" in text
-    assert "payload" not in text.lower()

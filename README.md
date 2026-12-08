@@ -1,8 +1,8 @@
 # Anti AI Hacker
 
-Self-improving anti-AI-hacking **defense** framework in Python: synthetic attack simulation, an evaluation loop, improvement proposals for human review, a Windows demo build with system tray and seven-day trial, a daily threat-research bot, an auto-update bot, and optional X posting.
+Self-improving anti-AI-hacking **defense** framework in Python: synthetic attack simulation, an evaluation loop, improvement proposals for human review, a Windows demo build with system tray and seven-day trial, plus always-on daily threat-research and auto-update bots.
 
-Proposals from the CLI improvement loop are **never auto-applied** unless the separate auto-update bot is explicitly enabled.
+Proposals from the CLI improvement loop are **never auto-applied** by the CLI itself; the always-on auto-update bot may apply proposed rule markers after a synthetic FPR check (with backup/revert).
 
 ## Architecture
 
@@ -105,12 +105,12 @@ Demo details and trial behavior: [`docs/DEMO.md`](docs/DEMO.md).
 
 ## Research & auto-update bots
 
-Tray toggles (all default **OFF**): **Research Bot (daily)**, **Auto-Update Bot**, **Post Defense Updates to X**.
+Always on while the tray app (or `python -m anti_ai_hacker.bots --loop`) is running — no tray toggles and no X/Twitter posting.
 
 ```bash
 python -m anti_ai_hacker.bots --print-paths
-python -m anti_ai_hacker.bots --research-once --force
-python -m anti_ai_hacker.bots --update-once --force
+python -m anti_ai_hacker.bots --research-once
+python -m anti_ai_hacker.bots --update-once
 ```
 
 Details: [`docs/bots.md`](docs/bots.md).

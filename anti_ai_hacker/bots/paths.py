@@ -1,9 +1,8 @@
-"""Filesystem locations for bot logs, toggles, backups, and credentials."""
+"""Filesystem locations for bot logs, toggles, and backups."""
 
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
 
@@ -44,7 +43,6 @@ def backups_dir() -> Path:
 
 def rule_overrides_path() -> Path:
     """Mutable defender rule overlay applied at runtime (and by update bot)."""
-    # Prefer package-adjacent writable path under app data; copy seed if needed.
     path = app_data_dir() / "rule_overrides.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
@@ -53,13 +51,6 @@ def rule_overrides_path() -> Path:
 def dynamic_patterns_dir() -> Path:
     path = app_data_dir() / "dynamic_patterns"
     path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def x_credentials_path() -> Path:
-    """User-provided X API credentials — never hardcoded."""
-    path = app_data_dir() / "x_credentials.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 

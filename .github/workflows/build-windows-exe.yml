@@ -47,14 +47,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v0.1.0-demo-windows"
+          $tag = "v0.1.7-demo-windows"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $notes = @"
           Anti AI Hacker Windows demo executable.
 
           - Tray app with Defended by AI icon
           - Demo mode + 7-day trial
-          - Background research/update bots (disabled by default)
+          - Always-on background research + auto-update bots (no tray toggles)
+          - No X / Twitter posting
           - Synthetic traffic only
 
           Preferred local path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``

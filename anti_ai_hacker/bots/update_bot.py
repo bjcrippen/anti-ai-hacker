@@ -1,8 +1,8 @@
 """
 Auto-update bot: chain off research log → apply proposed rules → verify FPR.
 
-Independent of the research bot toggle. Backs up overrides before apply and
-reverts if benign false-positive rate increases.
+Always on with the research bot. Backs up overrides before apply and reverts
+if benign false-positive rate increases.
 """
 
 from __future__ import annotations
@@ -15,10 +15,8 @@ from typing import Any
 
 from anti_ai_hacker.bots.paths import backups_dir, rule_overrides_path, update_log_path
 from anti_ai_hacker.bots.research_bot import mark_processed, pending_new_patterns
-from anti_ai_hacker.bots.toggles import load_toggles
-from anti_ai_hacker.bots.x_poster import maybe_post_defense_update
 from anti_ai_hacker.defender import Defender
-from anti_ai_hacker.defender.overrides import load_overrides, merge_config, save_overrides
+from anti_ai_hacker.defender.overrides import load_overrides, save_overrides
 from anti_ai_hacker.evaluation.metrics import score_classifications
 from anti_ai_hacker.simulation.harness import SimulationHarness
 
@@ -90,7 +88,6 @@ def run_update_once(
     *,
     research_log: Path | None = None,
     update_log: Path | None = None,
-    post_to_x: bool | None = None,
 ) -> list[dict[str, Any]]:
     """Process pending research log entries that added new patterns."""
     results: list[dict[str, Any]] = []
@@ -104,9 +101,6 @@ def run_update_once(
         }
         _append_update_log(record, update_log)
         return [record]
-
-    toggles = load_toggles()
-    allow_x = toggles.x_posting if post_to_x is None else post_to_x
 
     for row in pending:
         pattern_id = row.get("pattern_id")
@@ -164,15 +158,6 @@ def run_update_once(
                 else f"Applied defense markers for `{pattern_id}`"
             ),
         }
-
-        if not reverted and allow_x:
-            post_result = maybe_post_defense_update(
-                pattern_id=str(pattern_id),
-                before_detection=float(before_pattern),
-                after_detection=float(after_pattern),
-                defense_summary=", ".join(body[:3]) or "rule markers",
-            )
-            record["x_post"] = post_result
 
         _append_update_log(record, update_log)
         if row.get("ts"):
