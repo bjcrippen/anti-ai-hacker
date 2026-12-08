@@ -9,6 +9,7 @@ from typing import Callable
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.build_version import display_version
+from anti_ai_hacker.ui.miss_consent import load_miss_consent
 from anti_ai_hacker.ui.miss_telemetry import (
     category_from_kind,
     record_miss_telemetry,
@@ -99,7 +100,8 @@ class StatusWindow:
                     "Live Threat Monitor (default ON) surfaces process / file / "
                     "network AI-tooling signals — detection only, no auto-remediation. "
                     "Synthetic eval is separate (lab scores). "
-                    "Miss/FP/FN reports are user-labeled (local JSONL; not phone-home)."
+                    "Miss/FP/FN reports are user-labeled. Install-time consent "
+                    "gates research handoff (deny = local only; product still works)."
                 ),
                 bg="#0f172a",
                 fg="#e2e8f0",
@@ -140,15 +142,28 @@ class StatusWindow:
         self.event_list.pack(fill=tk.BOTH, expand=True)
         self.event_list.bind("<<ListboxSelect>>", self._on_event_select)
 
+        consent = load_miss_consent()
+        if consent.approved:
+            consent_line = "Install consent: approved — reports are research-eligible (no per-miss prompt)."
+        elif consent.decided:
+            consent_line = (
+                "Install consent: denied — local log only; research/build pipeline off "
+                "(product use unchanged)."
+            )
+        else:
+            consent_line = (
+                "Install consent: undecided — local log only until first-run/install choice."
+            )
         report = ttk.Labelframe(
             frame,
-            text="Report miss / FP / FN (local JSONL → research handoff)",
+            text="Report miss / FP / FN (local JSONL; install-time research consent)",
             padding=6,
         )
         report.pack(fill=tk.X, pady=(8, 0))
         ttk.Label(
             report,
             text=(
+                f"{consent_line}\n"
                 "Select a live_* event, or use Report miss… for something not detected. "
                 f"Saved under: {miss_telemetry_path()}"
             ),
@@ -309,11 +324,16 @@ class StatusWindow:
             messagebox.showerror("Report failed", str(exc), parent=self.root)
             return
         self.store.note_miss_report()
+        handoff = (
+            "research-eligible"
+            if recorded.research_eligible
+            else "local only (consent denied/undecided)"
+        )
         self.store.add_event(
             "miss_report",
             (
                 f"recorded {recorded.label} ({recorded.severity}/"
-                f"{recorded.build_track}) → {miss_telemetry_path().name}"
+                f"{recorded.build_track}, {handoff}) → {miss_telemetry_path().name}"
             ),
         )
         messagebox.showinfo(
@@ -321,8 +341,8 @@ class StatusWindow:
             (
                 f"Saved {recorded.label} as {recorded.severity} "
                 f"({recorded.build_track}).\n"
-                f"{miss_telemetry_path()}\n"
-                "Not uploaded — copy/export for daytime research intake."
+                f"{handoff.capitalize()}.\n"
+                f"{miss_telemetry_path()}"
             ),
             parent=self.root,
         )
@@ -362,19 +382,24 @@ class StatusWindow:
             messagebox.showerror("Report failed", str(exc), parent=self.root)
             return
         self.store.note_miss_report()
+        handoff = (
+            "research-eligible"
+            if recorded.research_eligible
+            else "local only (consent denied/undecided)"
+        )
         self.store.add_event(
             "miss_report",
             (
-                f"recorded miss ({recorded.severity}/{recorded.build_track}) "
-                f"→ {miss_telemetry_path().name}"
+                f"recorded miss ({recorded.severity}/{recorded.build_track}, "
+                f"{handoff}) → {miss_telemetry_path().name}"
             ),
         )
         messagebox.showinfo(
             "Saved locally",
             (
                 f"Saved miss as {recorded.severity} ({recorded.build_track}).\n"
-                f"{miss_telemetry_path()}\n"
-                "Not uploaded — copy/export for daytime research intake."
+                f"{handoff.capitalize()}.\n"
+                f"{miss_telemetry_path()}"
             ),
             parent=self.root,
         )

@@ -1,4 +1,4 @@
-"""Miss / FP / FN telemetry: local JSONL + major/minor classification."""
+"""Miss / FP / FN telemetry: local JSONL, consent gate, major/minor."""
 
 from __future__ import annotations
 
@@ -6,6 +6,11 @@ import json
 from pathlib import Path
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
+from anti_ai_hacker.ui.miss_consent import (
+    is_miss_research_consented,
+    load_miss_consent,
+    save_miss_consent,
+)
 from anti_ai_hacker.ui.miss_telemetry import (
     classify_miss_severity,
     export_pending_json,
@@ -24,8 +29,33 @@ def test_miss_telemetry_path_under_app_data(tmp_path: Path, monkeypatch) -> None
     assert str(tmp_path) in str(path)
 
 
-def test_false_positive_inventory_is_minor(tmp_path: Path, monkeypatch) -> None:
+def test_deny_consent_non_blocking_local_only(tmp_path: Path, monkeypatch) -> None:
+    """Deny blocks research export only — recording still works."""
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    status = save_miss_consent("denied")
+    assert status.decided is True
+    assert status.approved is False
+    assert is_miss_research_consented() is False
+
+    event = record_miss_telemetry(
+        label="miss",
+        detail="something quiet",
+        notes="still logged locally",
+    )
+    assert event.research_eligible is False
+    assert miss_telemetry_path().is_file()
+    assert pending_miss_telemetry() == []
+    assert export_pending_json()["count"] == 0
+    # All rows still readable locally.
+    assert len(pending_miss_telemetry(research_eligible_only=False)) == 1
+
+
+def test_approve_consent_makes_rows_research_eligible(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    save_miss_consent("approved")
+    assert is_miss_research_consented() is True
     event = record_miss_telemetry(
         label="false_positive",
         detail="suspicious AI/agent process match 'ollama': ollama serve",
@@ -36,16 +66,27 @@ def test_false_positive_inventory_is_minor(tmp_path: Path, monkeypatch) -> None:
     )
     assert event.severity == "minor"
     assert event.build_track == "daily_5pm"
+    assert event.research_eligible is True
     rows = pending_miss_telemetry()
     assert len(rows) == 1
-    assert rows[0]["label"] == "false_positive"
-    assert rows[0]["processed_by_research"] is False
+    assert rows[0]["research_eligible"] is True
+
+
+def test_undecided_consent_not_research_eligible(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert load_miss_consent().decided is False
+    event = record_miss_telemetry(label="miss", detail="no consent yet")
+    assert event.research_eligible is False
+    assert pending_miss_telemetry() == []
 
 
 def test_malicious_agent_false_positive_is_major(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    save_miss_consent("approved")
     event = record_miss_telemetry(
         label="false_positive",
         detail="process cmdline references malicious_agent host evil.example",
@@ -62,6 +103,7 @@ def test_malicious_agent_false_positive_is_major(
 
 def test_miss_with_critical_notes_is_major(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    save_miss_consent("approved")
     event = record_miss_telemetry(
         label="miss",
         detail="credential theft via unknown agent",
@@ -73,6 +115,7 @@ def test_miss_with_critical_notes_is_major(tmp_path: Path, monkeypatch) -> None:
 
 def test_user_severity_override(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    save_miss_consent("approved")
     event = record_miss_telemetry(
         label="miss",
         detail="benign sounding miss",
@@ -94,6 +137,7 @@ def test_classify_exposure_language_major() -> None:
 
 def test_mark_processed_and_export(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    save_miss_consent("approved")
     first = record_miss_telemetry(label="miss", detail="something quiet")
     second = record_miss_telemetry(
         label="miss",
@@ -109,6 +153,7 @@ def test_mark_processed_and_export(tmp_path: Path, monkeypatch) -> None:
     assert len(majors) == 1
     bundle = export_pending_json()
     assert bundle["count"] == 1
+    assert bundle["research_consent"] is True
     path = miss_telemetry_path()
     assert path.is_file()
     lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]

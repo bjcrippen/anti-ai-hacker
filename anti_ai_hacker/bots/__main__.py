@@ -14,6 +14,7 @@ from anti_ai_hacker.bots.paths import (
 from anti_ai_hacker.bots.research_bot import run_research_once
 from anti_ai_hacker.bots.scheduler import BotScheduler, windows_task_xml_hint
 from anti_ai_hacker.bots.update_bot import run_update_once
+from anti_ai_hacker.ui.miss_consent import load_miss_consent, miss_consent_path
 from anti_ai_hacker.ui.miss_telemetry import export_pending_json
 
 
@@ -57,12 +58,16 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.print_paths:
+        consent = load_miss_consent()
         print(
             json.dumps(
                 {
                     "research_log": str(research_log_path()),
                     "update_log": str(update_log_path()),
                     "miss_telemetry": str(miss_telemetry_path()),
+                    "miss_consent": str(miss_consent_path()),
+                    "miss_research_consented": consent.research_eligible,
+                    "miss_consent_decision": consent.decision,
                     "schtasks_hint": windows_task_xml_hint(sys.executable, "."),
                 },
                 indent=2,

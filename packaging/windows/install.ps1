@@ -121,6 +121,38 @@ elseif ($Personal) { $UninstallExtra = " -Personal" }
 $UninstallCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\uninstall.ps1`" -InstallDir `"$InstallDir`"$UninstallExtra"
 New-ItemProperty -Path $UninstallKey -Name "UninstallString" -Value $UninstallCmd -PropertyType String -Force | Out-Null
 
+# Install-time miss telemetry research consent (non-blocking).
+# Deny does NOT cancel install or block product use — local logging only.
+$AppData = Join-Path $env:LOCALAPPDATA "AntiAIHacker"
+New-Item -ItemType Directory -Force -Path $AppData | Out-Null
+$ConsentPath = Join-Path $AppData "miss_consent.json"
+Write-Host ""
+Write-Host "=== Miss telemetry research consent (one-time) ==="
+Write-Host "Miss / FP / FN reports may be sent to the research bot for analysis"
+Write-Host "and detection fixes (major = out-of-cycle build; minor = 5 PM Pacific)."
+Write-Host "Approve = automatic research handoff for future reports."
+Write-Host "Deny = keep reports on this PC only (local log; never send)."
+Write-Host "Denying does NOT block install or using Anti AI Hacker."
+Write-Host ""
+$consentAnswer = Read-Host "Approve miss telemetry research handoff? [Y]es / [N]o (default N)"
+$decision = "denied"
+if ($consentAnswer -match '^(y|yes)$') { $decision = "approved" }
+$decidedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+$consentJson = @"
+{
+  "schema_version": 1,
+  "decision": "$decision",
+  "decided_at": "$decidedAt",
+  "prompt_version": 1,
+  "source": "install.ps1"
+}
+"@
+Set-Content -Path $ConsentPath -Value $consentJson -Encoding UTF8
+Write-Host "Miss research consent: $decision  ($ConsentPath)"
+if ($decision -eq "denied") {
+    Write-Host "Install continues. Product use is unchanged; miss data stays local only."
+}
+
 Write-Host ""
 Write-Host "Done. Installed: $DestExe"
 Write-Host "Note: Start on Login remains OFF until enabled from the tray menu."

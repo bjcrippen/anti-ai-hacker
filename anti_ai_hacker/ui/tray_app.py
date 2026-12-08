@@ -49,6 +49,7 @@ from anti_ai_hacker.ui.live_settings import (
     is_live_monitor_enabled,
     toggle_live_monitor,
 )
+from anti_ai_hacker.ui.miss_consent import ensure_miss_consent_interactive
 from anti_ai_hacker.ui.miss_telemetry import record_miss_telemetry
 from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
@@ -126,6 +127,26 @@ class TrayApplication:
                     self.store.add_event("info", self.trial.message)
             else:
                 self.store.add_event("info", "Anti AI Hacker tray started")
+
+            # One-time install/first-run consent. Deny is non-blocking — tray
+            # and monitors always start; deny only disables research handoff.
+            try:
+                consent = ensure_miss_consent_interactive()
+                if consent.approved:
+                    self.store.add_event(
+                        "info",
+                        "Miss telemetry research handoff: approved (install-time)",
+                    )
+                else:
+                    self.store.add_event(
+                        "info",
+                        "Miss telemetry research handoff: denied — local log only "
+                        "(product use unchanged)",
+                    )
+            except Exception as exc:  # noqa: BLE001
+                self.store.add_event(
+                    "error", f"miss consent check failed (non-blocking): {exc}"
+                )
 
             self.monitor.start()
             self.live_monitor.start()
@@ -308,19 +329,24 @@ class TrayApplication:
                 event_kind="miss_report",
             )
             self.store.note_miss_report()
+            handoff = (
+                "research-eligible (install consent approved)"
+                if recorded.research_eligible
+                else "local only (install consent denied/undecided)"
+            )
             self.store.add_event(
                 "miss_report",
                 (
-                    f"recorded miss ({recorded.severity}/{recorded.build_track}) "
-                    f"→ {miss_telemetry_path().name}"
+                    f"recorded miss ({recorded.severity}/{recorded.build_track}, "
+                    f"{handoff}) → {miss_telemetry_path().name}"
                 ),
             )
             messagebox.showinfo(
                 "Saved locally",
                 (
                     f"Saved miss as {recorded.severity} ({recorded.build_track}).\n"
-                    f"{miss_telemetry_path()}\n"
-                    "Not uploaded — copy/export for daytime research intake."
+                    f"{handoff.capitalize()}.\n"
+                    f"{miss_telemetry_path()}"
                 ),
                 parent=root,
             )

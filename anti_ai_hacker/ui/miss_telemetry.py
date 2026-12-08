@@ -2,34 +2,27 @@
 LiveThreatMonitor miss / false-positive / false-negative telemetry.
 
 Capture is **user- or operator-initiated** (Status/tray report, or local API).
-This is not passive production telemetry: FP/FN cannot be known without ground
-truth, and LiveThreatMonitor still only emits positive hits on its own.
+FP/FN cannot be known without ground truth; the monitor still only emits
+positive hits on its own.
 
-Local-only JSONL handoff for the daytime threat-research bot path.
-No network upload — research bots (or operators) read the file from disk.
-End-to-end “capture → send → bot processes” is **not** automatic: cloud agents
-cannot read end-user LOCALAPPDATA; copy/export into the Project store inbox
-(or an operator-shared path) is required. In-app research_bot does not yet
-consume these rows.
+Install-time consent (``miss_consent``) gates research handoff — **not**
+product use. Deny = local JSONL only (install/tray/monitor still work).
+Approve = rows are research-eligible with no per-miss prompts.
+No silent off-box send from the app itself; export/intake is file-based.
 
 Handoff (documented for Project research workflow)
 -------------------------------------------------
 Primary path (app data):
   Windows: %LOCALAPPDATA%\\AntiAIHacker\\logs\\miss_telemetry.jsonl
-  Linux/macOS: ~/.anti_ai_hacker/logs\\miss_telemetry.jsonl
+  Linux/macOS: ~/.anti_ai_hacker/logs/miss_telemetry.jsonl
 
-Each line is one structured event with ``severity`` (major|minor) and
-``build_track`` (immediate_out_of_cycle | daily_5pm). Research bots should
-prefer rows where ``processed_by_research`` is false:
+Each line includes ``research_eligible`` (from install consent at capture),
+``severity`` (major|minor), and ``build_track``. Research intake should use
+``pending_miss_telemetry()`` / ``--export-miss-telemetry`` (approved +
+unprocessed only):
 
-* **major** → investigate + code immediately → viability → out-of-cycle build PR
-  → **auto-merge to main** when viability passes (policy: auto-merge ON)
-* **minor** → normal daily research → viability → 5 PM Pacific build
-  → **auto-merge to main** when viability passes
-
-Optional Project-store sync for cloud agents that cannot read LOCALAPPDATA:
-  copy/export pending rows into the Project store inbox documented in
-  docs/live-monitor-miss-telemetry.md (store path under Context).
+* **major** → immediate out-of-cycle build PR → auto-merge after viability
+* **minor** → daily 5 PM Pacific build → auto-merge after viability
 """
 
 from __future__ import annotations
@@ -44,6 +37,7 @@ from typing import Any, Literal
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.build_version import display_version
+from anti_ai_hacker.ui.miss_consent import is_miss_research_consented
 
 SCHEMA_VERSION = 1
 
@@ -118,6 +112,7 @@ class MissTelemetryEvent:
     source: str
     notes: str
     app_version: str
+    research_eligible: bool = False
     processed_by_research: bool = False
     user_severity_override: str | None = None
     extras: dict[str, Any] = field(default_factory=dict)
@@ -276,13 +271,14 @@ def record_miss_telemetry(
     path: Path | None = None,
     app_version: str | None = None,
     extras: dict[str, Any] | None = None,
+    research_eligible: bool | None = None,
 ) -> MissTelemetryEvent:
     """
-    Classify, persist one JSONL row, and return the structured event.
+    Classify and always persist one local JSONL row.
 
-    Research-bot handoff: append-only ``miss_telemetry.jsonl`` under app data
-    (see module docstring). Daytime research reads pending rows; major rows
-    fast-track an out-of-cycle build PR after viability.
+    ``research_eligible`` defaults from install-time consent. Denied/undecided
+    consent still logs locally — it only blocks research export/pipeline.
+    No per-miss consent prompt.
     """
     if label not in VALID_LABELS:
         raise ValueError(f"invalid miss telemetry label: {label!r}")
@@ -300,6 +296,11 @@ def record_miss_telemetry(
         user_severity=user_severity,
     )
     track = build_track_for_severity(severity)
+    eligible = (
+        bool(research_eligible)
+        if research_eligible is not None
+        else is_miss_research_consented()
+    )
     event = MissTelemetryEvent(
         schema_version=SCHEMA_VERSION,
         ts=_utc_now_iso(),
@@ -315,6 +316,7 @@ def record_miss_telemetry(
         source=source,
         notes=notes.strip(),
         app_version=app_version or display_version(demo_mode=False),
+        research_eligible=eligible,
         processed_by_research=False,
         user_severity_override=user_severity,
         extras=dict(extras or {}),
@@ -348,11 +350,19 @@ def pending_miss_telemetry(
     path: Path | None = None,
     *,
     severity: str | None = None,
+    research_eligible_only: bool = True,
 ) -> list[dict[str, Any]]:
-    """Rows not yet consumed by the research bot; optional severity filter."""
+    """
+    Rows for research intake.
+
+    Default: unprocessed **and** ``research_eligible`` (install consent approved
+    at capture). Denied consent rows stay local-only and are excluded.
+    """
     out: list[dict[str, Any]] = []
     for row in iter_miss_telemetry(path):
         if row.get("processed_by_research"):
+            continue
+        if research_eligible_only and not row.get("research_eligible"):
             continue
         if severity and row.get("severity") != severity:
             continue
@@ -389,12 +399,13 @@ def export_pending_json(
     *,
     severity: str | None = None,
 ) -> dict[str, Any]:
-    """Bundle pending rows for Project-store sync / research bot intake."""
-    pending = pending_miss_telemetry(path, severity=severity)
+    """Bundle research-eligible pending rows (empty when install consent denied)."""
+    pending = pending_miss_telemetry(path, severity=severity, research_eligible_only=True)
     return {
         "schema_version": SCHEMA_VERSION,
         "exported_at": _utc_now_iso(),
         "source_path": str(path or miss_telemetry_path()),
+        "research_consent": is_miss_research_consented(),
         "count": len(pending),
         "events": pending,
     }
