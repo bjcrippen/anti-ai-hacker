@@ -1,0 +1,216 @@
+"""
+Offline LiveThreatMonitor signature packs.
+
+Loads curated JSON under ``anti_ai_hacker/data/live_signatures/`` and merges
+with built-in baseline markers. Packs are research-tagged community/vendor
+derivatives — not a live TAXII client.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Iterable
+
+
+PACKAGE_LIVE_SIGNATURES_DIR = (
+    Path(__file__).resolve().parents[1] / "data" / "live_signatures"
+)
+
+# Built-in baseline kept for offline / missing-pack safety (matches 0.1.8).
+_BUILTIN_PROCESS = (
+    "ollama",
+    "lmstudio",
+    "lm-studio",
+    "aider",
+    "autogpt",
+    "auto-gpt",
+    "babyagi",
+    "open-interpreter",
+    "openinterpreter",
+    "gpt4all",
+    "text-generation-webui",
+    "koboldcpp",
+    "sillytavern",
+    "litellm",
+    "crewai",
+    "langchain",
+    "claude-code",
+    "claude_code",
+    "gemini-cli",
+    "openai",
+    "anthropic",
+    "continue-server",
+    "cursor-agent",
+    "codex",
+)
+
+_BUILTIN_PORTS_AI = frozenset({11434, 1234, 7860})
+_BUILTIN_PORTS_NOISY = frozenset({5000, 5001, 8080})
+_BUILTIN_HOSTS_INVENTORY = (
+    "api.openai.com",
+    "api.anthropic.com",
+    "generativelanguage.googleapis.com",
+    "api.cohere.ai",
+    "api.groq.com",
+    "api.mistral.ai",
+)
+
+
+@dataclass(frozen=True)
+class LiveSignatureSet:
+    """Merged markers for the tray live monitor."""
+
+    process_inventory: tuple[str, ...] = ()
+    process_malicious_agent: tuple[str, ...] = ()
+    ports_ai: frozenset[int] = field(default_factory=frozenset)
+    ports_noisy_require_process: frozenset[int] = field(default_factory=frozenset)
+    hosts_inventory: tuple[str, ...] = ()
+    hosts_malicious_agent: tuple[str, ...] = ()
+    file_name_markers: tuple[str, ...] = ()
+    file_name_markers_medium: tuple[str, ...] = ()
+    script_host_markers: tuple[str, ...] = ()
+    script_host_llm_hosts: tuple[str, ...] = ()
+    user_agent_markers: tuple[str, ...] = ()
+    pack_ids: tuple[str, ...] = ()
+
+    @property
+    def all_process_markers(self) -> tuple[str, ...]:
+        # Malicious-agent markers first so a hit prefers that severity label.
+        seen: set[str] = set()
+        ordered: list[str] = []
+        for marker in (*self.process_malicious_agent, *self.process_inventory):
+            key = marker.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            ordered.append(key)
+        return tuple(ordered)
+
+    def process_severity(self, marker: str) -> str:
+        lowered = marker.lower()
+        if any(m == lowered or m in lowered for m in self.process_malicious_agent):
+            return "malicious_agent"
+        return "shadow_ai_inventory"
+
+    def host_severity(self, host: str) -> str:
+        lowered = host.lower()
+        if lowered in {h.lower() for h in self.hosts_malicious_agent}:
+            return "malicious_agent"
+        return "shadow_ai_inventory"
+
+
+def _unique_str(items: Iterable[str]) -> tuple[str, ...]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        text = str(item).strip().lower()
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        out.append(text)
+    return tuple(out)
+
+
+def _unique_ports(items: Iterable[int | str]) -> frozenset[int]:
+    ports: set[int] = set()
+    for item in items:
+        try:
+            port = int(item)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= port <= 65535:
+            ports.add(port)
+    return frozenset(ports)
+
+
+def _load_pack_dict(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def iter_signature_pack_paths(
+    extra_dirs: Iterable[Path] | None = None,
+) -> list[Path]:
+    dirs = [PACKAGE_LIVE_SIGNATURES_DIR]
+    if extra_dirs:
+        dirs.extend(extra_dirs)
+    paths: list[Path] = []
+    for directory in dirs:
+        if not directory.is_dir():
+            continue
+        paths.extend(sorted(directory.glob("*.json")))
+    return paths
+
+
+def load_live_signatures(
+    extra_dirs: Iterable[Path] | None = None,
+) -> LiveSignatureSet:
+    """Merge package JSON packs onto the built-in baseline."""
+    process_inventory = list(_BUILTIN_PROCESS)
+    process_malicious: list[str] = []
+    ports_ai = set(_BUILTIN_PORTS_AI)
+    ports_noisy = set(_BUILTIN_PORTS_NOISY)
+    hosts_inventory = list(_BUILTIN_HOSTS_INVENTORY)
+    hosts_malicious: list[str] = []
+    file_markers: list[str] = []
+    file_markers_medium: list[str] = []
+    script_hosts = ["wscript", "cscript", "powershell", "pwsh", "mshta"]
+    script_llm_hosts = [
+        "generativelanguage.googleapis.com",
+        "huggingface.co",
+        "api.openai.com",
+    ]
+    user_agents: list[str] = []
+    pack_ids: list[str] = ["builtin_0_1_8"]
+
+    for path in iter_signature_pack_paths(extra_dirs):
+        data = _load_pack_dict(path)
+        if not data:
+            continue
+        pack_ids.append(str(data.get("pack_id") or path.stem))
+        process_inventory.extend(data.get("process_inventory") or [])
+        process_malicious.extend(data.get("process_malicious_agent") or [])
+        ports_ai |= set(_unique_ports(data.get("ports_ai") or []))
+        ports_noisy |= set(_unique_ports(data.get("ports_noisy_require_process") or []))
+        hosts_inventory.extend(data.get("hosts_inventory") or [])
+        hosts_malicious.extend(data.get("hosts_malicious_agent") or [])
+        file_markers.extend(data.get("file_name_markers") or [])
+        file_markers_medium.extend(data.get("file_name_markers_medium") or [])
+        if data.get("script_host_markers"):
+            script_hosts = list(data["script_host_markers"])
+        if data.get("script_host_llm_hosts"):
+            script_llm_hosts = list(data["script_host_llm_hosts"])
+        user_agents.extend(data.get("user_agent_markers") or [])
+
+    # Noisy ports must not swallow dedicated AI ports.
+    ports_noisy -= ports_ai
+
+    return LiveSignatureSet(
+        process_inventory=_unique_str(process_inventory),
+        process_malicious_agent=_unique_str(process_malicious),
+        ports_ai=frozenset(ports_ai),
+        ports_noisy_require_process=frozenset(ports_noisy),
+        hosts_inventory=_unique_str(hosts_inventory),
+        hosts_malicious_agent=_unique_str(hosts_malicious),
+        file_name_markers=_unique_str(file_markers),
+        file_name_markers_medium=_unique_str(file_markers_medium),
+        script_host_markers=_unique_str(script_hosts),
+        script_host_llm_hosts=_unique_str(script_llm_hosts),
+        user_agent_markers=_unique_str(user_agents),
+        pack_ids=tuple(pack_ids),
+    )
+
+
+@lru_cache(maxsize=1)
+def default_live_signatures() -> LiveSignatureSet:
+    return load_live_signatures()
+
+
+def clear_live_signature_cache() -> None:
+    default_live_signatures.cache_clear()

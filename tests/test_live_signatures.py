@@ -1,0 +1,138 @@
+"""Tests for offline live signature packs."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from anti_ai_hacker.bots.dynamic_patterns import known_pattern_ids, load_dynamic_samples
+from anti_ai_hacker.ui.live_monitor import (
+    diff_file_snapshots,
+    scan_network_indicators,
+    scan_suspicious_processes,
+)
+from anti_ai_hacker.ui.live_signatures import (
+    clear_live_signature_cache,
+    default_live_signatures,
+    load_live_signatures,
+)
+
+
+def test_community_pack_loads_and_widens_markers() -> None:
+    clear_live_signature_cache()
+    sigs = default_live_signatures()
+    assert "community_pack_v1" in sigs.pack_ids
+    assert 4891 in sigs.ports_ai
+    assert 9931 in sigs.ports_ai
+    assert 8000 in sigs.ports_ai
+    assert "vllm" in sigs.process_inventory
+    assert "artex" in sigs.process_malicious_agent
+    assert "c2.lazyown.org" in sigs.hosts_malicious_agent
+    assert "api.openai.com" in sigs.hosts_inventory
+    # Legitimate APIs must not appear in malicious_agent host set.
+    assert "api.openai.com" not in sigs.hosts_malicious_agent
+    assert "thinking_robot_log.txt" in sigs.file_name_markers
+
+
+def test_scan_uses_pack_process_and_combo() -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "C:\\Tools\\vllm serve --port 8000",
+            "wscript.exe https://generativelanguage.googleapis.com/v1",
+            "artex-agent.exe --run",
+            "AntiAIHacker.exe",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "vllm" in sources
+    assert "artex" in sources
+    assert any("script_host+" in f.source for f in findings)
+    assert any("malicious_agent" in f.detail for f in findings)
+    assert any("shadow_ai_inventory" in f.detail for f in findings)
+
+
+def test_noisy_port_requires_process(monkeypatch) -> None:
+    clear_live_signature_cache()
+    sigs = default_live_signatures()
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = "TCP    0.0.0.0:8080    0.0.0.0:0    LISTENING\n"
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    # No AI process → noisy 8080 suppressed.
+    findings = scan_network_indicators(
+        signatures=sigs, process_commands=["notepad.exe"]
+    )
+    assert not any(f.source == "8080" for f in findings)
+    # With AI process → allowed.
+    findings = scan_network_indicators(
+        signatures=sigs, process_commands=["ollama serve"]
+    )
+    assert any(f.source == "8080" for f in findings)
+
+
+def test_ai_port_non_loopback_elevated(monkeypatch) -> None:
+    clear_live_signature_cache()
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = "TCP    0.0.0.0:11434    0.0.0.0:0    LISTENING\n"
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    findings = scan_network_indicators(process_commands=["notepad.exe"])
+    hit = next(f for f in findings if f.source == "11434")
+    assert "elevated exposure" in hit.detail
+
+
+def test_file_ioc_diff() -> None:
+    clear_live_signature_cache()
+    previous: dict[str, float] = {}
+    current = {r"C:\Users\x\AppData\Local\Temp\thinking_robot_log.txt": 1.0}
+    findings = diff_file_snapshots(previous, current)
+    assert any(f.source == "thinking_robot_log.txt" for f in findings)
+    assert any("AI-malware file IOC" in f.detail for f in findings)
+
+
+def test_extra_pack_dir_merge(tmp_path: Path) -> None:
+    pack = {
+        "pack_id": "test_extra",
+        "process_inventory": ["customllmruntime"],
+        "ports_ai": [4242],
+        "hosts_malicious_agent": ["evil-agent.example"],
+        "hosts_inventory": [],
+        "process_malicious_agent": [],
+        "ports_noisy_require_process": [],
+        "file_name_markers": [],
+        "file_name_markers_medium": [],
+        "script_host_markers": ["wscript"],
+        "script_host_llm_hosts": ["api.openai.com"],
+        "user_agent_markers": [],
+    }
+    (tmp_path / "extra.json").write_text(json.dumps(pack), encoding="utf-8")
+    sigs = load_live_signatures(extra_dirs=[tmp_path])
+    assert "test_extra" in sigs.pack_ids
+    assert "customllmruntime" in sigs.process_inventory
+    assert 4242 in sigs.ports_ai
+    assert "evil-agent.example" in sigs.hosts_malicious_agent
+
+
+def test_dynamic_pattern_fixtures_present() -> None:
+    ids = known_pattern_ids()
+    assert "prompt_injection_override" in ids
+    assert "jailbreak_persona" in ids
+    assert "markdown_image_exfil" in ids
+    samples = load_dynamic_samples()
+    assert len(samples) >= 3
+    assert all(s.pattern for s in samples)

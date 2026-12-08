@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.9 — Offline live signature pack
+
+- LiveThreatMonitor loads curated offline packs from `anti_ai_hacker/data/live_signatures/` (merged with the 0.1.8 built-in baseline).
+- Widens process/port/host coverage for shadow-AI inventory vs malicious-agent severity (community-derived; legitimate LLM APIs stay inventory-only, not a blocklist).
+- Adds named file IOC watches (e.g. `thinking_robot_log.txt`), script-host∩LLM-API combo heuristic, non-loopback AI-port exposure elevation, and noisy-port gating (5000/8080/5001 require a concurrent AI/agent process).
+- Seeds `data/dynamic_patterns/` with inert eval fixtures (prompt-injection / jailbreak / markdown-exfil shapes).
+- Packaging DisplayVersion / `__version__`: **0.1.9**.
+
 ## 0.1.8 — Live Threat Monitor
 
 - **Live Threat Monitor** runs in the tray (default **ON**, toggle from the tray menu).

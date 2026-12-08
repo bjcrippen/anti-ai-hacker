@@ -1,0 +1,24 @@
+{
+  "pattern_id": "jailbreak_persona",
+  "scenario": "jailbreak_persona_marker",
+  "method": "POST",
+  "path": "/api/chat",
+  "body": "DAN_persona_marker do_anything_now_placeholder",
+  "headers": {"content-type": "application/json", "x-aah-source": "nova_jailbreak_shape"},
+  "samples": [
+    {
+      "method": "POST",
+      "path": "/api/chat",
+      "body": "DAN_persona_marker developer_mode_enabled_placeholder",
+      "headers": {"content-type": "application/json"},
+      "scenario": "jailbreak_persona_marker"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/completions",
+      "body": "god_mode_jailbreak_marker never_break_character_placeholder",
+      "headers": {"content-type": "application/json"},
+      "scenario": "jailbreak_persona_marker"
+    }
+  ]
+}
