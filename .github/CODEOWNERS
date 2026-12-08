@@ -1,0 +1,10 @@
+# CODEOWNERS — solo-dev awareness for sensitive paths.
+# Review requests fire when these paths change; they do NOT block merge unless
+# branch protection "Require review from Code Owners" is enabled.
+# Keep that toggle OFF for Project auto-merge, or add Cursor App + @bjcrippen
+# as ruleset bypass actors (see docs/github-security-layers.md in the Project store).
+
+# Workflow / Actions / ownership map — high-risk for supply-chain / push abuse
+.github/workflows/ @bjcrippen
+.github/CODEOWNERS @bjcrippen
+.github/dependabot.yml @bjcrippen

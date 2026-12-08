@@ -1,0 +1,69 @@
+# Audit log + owner alert when main changes.
+# Compatible with Project auto-merge: advisory only (never fails the push).
+name: Main branch audit alert
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize main push
+        id: summary
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_SHA: ${{ github.sha }}
+          EVENT_ACTOR: ${{ github.actor }}
+          EVENT_PUSHER: ${{ github.event.pusher.name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          COMPARE: ${{ github.event.compare }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${EVENT_SHA:0:7}"
+          TITLE="[main-audit] ${SHORT_SHA} by @${EVENT_ACTOR}"
+          BODY_FILE="$(mktemp)"
+          {
+            echo "### Main branch audit"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Actor | \`@${EVENT_ACTOR}\` |"
+            echo "| Pusher | \`${EVENT_PUSHER:-n/a}\` |"
+            echo "| Before | \`${BEFORE}\` |"
+            echo "| After | \`${AFTER}\` |"
+            echo "| SHA | [\`${SHORT_SHA}\`](https://github.com/${REPO}/commit/${EVENT_SHA}) |"
+            echo "| Compare | ${COMPARE} |"
+            echo "| Workflow run | ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} |"
+            echo
+            echo "#### Head commit message"
+            echo
+            echo '```'
+            printf '%s\n' "${HEAD_MSG:-"(no head_commit.message)"}"
+            echo '```'
+            echo
+            echo "_Advisory audit only — does not block merges. Repo watchers and Actions subscribers also get GitHub notifications for this workflow._"
+          } > "${BODY_FILE}"
+
+          # Reuse a single rolling audit issue when present; otherwise create one.
+          ISSUE_NUM="$(gh issue list --repo "${REPO}" --label main-audit --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [[ -z "${ISSUE_NUM}" ]]; then
+            gh label create main-audit --repo "${REPO}" --color 0E8A16 --description "Rolling main-branch audit log" 2>/dev/null || true
+            ISSUE_URL="$(gh issue create --repo "${REPO}" --title "Main branch audit log" --label main-audit --body "Rolling advisory log of pushes to \`main\`. Each push appends a comment. Safe to leave open.")"
+            ISSUE_NUM="${ISSUE_URL##*/}"
+          fi
+
+          gh issue comment "${ISSUE_NUM}" --repo "${REPO}" --body-file "${BODY_FILE}"
+          echo "Audited push ${SHORT_SHA} on issue #${ISSUE_NUM}"
+          {
+            echo "## Main audit"
+            echo "Logged to issue #${ISSUE_NUM} for commit \`${SHORT_SHA}\` by @${EVENT_ACTOR}."
+          } >> "${GITHUB_STEP_SUMMARY}"
