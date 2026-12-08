@@ -9,37 +9,68 @@
 .PARAMETER ExePath
   Built exe to copy. Default: <repo>\dist\AntiAIHacker.exe
 
+.PARAMETER Demo
+  Install the demo build (AntiAIHacker-Demo.exe).
+
+.PARAMETER Personal
+  Install the personal build (AntiAIHacker-Personal.exe).
+
+.PARAMETER Launch
+  After install, start the new exe (default: on). Pass -Launch:$false to skip.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
   powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -InstallDir "C:\Tools\AntiAIHacker"
+  powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo -Launch
 #>
 
 param(
     [string]$InstallDir = "",
     [string]$ExePath = "",
-    [switch]$Demo
+    [switch]$Demo,
+    [switch]$Personal,
+    [bool]$Launch = $true
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 
+if ($Demo -and $Personal) {
+    throw "Specify only one of -Demo or -Personal."
+}
+
 if (-not $ExePath) {
     if ($Demo) {
         $ExePath = Join-Path $Root "dist\AntiAIHacker-Demo.exe"
+        if (-not (Test-Path $ExePath)) {
+            $ExePath = "C:\dist\AntiAIHacker-Demo.exe"
+        }
+    } elseif ($Personal) {
+        $ExePath = Join-Path $Root "dist\AntiAIHacker-Personal.exe"
+        if (-not (Test-Path $ExePath)) {
+            $ExePath = "C:\dist\AntiAIHacker-Personal.exe"
+        }
     } else {
         $ExePath = Join-Path $Root "dist\AntiAIHacker.exe"
     }
 }
 if (-not (Test-Path $ExePath)) {
-    throw "Executable not found: $ExePath  (build first with build_windows.ps1)"
+    throw "Executable not found: $ExePath  (build first with build_windows*.ps1)"
 }
 
-$ProductName = if ($Demo) { "Anti AI Hacker Demo" } else { "Anti AI Hacker" }
+$ProductName = if ($Demo) {
+    "Anti AI Hacker Demo"
+} elseif ($Personal) {
+    "Anti AI Hacker"
+} else {
+    "Anti AI Hacker"
+}
 $ExeName = [System.IO.Path]::GetFileName($ExePath)
 
 if (-not $InstallDir) {
     $default = Join-Path $env:LOCALAPPDATA "Programs\AntiAIHacker"
     if ($Demo) { $default = Join-Path $env:LOCALAPPDATA "Programs\AntiAIHackerDemo" }
+    if ($Personal) { $default = Join-Path $env:LOCALAPPDATA "Programs\AntiAIHackerPersonal" }
     $chosen = Read-Host "Install directory [$default]"
     if ([string]::IsNullOrWhiteSpace($chosen)) {
         $InstallDir = $default
@@ -51,6 +82,12 @@ if (-not $InstallDir) {
 # Prefer C: paths; normalize.
 $InstallDir = [System.IO.Path]::GetFullPath($InstallDir)
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+
+# Shared graceful pre-update shutdown (demo + personal).
+$StopScript = Join-Path $PSScriptRoot "Stop-AntiAIHacker.ps1"
+. $StopScript
+Write-Host "Stopping any running AntiAIHacker instance before install…"
+$null = Stop-AntiAIHackerGracefully -WaitSec 15
 
 $DestExe = Join-Path $InstallDir $ExeName
 Copy-Item -Force $ExePath $DestExe
@@ -70,20 +107,32 @@ $sc.Save()
 Write-Host "Start Menu shortcut: $ShortcutPath"
 
 # Uninstall registration (per-user)
-$UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AntiAIHacker$(if($Demo){'Demo'} else {''})"
+$UninstallSuffix = if ($Demo) { "Demo" } elseif ($Personal) { "Personal" } else { "" }
+$UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AntiAIHacker$UninstallSuffix"
 New-Item -Path $UninstallKey -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayName" -Value $ProductName -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "0.1.11" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "Publisher" -Value "Anti AI Hacker" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "InstallLocation" -Value $InstallDir -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayIcon" -Value $DestExe -PropertyType String -Force | Out-Null
-$UninstallCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\uninstall.ps1`" -InstallDir `"$InstallDir`"$(if($Demo){' -Demo'})"
+$UninstallExtra = ""
+if ($Demo) { $UninstallExtra = " -Demo" }
+elseif ($Personal) { $UninstallExtra = " -Personal" }
+$UninstallCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\uninstall.ps1`" -InstallDir `"$InstallDir`"$UninstallExtra"
 New-ItemProperty -Path $UninstallKey -Name "UninstallString" -Value $UninstallCmd -PropertyType String -Force | Out-Null
 
 Write-Host ""
-Write-Host "Done. Launch: $DestExe"
+Write-Host "Done. Installed: $DestExe"
 Write-Host "Note: Start on Login remains OFF until enabled from the tray menu."
 Write-Host "Live Threat Monitor defaults ON (tray toggle); detection only — no auto-remediation."
 if ($Demo) {
     Write-Host "This is the DEMO build: Live Threat Monitor + synthetic eval for lab scores."
+}
+if ($Personal) {
+    Write-Host "This is the personal machine-locked build."
+}
+
+if ($Launch) {
+    Write-Host "Launching $DestExe …"
+    Start-Process -FilePath $DestExe -WorkingDirectory $InstallDir
 }

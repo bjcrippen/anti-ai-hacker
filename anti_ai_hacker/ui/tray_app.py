@@ -6,13 +6,16 @@ Active menu
 - Open Status…
 - Get Help…
 - Run Eval Now
+- Check for updates now
+- Silent install updates (default OFF)
 - Live Threat Monitor (default ON)
 - Start on Login (default OFF)
 - Exit
 
-Research + auto-update bots run in the background whenever the tray is active
-(no user toggles). Live Threat Monitor watches real host signals (processes /
-sensitive dirs / local AI ports) separately from the synthetic EvalMonitor.
+Research + rules auto-update bots, and GitHub exe update checks, run in the
+background whenever the tray is active (no enable toggles). Live Threat Monitor
+watches real host signals (processes / sensitive dirs / local AI ports)
+separately from the synthetic EvalMonitor.
 
 Expired demo trial menu
 -----------------------
@@ -21,11 +24,22 @@ Expired demo trial menu
 
 from __future__ import annotations
 
+import os
 import threading
+from pathlib import Path
 from typing import Any
 
 from anti_ai_hacker.bots.scheduler import BotScheduler
 from anti_ai_hacker.ui import autostart
+from anti_ai_hacker.ui.app_updater import (
+    AppUpdateScheduler,
+    UpdateCheckResult,
+    apply_update_and_restart,
+    build_flavor,
+    load_update_state,
+    prompt_install_restart,
+    save_update_state,
+)
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
 from anti_ai_hacker.ui.live_monitor import LiveThreatMonitor
@@ -38,6 +52,12 @@ from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus, check_trial
+from anti_ai_hacker.ui.update_shutdown import (
+    ShutdownSignalWatch,
+    clear_shutdown_signal,
+    snapshot_status_store,
+    save_pre_update_state,
+)
 
 
 class TrayApplication:
@@ -63,7 +83,20 @@ class TrayApplication:
             trial=self.trial,
         )
         self.bot_scheduler = BotScheduler()
+        flavor = "demo" if demo_mode else build_flavor()
+        if os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1":
+            flavor = "personal"
+        self.app_updater = AppUpdateScheduler(
+            on_message=self._updater_message,
+            on_update_available=self._on_update_available,
+            on_prepare_install=self._prepare_install_shutdown,
+            status_store=self.store,
+            flavor=flavor,
+        )
+        self._shutdown_watch = ShutdownSignalWatch(on_signal=self._on_external_shutdown)
         self._icon: Any = None
+        self._pending_restart = False
+        self._shutting_down = False
 
     def run(self) -> None:
         import pystray
@@ -94,9 +127,11 @@ class TrayApplication:
             self.monitor.start()
             self.live_monitor.start()
             self.bot_scheduler.start()
+            self.app_updater.start()
+            self._shutdown_watch.start()
             self.store.add_event(
                 "info",
-                "Research and auto-update bots running (always on)",
+                "Research, rules updater, and app update checks running (always on)",
             )
 
             def autostart_checked(_item: Any) -> bool:
@@ -111,10 +146,20 @@ class TrayApplication:
                 except Exception:  # noqa: BLE001
                     return True
 
+            def silent_checked(_item: Any) -> bool:
+                return bool(load_update_state().get("silent_install", False))
+
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
                 Item("Get Help…", self._on_get_help),
                 Item("Run Eval Now", self._on_run_eval),
+                pystray.Menu.SEPARATOR,
+                Item("Check for updates now", self._on_check_updates),
+                Item(
+                    "Silent install updates",
+                    self._on_toggle_silent,
+                    checked=silent_checked,
+                ),
                 Item(
                     "Live Threat Monitor",
                     self._on_toggle_live,
@@ -140,6 +185,55 @@ class TrayApplication:
             menu,
         )
         self._icon.run()
+
+    def _updater_message(self, level: str, message: str) -> None:
+        self.store.add_event(level, message)
+
+    def _prepare_install_shutdown(self) -> None:
+        """Save status/state, stop schedulers + tray (used before replace+relaunch)."""
+        if self._shutting_down:
+            return
+        self._shutting_down = True
+        self._pending_restart = True
+        try:
+            save_pre_update_state(snapshot_status_store(self.store))
+        except Exception:  # noqa: BLE001
+            pass
+        self.shutdown()
+        if self._icon is not None:
+            try:
+                self._icon.stop()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _on_update_available(
+        self, result: UpdateCheckResult, staged: Path | None
+    ) -> None:
+        if staged is None:
+            return
+
+        def _ask() -> None:
+            if prompt_install_restart(result, staged):
+                try:
+                    apply_update_and_restart(
+                        staged,
+                        shutdown_hook=self._prepare_install_shutdown,
+                        status_store=self.store,
+                    )
+                    self.store.add_event("info", "Installing update — restarting…")
+                except Exception as exc:  # noqa: BLE001
+                    self.store.add_event("error", f"Install failed: {exc}")
+
+        threading.Thread(target=_ask, name="aah-update-prompt", daemon=True).start()
+
+    def _on_external_shutdown(self) -> None:
+        """Install script / other instance asked us to quit gracefully."""
+        self.store.add_event("info", "Pre-update shutdown requested — quitting tray…")
+        try:
+            save_pre_update_state(snapshot_status_store(self.store))
+        except Exception:  # noqa: BLE001
+            pass
+        self._on_exit(self._icon)
 
     def _on_open_status(self, _icon: Any = None, _item: Any = None) -> None:
         threading.Thread(
@@ -178,6 +272,26 @@ class TrayApplication:
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"live monitor toggle failed: {exc}")
 
+    def _on_check_updates(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        threading.Thread(
+            target=lambda: self.app_updater.check_now(force_prompt=True),
+            name="aah-check-updates",
+            daemon=True,
+        ).start()
+
+    def _on_toggle_silent(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        state = load_update_state()
+        enabled = not bool(state.get("silent_install", False))
+        save_update_state(silent_install=enabled)
+        self.store.add_event(
+            "info",
+            "Silent install enabled" if enabled else "Silent install disabled",
+        )
+
     def _on_toggle_autostart(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
             return
@@ -210,12 +324,17 @@ class TrayApplication:
             self.store.add_event("error", f"eval failed: {exc}")
 
     def shutdown(self) -> None:
-        self.store.add_event("info", "Shutting down…")
+        if not self._pending_restart:
+            self.store.add_event("info", "Shutting down…")
         self.store.stop()
         self.monitor.stop()
         self.live_monitor.stop()
         self.bot_scheduler.stop()
+        self.app_updater.stop()
+        self._shutdown_watch.stop()
         self.status_window.close()
+        if not self._pending_restart:
+            clear_shutdown_signal()
 
 
 def main(demo_mode: bool = False) -> int:
