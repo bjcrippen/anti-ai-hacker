@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Callable
 
+from anti_ai_hacker.ui.build_version import display_version
 from anti_ai_hacker.ui.disclaimers import DISCLAIMER_ITEMS, SYNTHETIC_STATUS_LINE
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
@@ -53,6 +54,19 @@ class StatusWindow:
 
         frame = ttk.Frame(root, padding=10)
         frame.pack(fill=tk.BOTH, expand=True)
+
+        # Version badge — top-right of the status window.
+        header = ttk.Frame(frame)
+        header.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(header, text="Anti AI Hacker", font=("Segoe UI", 11, "bold")).pack(
+            side=tk.LEFT
+        )
+        ttk.Label(
+            header,
+            text=display_version(demo_mode=self.demo_mode),
+            foreground="#64748b",
+            font=("Segoe UI", 9),
+        ).pack(side=tk.RIGHT)
 
         if self.demo_mode:
             banner = tk.Label(
@@ -136,12 +150,21 @@ class StatusWindow:
         """Expired trial: show only the expiry message — no monitoring UI."""
         root = tk.Tk()
         root.title("Anti AI Hacker — Trial Expired")
-        root.geometry("420x180")
-        root.minsize(360, 140)
+        root.geometry("420x200")
+        root.minsize(360, 160)
         self.root = root
 
         frame = ttk.Frame(root, padding=16)
         frame.pack(fill=tk.BOTH, expand=True)
+
+        header = ttk.Frame(frame)
+        header.pack(fill=tk.X)
+        ttk.Label(
+            header,
+            text=display_version(demo_mode=True),
+            foreground="#64748b",
+            font=("Segoe UI", 9),
+        ).pack(side=tk.RIGHT)
 
         tk.Label(
             frame,

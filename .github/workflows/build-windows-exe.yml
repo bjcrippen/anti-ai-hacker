@@ -47,7 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v0.1.4-demo-windows"
+          $tag = "v0.1.5-demo-windows"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $notes = @"
           Anti AI Hacker Windows demo executable.
@@ -62,6 +62,7 @@ jobs:
           - Daily GitHub app update check always on (manual Check now kept)
           - Anonymized daily improvement telemetry (pause/disable in tray)
           - Demo trial: version change resets first_run_date (fresh 7 days)
+          - Status window shows build version (top-right)
           - Legal/safety disclaimers (status, About, first-run)
           - Synthetic traffic only
 
