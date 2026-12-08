@@ -5,15 +5,27 @@
 
 param(
     [string]$InstallDir = "",
-    [switch]$Demo
+    [switch]$Demo,
+    [switch]$Personal
 )
 
 $ErrorActionPreference = "Stop"
+if ($Demo -and $Personal) {
+    throw "Specify only one of -Demo or -Personal."
+}
+
 $ProductName = if ($Demo) { "Anti AI Hacker Demo" } else { "Anti AI Hacker" }
-$Suffix = if ($Demo) { "Demo" } else { "" }
+$Suffix = if ($Demo) { "Demo" } elseif ($Personal) { "Personal" } else { "" }
 
 if (-not $InstallDir) {
     $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\AntiAIHacker$Suffix"
+}
+
+# Stop running instances before deleting files (shared with install).
+$StopScript = Join-Path $PSScriptRoot "Stop-AntiAIHacker.ps1"
+if (Test-Path $StopScript) {
+    . $StopScript
+    $null = Stop-AntiAIHackerGracefully -WaitSec 10
 }
 
 $Programs = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
@@ -25,6 +37,7 @@ $RunKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 if (Test-Path $RunKey) {
     Remove-ItemProperty -Path $RunKey -Name "AntiAIHacker" -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path $RunKey -Name "AntiAIHackerDemo" -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path $RunKey -Name "AntiAIHackerPersonal" -ErrorAction SilentlyContinue
 }
 
 $UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AntiAIHacker$Suffix"

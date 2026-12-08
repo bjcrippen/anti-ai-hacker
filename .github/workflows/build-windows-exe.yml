@@ -79,6 +79,7 @@ v$version / this release is a **live threat detection** change: real host-signal
 - Tray app with Defended by AI icon
 - Demo mode + 7-day trial
 - Always-on background research + auto-update bots (no tray toggles)
+- Graceful pre-update shutdown before install/relaunch
 - Live Threat Monitor watches real host process/file/port signals (status surface only; no auto-remediation)
 - Synthetic sim/eval traffic remains available for the separate lab loop
 - No X / Twitter posting
