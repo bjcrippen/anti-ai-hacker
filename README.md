@@ -95,9 +95,12 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps
 powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
 ```
 
-Tray menu: **Open Status…** · **Run Eval Now** · **Live Threat Monitor**
-(default **ON**) · **Start on Login** (default OFF, HKCU Run key / Startup
-shortcut) · **Exit**.
+Tray menu: **Open Status…** · **Run Eval Now** · **Check for updates now** ·
+**Live Threat Monitor** (default **ON**) · **Start on Login** (default OFF,
+HKCU Run key / Startup shortcut) · **Exit**. App updates from GitHub releases
+always ask first and are gated by the local authority mirror (match or explicit
+approval only; No leaves the current build unchanged) — no silent auto-install
+and no silent trust of GitHub.
 
 Dev tray launch:
 

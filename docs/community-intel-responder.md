@@ -18,6 +18,19 @@ Independent community Q&A for GitHub **issues** / **discussions** on
 
 After this workflow is on `main`, CIR replies on issue open/reopen and issue comments (non-PR). Discussion events are wired for when Discussions are enabled (currently off).
 
+### Auto-sync from `main` (no long-running host)
+
+CIR on GitHub Actions is **ephemeral**. Every issue / discussion / comment run starts with `actions/checkout@v4`, which clones the **latest commit on the default branch** (`main`) for that job. There is **no** always-on CIR process that needs `git pull`, a redeploy timer, or a main-push sync job.
+
+| Host | How it stays current |
+| --- | --- |
+| **GitHub Actions** (recommended) | Fresh `checkout@v4` on every event — code from `main` at run start |
+| **Agent SDK / Cloud Agents** (optional) | Hosted from a deployed git ref; redeploy when that host should pick up new `main` — not required when Actions is the live reply host |
+
+Do **not** add a silent long-running puller for CIR. Merge to `main` is enough for the next Actions run.
+
+This is separate from the **Windows tray** updater, which must never silently trust GitHub: it prompts the user and is gated by `anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply` (local mirror authoritative).
+
 ### Behavior (Actions host)
 
 | Behavior | How |

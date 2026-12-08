@@ -1,9 +1,10 @@
-"""Graceful pre-update shutdown helpers (shared demo/personal)."""
+"""Graceful pre-update shutdown helpers + confirm-before-update policy."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.update_shutdown import (
@@ -18,11 +19,20 @@ from anti_ai_hacker.ui.update_shutdown import (
     stop_running_instances,
 )
 from anti_ai_hacker.ui.app_updater import (
+    AppUpdateScheduler,
+    ReleaseAsset,
+    UpdateCheckResult,
     build_flavor,
+    clear_declined_update,
     is_newer,
+    load_update_state,
     parse_version,
     preferred_asset_name,
+    record_update_declined,
+    save_update_state,
+    user_may_apply_remote,
 )
+from anti_ai_hacker.ui.local_mirror import record_local_asset
 
 
 def test_known_exe_names_cover_demo_and_personal() -> None:
@@ -104,3 +114,180 @@ def test_stop_running_instances_no_procs(tmp_path: Path, monkeypatch) -> None:
     result = stop_running_instances(graceful_wait_sec=0.05)
     assert result["detected_pids"] == []
     assert result["ok"] is True
+
+
+def test_load_update_state_never_honors_silent_install(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    from anti_ai_hacker.ui.app_updater import update_state_path
+
+    path = update_state_path()
+    path.write_text(
+        json.dumps(
+            {
+                "check_enabled": True,
+                "silent_install": True,
+                "last_check_epoch": 0,
+                "interval_sec": 86400,
+                "declined_tag": "v9.9.9",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    state = load_update_state()
+    assert state["silent_install"] is False
+    assert state["declined_tag"] == "v9.9.9"
+
+
+def test_record_and_clear_declined_update(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    record_update_declined("v0.2.0-demo-windows")
+    assert load_update_state()["declined_tag"] == "v0.2.0-demo-windows"
+    clear_declined_update()
+    assert load_update_state()["declined_tag"] == ""
+
+
+def test_scheduled_check_skips_declined_tag_without_install(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    record_update_declined("v0.2.0")
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/AntiAIHacker-Demo.exe",
+        size=100,
+        digest=None,
+    )
+    newer = UpdateCheckResult(
+        ok=True, message="Update available", newer=True, asset=asset
+    )
+    prompts: list[tuple] = []
+
+    def on_update_available(result, staged):
+        prompts.append((result, staged))
+
+    sched = AppUpdateScheduler(
+        on_message=lambda *_: None,
+        on_update_available=on_update_available,
+        flavor="demo",
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.check_for_update",
+        lambda flavor=None: newer,
+    )
+    stage = MagicMock(side_effect=AssertionError("must not stage declined tag"))
+    monkeypatch.setattr("anti_ai_hacker.ui.app_updater.stage_update", stage)
+
+    out = sched.check_now(force_prompt=False)
+    assert out.newer is True
+    assert prompts == []
+    stage.assert_not_called()
+
+
+def test_manual_check_prompts_even_after_decline(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    record_update_declined("v0.2.0")
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/AntiAIHacker-Demo.exe",
+        size=100,
+        digest=None,
+    )
+    newer = UpdateCheckResult(
+        ok=True, message="Update available", newer=True, asset=asset
+    )
+    prompts: list[object] = []
+    staged_path = tmp_path / "AntiAIHacker" / "updates" / "AntiAIHacker-Demo.exe"
+
+    def on_update_available(result, staged):
+        prompts.append(staged)
+
+    sched = AppUpdateScheduler(
+        on_message=lambda *_: None,
+        on_update_available=on_update_available,
+        flavor="demo",
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.check_for_update",
+        lambda flavor=None: newer,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.stage_update",
+        lambda _asset: staged_path,
+    )
+
+    out = sched.check_now(force_prompt=True)
+    assert out.newer is True
+    assert prompts == [staged_path]
+
+
+def test_user_may_apply_remote_blocks_mismatch_without_yes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    record_local_asset(
+        name="AntiAIHacker-Demo.exe",
+        tag="v0.2.0",
+        digest="sha256:local",
+        size=10,
+    )
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=10,
+        digest="sha256:remote",
+    )
+    result = UpdateCheckResult(
+        ok=True, message="newer", newer=True, asset=asset
+    )
+    staged = tmp_path / "staged.exe"
+    staged.write_bytes(b"MZ")
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_install_restart",
+        lambda *a, **k: False,
+    )
+    apply, decision = user_may_apply_remote(result, staged)
+    assert apply is False
+    assert decision is not None
+    assert decision.matches_local is False
+
+
+def test_user_may_apply_remote_match_path_on_yes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    digest = "sha256:" + ("ab" * 32)
+    record_local_asset(
+        name="AntiAIHacker-Demo.exe",
+        tag="v0.2.0",
+        digest=digest,
+        size=2,
+    )
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=2,
+        digest=digest,
+    )
+    result = UpdateCheckResult(
+        ok=True, message="newer", newer=True, asset=asset
+    )
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(b"MZ")
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_install_restart",
+        lambda *a, **k: True,
+    )
+    apply, decision = user_may_apply_remote(result, staged)
+    assert apply is True
+    assert decision is not None
+    assert decision.matches_local is True
+    assert decision.allowed is True
