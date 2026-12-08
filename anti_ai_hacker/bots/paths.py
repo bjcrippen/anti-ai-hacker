@@ -29,6 +29,18 @@ def update_log_path() -> Path:
     return logs_dir() / "update.jsonl"
 
 
+def miss_telemetry_path() -> Path:
+    """
+    Append-only JSONL of LiveThreatMonitor miss / FP / FN reports.
+
+    Daytime research bots read pending rows (``processed_by_research: false``).
+    Major severity → immediate out-of-cycle build PR after viability, then
+    auto-merge to main. Minor → daily 5 PM Pacific build track, then auto-merge
+    when that build's viability passes.
+    """
+    return logs_dir() / "miss_telemetry.jsonl"
+
+
 def toggles_path() -> Path:
     path = app_data_dir() / "bot_toggles.json"
     path.parent.mkdir(parents=True, exist_ok=True)

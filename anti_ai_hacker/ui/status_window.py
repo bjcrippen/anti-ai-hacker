@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, simpledialog, ttk
 from typing import Callable
 
+from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.build_version import display_version
-from anti_ai_hacker.ui.status_store import StatusStore
+from anti_ai_hacker.ui.miss_telemetry import (
+    category_from_kind,
+    record_miss_telemetry,
+)
+from anti_ai_hacker.ui.status_store import StatusEvent, StatusStore
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
 
@@ -29,6 +34,8 @@ class StatusWindow:
         self.trial = trial
         self.root: tk.Tk | None = None
         self._poll_ms = 1000
+        self._displayed_events: list[StatusEvent] = []
+        self._selected_event_id: str | None = None
 
     def open(self) -> None:
         if self.root is not None:
@@ -48,8 +55,8 @@ class StatusWindow:
         if self.demo_mode:
             title = "Anti AI Hacker — DEMO MODE"
         root.title(title)
-        root.geometry("560x520")
-        root.minsize(420, 360)
+        root.geometry("620x560")
+        root.minsize(460, 400)
         self.root = root
 
         frame = ttk.Frame(root, padding=10)
@@ -81,7 +88,7 @@ class StatusWindow:
                 font=("Segoe UI", 10, "bold"),
                 padx=8,
                 pady=6,
-                wraplength=520,
+                wraplength=580,
                 justify=tk.LEFT,
             )
             banner.pack(fill=tk.X, pady=(0, 8))
@@ -91,14 +98,15 @@ class StatusWindow:
                 text=(
                     "Live Threat Monitor (default ON) surfaces process / file / "
                     "network AI-tooling signals — detection only, no auto-remediation. "
-                    "Synthetic eval is separate (lab scores)."
+                    "Synthetic eval is separate (lab scores). "
+                    "Miss/FP/FN reports are user-labeled (local JSONL; not phone-home)."
                 ),
                 bg="#0f172a",
                 fg="#e2e8f0",
                 font=("Segoe UI", 9),
                 padx=8,
                 pady=6,
-                wraplength=520,
+                wraplength=580,
                 justify=tk.LEFT,
             )
             about.pack(fill=tk.X, pady=(0, 8))
@@ -130,6 +138,40 @@ class StatusWindow:
         self.ip_list.pack(fill=tk.BOTH, expand=True)
         self.event_list = tk.Listbox(right, height=12)
         self.event_list.pack(fill=tk.BOTH, expand=True)
+        self.event_list.bind("<<ListboxSelect>>", self._on_event_select)
+
+        report = ttk.Labelframe(
+            frame,
+            text="Report miss / FP / FN (local JSONL → research handoff)",
+            padding=6,
+        )
+        report.pack(fill=tk.X, pady=(8, 0))
+        ttk.Label(
+            report,
+            text=(
+                "Select a live_* event, or use Report miss… for something not detected. "
+                f"Saved under: {miss_telemetry_path()}"
+            ),
+            wraplength=580,
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W, pady=(0, 4))
+        report_btns = ttk.Frame(report)
+        report_btns.pack(fill=tk.X)
+        ttk.Button(
+            report_btns,
+            text="Mark false positive",
+            command=lambda: self._label_selected("false_positive"),
+        ).pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Button(
+            report_btns,
+            text="Mark false negative",
+            command=lambda: self._label_selected("false_negative"),
+        ).pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Button(
+            report_btns,
+            text="Report miss…",
+            command=self._report_miss_dialog,
+        ).pack(side=tk.LEFT)
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill=tk.X, pady=(8, 0))
@@ -217,6 +259,126 @@ class StatusWindow:
         self._render()
         self.root.after(self._poll_ms, self._tick)
 
+    def _on_event_select(self, _event: object = None) -> None:
+        if not self.event_list.curselection():
+            return
+        index = int(self.event_list.curselection()[0])
+        if 0 <= index < len(self._displayed_events):
+            self._selected_event_id = self._displayed_events[index].event_id or None
+
+    def _selected_event(self) -> StatusEvent | None:
+        if not self.event_list.curselection():
+            # Fall back to last remembered id if list re-rendered.
+            if self._selected_event_id:
+                return self.store.find_event(self._selected_event_id)
+            return None
+        index = int(self.event_list.curselection()[0])
+        if 0 <= index < len(self._displayed_events):
+            return self._displayed_events[index]
+        return None
+
+    def _label_selected(self, label: str) -> None:
+        event = self._selected_event()
+        if event is None or not event.kind.startswith("live_"):
+            messagebox.showinfo(
+                "Select a live event",
+                "Select a live_* event in Recent events, then mark FP or FN.\n"
+                "For something never detected, use Report miss…",
+                parent=self.root,
+            )
+            return
+        notes = simpledialog.askstring(
+            "Optional notes",
+            f"Notes for {label.replace('_', ' ')} (optional):",
+            parent=self.root,
+        )
+        if notes is None:
+            return
+        try:
+            recorded = record_miss_telemetry(
+                label=label,  # type: ignore[arg-type]
+                detail=event.detail,
+                source=event.client_ip,
+                notes=notes,
+                event_id=event.event_id,
+                event_kind=event.kind,
+                event_ts=event.timestamp,
+                category=category_from_kind(event.kind),
+            )
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("Report failed", str(exc), parent=self.root)
+            return
+        self.store.note_miss_report()
+        self.store.add_event(
+            "miss_report",
+            (
+                f"recorded {recorded.label} ({recorded.severity}/"
+                f"{recorded.build_track}) → {miss_telemetry_path().name}"
+            ),
+        )
+        messagebox.showinfo(
+            "Saved locally",
+            (
+                f"Saved {recorded.label} as {recorded.severity} "
+                f"({recorded.build_track}).\n"
+                f"{miss_telemetry_path()}\n"
+                "Not uploaded — copy/export for daytime research intake."
+            ),
+            parent=self.root,
+        )
+
+    def _report_miss_dialog(self) -> None:
+        detail = simpledialog.askstring(
+            "Report miss",
+            "What was missed? (required — ground truth the monitor did not alert on)",
+            parent=self.root,
+        )
+        if detail is None:
+            return
+        detail = detail.strip()
+        if not detail:
+            messagebox.showinfo(
+                "Need a description",
+                "A miss report needs a short description of what was missed.",
+                parent=self.root,
+            )
+            return
+        notes = simpledialog.askstring(
+            "Optional notes",
+            "Extra context (optional). Mention critical/compromise for major track:",
+            parent=self.root,
+        )
+        if notes is None:
+            notes = ""
+        try:
+            recorded = record_miss_telemetry(
+                label="miss",
+                detail=detail,
+                notes=notes,
+                event_kind="miss_report",
+                category="",
+            )
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("Report failed", str(exc), parent=self.root)
+            return
+        self.store.note_miss_report()
+        self.store.add_event(
+            "miss_report",
+            (
+                f"recorded miss ({recorded.severity}/{recorded.build_track}) "
+                f"→ {miss_telemetry_path().name}"
+            ),
+        )
+        messagebox.showinfo(
+            "Saved locally",
+            (
+                f"Saved miss as {recorded.severity} ({recorded.build_track}).\n"
+                f"{miss_telemetry_path()}\n"
+                "Not uploaded — copy/export for daytime research intake."
+            ),
+            parent=self.root,
+        )
+
     def _render(self) -> None:
         snap = self.store.snapshot()
         last = (
@@ -252,6 +414,7 @@ class StatusWindow:
                 f"{trial_line}"
                 f"Live Threat Monitor: {live_state}   hits: {snap.live_hit_count} "
                 f"({live_cats})   last scan: {last_live}\n"
+                f"Miss/FP/FN reports (local): {snap.miss_report_count}\n"
                 f"Last synthetic eval: {last}\n"
                 f"Classified: {snap.total_classified}   "
                 f"Blocked: {snap.blocked}   "
@@ -268,10 +431,18 @@ class StatusWindow:
         if not snap.blocked_ips:
             self.ip_list.insert(tk.END, "(none yet)")
 
+        previous_id = self._selected_event_id
+        self._displayed_events = list(snap.recent_events[:40])
         self.event_list.delete(0, tk.END)
-        for event in snap.recent_events[:40]:
+        restore_index: int | None = None
+        for idx, event in enumerate(self._displayed_events):
             stamp = time.strftime("%H:%M:%S", time.localtime(event.timestamp))
             ip = f" [{event.client_ip}]" if event.client_ip else ""
             self.event_list.insert(tk.END, f"{stamp} {event.kind}{ip}: {event.detail}")
-        if not snap.recent_events:
+            if previous_id and event.event_id == previous_id:
+                restore_index = idx
+        if not self._displayed_events:
             self.event_list.insert(tk.END, "(no events yet)")
+        elif restore_index is not None:
+            self.event_list.selection_set(restore_index)
+            self.event_list.see(restore_index)

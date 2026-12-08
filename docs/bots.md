@@ -13,9 +13,18 @@ and no optional X / Twitter posting.
   (Linux/macOS: `~/.anti_ai_hacker/logs/research.jsonl`)
 - Each run logs either `new_pattern_added: false` or a new synthetic stand-in + proposal draft.
 
+### Miss / FP / FN telemetry (user-labeled; local only)
+
+- **Not** passive phone-home. Users mark FP/FN on live events or report a miss from Status / tray.
+- **Log:** `%LOCALAPPDATA%\AntiAIHacker\logs\miss_telemetry.jsonl`  
+  (Linux/macOS: `~/.anti_ai_hacker/logs/miss_telemetry.jsonl`)
+- Rows include `severity` (`major`|`minor`) and `build_track` (`immediate_out_of_cycle`|`daily_5pm`).
+- Daytime research intake is by reading/exporting this file (or a copied Project-store inbox) — in-app research bot does not auto-consume it yet.
+
 ```bash
 python -m anti_ai_hacker.bots --research-once
 python -m anti_ai_hacker.bots --print-paths
+python -m anti_ai_hacker.bots --export-miss-telemetry
 ```
 
 ## Auto-Update Bot
