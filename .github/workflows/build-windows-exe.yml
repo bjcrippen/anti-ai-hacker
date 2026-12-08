@@ -47,13 +47,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v0.1.0-demo-windows"
+          $tag = "v0.1.1-demo-windows"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $notes = @"
           Anti AI Hacker Windows demo executable.
 
           - Tray app with Defended by AI icon
           - Demo mode + 7-day trial
+          - Trusted-app whitelist (system + common apps) with tray editor
+          - Vendor publisher auto-authorize (Microsoft, Google, Adobe, …)
+          - Steam client + installed games on default whitelist
+          - Allow / Block / Always Allow prompt for unknown programs
+          - Daily GitHub app update check (tray toggle + Check now)
+          - Legal/safety disclaimers (status, About, first-run)
           - Background research/update bots (disabled by default)
           - Synthetic traffic only
 

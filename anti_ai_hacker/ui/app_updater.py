@@ -1,0 +1,384 @@
+"""
+Daily GitHub release update checks for demo and personal Windows builds.
+
+Both flavors query ``bjcrippen/anti-ai-hacker`` releases. Demo prefers
+``AntiAIHacker-Demo.exe``; personal prefers ``AntiAIHacker-Personal.exe``
+(skips if that asset is absent — personal remains local-only by default).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from anti_ai_hacker import __version__
+from anti_ai_hacker.bots.paths import app_data_dir
+
+GITHUB_REPO = "bjcrippen/anti-ai-hacker"
+API_RELEASES = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
+USER_AGENT = f"AntiAIHacker/{__version__}"
+
+DAY_SECONDS = 24 * 60 * 60
+
+
+@dataclass(frozen=True)
+class ReleaseAsset:
+    tag: str
+    name: str
+    url: str
+    size: int
+    digest: str | None  # sha256:… when GitHub provides it
+
+
+@dataclass(frozen=True)
+class UpdateCheckResult:
+    ok: bool
+    message: str
+    newer: bool = False
+    asset: ReleaseAsset | None = None
+    current_version: str = __version__
+
+
+def build_flavor() -> str:
+    if os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1":
+        return "personal"
+    if os.environ.get("ANTI_AI_HACKER_DEMO") == "1":
+        return "demo"
+    return "demo"
+
+
+def preferred_asset_name(flavor: str | None = None) -> str:
+    flavor = flavor or build_flavor()
+    if flavor == "personal":
+        return "AntiAIHacker-Personal.exe"
+    return "AntiAIHacker-Demo.exe"
+
+
+def parse_version(tag_or_version: str) -> tuple[int, ...]:
+    text = tag_or_version.strip().lstrip("vV")
+    match = re.match(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?", text)
+    if not match:
+        return (0, 0, 0)
+    parts = [int(p or 0) for p in match.groups()]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
+def is_newer(remote_tag: str, local_version: str = __version__) -> bool:
+    return parse_version(remote_tag) > parse_version(local_version)
+
+
+def update_state_path() -> Path:
+    path = app_data_dir() / "app_update_state.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def load_update_state() -> dict[str, Any]:
+    path = update_state_path()
+    if not path.is_file():
+        return {
+            "check_enabled": True,
+            "silent_install": False,
+            "last_check_epoch": 0,
+            "interval_sec": DAY_SECONDS,
+        }
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            "check_enabled": bool(raw.get("check_enabled", True)),
+            "silent_install": bool(raw.get("silent_install", False)),
+            "last_check_epoch": float(raw.get("last_check_epoch", 0) or 0),
+            "interval_sec": float(raw.get("interval_sec", DAY_SECONDS) or DAY_SECONDS),
+        }
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        return {
+            "check_enabled": True,
+            "silent_install": False,
+            "last_check_epoch": 0,
+            "interval_sec": DAY_SECONDS,
+        }
+
+
+def save_update_state(**updates: Any) -> dict[str, Any]:
+    state = load_update_state()
+    state.update(updates)
+    update_state_path().write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    return state
+
+
+def _github_headers() -> dict[str, str]:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": USER_AGENT,
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    token = os.environ.get("ANTI_AI_HACKER_GH_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def _http_json(url: str) -> Any:
+    req = urllib.request.Request(url, headers=_github_headers())
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def fetch_newest_asset(flavor: str | None = None) -> ReleaseAsset | None:
+    flavor = flavor or build_flavor()
+    want = preferred_asset_name(flavor).lower()
+    releases = _http_json(API_RELEASES + "?per_page=20")
+    if not isinstance(releases, list):
+        return None
+    best: ReleaseAsset | None = None
+    for rel in releases:
+        if not isinstance(rel, dict) or rel.get("draft"):
+            continue
+        tag = str(rel.get("tag_name") or "")
+        if not tag:
+            continue
+        for asset in rel.get("assets") or []:
+            name = str(asset.get("name") or "")
+            if name.lower() != want:
+                continue
+            url = str(
+                asset.get("browser_download_url")
+                or asset.get("url")
+                or ""
+            )
+            digest = asset.get("digest")
+            candidate = ReleaseAsset(
+                tag=tag,
+                name=name,
+                url=url,
+                size=int(asset.get("size") or 0),
+                digest=str(digest) if digest else None,
+            )
+            if best is None or is_newer(candidate.tag, best.tag):
+                best = candidate
+    return best
+
+
+def check_for_update(flavor: str | None = None) -> UpdateCheckResult:
+    flavor = flavor or build_flavor()
+    try:
+        asset = fetch_newest_asset(flavor)
+    except urllib.error.HTTPError as exc:
+        return UpdateCheckResult(
+            ok=False,
+            message=f"GitHub release check failed ({exc.code}). "
+            "Private repos need ANTI_AI_HACKER_GH_TOKEN.",
+        )
+    except Exception as exc:  # noqa: BLE001
+        return UpdateCheckResult(ok=False, message=f"Update check failed: {exc}")
+
+    save_update_state(last_check_epoch=time.time())
+    if asset is None:
+        return UpdateCheckResult(
+            ok=True,
+            newer=False,
+            message=(
+                f"No {preferred_asset_name(flavor)} asset on GitHub releases "
+                f"for {GITHUB_REPO}."
+            ),
+        )
+    if not is_newer(asset.tag):
+        return UpdateCheckResult(
+            ok=True,
+            newer=False,
+            asset=asset,
+            message=f"Up to date (local v{__version__}, remote {asset.tag}).",
+        )
+    return UpdateCheckResult(
+        ok=True,
+        newer=True,
+        asset=asset,
+        message=f"Update available: {asset.tag} ({asset.name}).",
+    )
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def download_and_verify(asset: ReleaseAsset, dest: Path) -> Path:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".partial")
+    headers = _github_headers()
+    # browser_download_url works for public; for private API asset URL needs Accept octet-stream
+    url = asset.url
+    if "api.github.com" in url and "/releases/assets/" in url:
+        headers = dict(headers)
+        headers["Accept"] = "application/octet-stream"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=120) as resp, tmp.open("wb") as out:
+        shutil.copyfileobj(resp, out)
+    size = tmp.stat().st_size
+    if asset.size and size != asset.size:
+        tmp.unlink(missing_ok=True)
+        raise ValueError(f"size mismatch: got {size}, expected {asset.size}")
+    if asset.digest and asset.digest.startswith("sha256:"):
+        expect = asset.digest.split(":", 1)[1].lower()
+        got = _sha256_file(tmp)
+        if got != expect:
+            tmp.unlink(missing_ok=True)
+            raise ValueError("sha256 digest mismatch")
+    # Minimal PE sanity: MZ header
+    with tmp.open("rb") as handle:
+        magic = handle.read(2)
+    if magic != b"MZ":
+        tmp.unlink(missing_ok=True)
+        raise ValueError("downloaded file is not a Windows PE executable")
+    tmp.replace(dest)
+    return dest
+
+
+def current_exe_path() -> Path | None:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve()
+    return None
+
+
+def stage_update(asset: ReleaseAsset) -> Path:
+    staging = app_data_dir() / "updates"
+    staging.mkdir(parents=True, exist_ok=True)
+    dest = staging / asset.name
+    return download_and_verify(asset, dest)
+
+
+def apply_update_and_restart(staged: Path) -> None:
+    """Replace frozen exe via a short-lived cmd script, then exit."""
+    target = current_exe_path()
+    if target is None:
+        raise RuntimeError("apply_update_and_restart only works for frozen builds")
+    bat = app_data_dir() / "updates" / "_apply_update.cmd"
+    bat.parent.mkdir(parents=True, exist_ok=True)
+    # Wait for process exit, copy, relaunch.
+    script = f"""@echo off
+ping 127.0.0.1 -n 3 >nul
+copy /Y "{staged}" "{target}" >nul
+start "" "{target}"
+del "%~f0"
+"""
+    bat.write_text(script, encoding="utf-8")
+    os.spawnl(os.P_NOWAIT, os.environ.get("COMSPEC", "cmd.exe"), "cmd.exe", "/c", str(bat))
+    # Caller should shut down tray soon after.
+
+
+class AppUpdateScheduler:
+    """Startup + periodic GitHub update checks."""
+
+    def __init__(
+        self,
+        on_message: Callable[[str, str], None] | None = None,
+        on_update_available: Callable[[UpdateCheckResult, Path | None], None] | None = None,
+        flavor: str | None = None,
+    ) -> None:
+        self.on_message = on_message or (lambda _level, _msg: None)
+        self.on_update_available = on_update_available
+        self.flavor = flavor or build_flavor()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(
+            target=self._loop, name="aah-app-updater", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self, join_timeout: float = 2.0) -> None:
+        self._stop.set()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=join_timeout)
+
+    def check_now(self, *, force_prompt: bool = True) -> UpdateCheckResult:
+        state = load_update_state()
+        result = check_for_update(self.flavor)
+        self.on_message("info" if result.ok else "error", result.message)
+        if result.newer and result.asset:
+            staged: Path | None = None
+            try:
+                staged = stage_update(result.asset)
+                self.on_message("info", f"Downloaded update to {staged}")
+            except Exception as exc:  # noqa: BLE001
+                self.on_message("error", f"Download/verify failed: {exc}")
+                return result
+            if state.get("silent_install") and not force_prompt:
+                try:
+                    apply_update_and_restart(staged)
+                    self.on_message("info", "Silent install started — restarting…")
+                except Exception as exc:  # noqa: BLE001
+                    self.on_message("error", f"Silent install failed: {exc}")
+                    if self.on_update_available:
+                        self.on_update_available(result, staged)
+            elif self.on_update_available:
+                self.on_update_available(result, staged)
+        return result
+
+    def _loop(self) -> None:
+        # Startup check shortly after tray is up.
+        if self._stop.wait(3.0):
+            return
+        while not self._stop.is_set():
+            state = load_update_state()
+            interval = float(state.get("interval_sec") or DAY_SECONDS)
+            if state.get("check_enabled", True):
+                last = float(state.get("last_check_epoch") or 0)
+                due = (time.time() - last) >= interval or last <= 0
+                if due:
+                    try:
+                        # Scheduled path honors silent_install without forcing prompt.
+                        self.check_now(force_prompt=False)
+                    except Exception as exc:  # noqa: BLE001
+                        self.on_message("error", f"Scheduled update check failed: {exc}")
+            if self._stop.wait(min(interval, 3600.0)):
+                break
+
+
+def prompt_install_restart(result: UpdateCheckResult, staged: Path) -> bool:
+    """Tk prompt: Install & restart? Returns True if user accepted."""
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+    except Exception:  # noqa: BLE001
+        return False
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    tag = result.asset.tag if result.asset else "?"
+    name = result.asset.name if result.asset else staged.name
+    ok = messagebox.askyesno(
+        "Anti AI Hacker — Update available",
+        f"A newer release is available: {tag}\n"
+        f"Asset: {name}\n\n"
+        f"Install and restart now?\n\n"
+        f"(File verified: size/PE"
+        + (", sha256" if result.asset and result.asset.digest else "")
+        + ")",
+        parent=root,
+    )
+    root.destroy()
+    return bool(ok)

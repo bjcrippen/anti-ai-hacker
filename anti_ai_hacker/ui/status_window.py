@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Callable
 
+from anti_ai_hacker.ui.disclaimers import DISCLAIMER_ITEMS, SYNTHETIC_STATUS_LINE
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
 
@@ -46,8 +47,8 @@ class StatusWindow:
         if self.demo_mode:
             title = "Anti AI Hacker — DEMO MODE"
         root.title(title)
-        root.geometry("540x460")
-        root.minsize(420, 320)
+        root.geometry("560x560")
+        root.minsize(440, 400)
         self.root = root
 
         frame = ttk.Frame(root, padding=10)
@@ -76,6 +77,32 @@ class StatusWindow:
                 pady=4,
             )
             trial_banner.pack(fill=tk.X, pady=(0, 8))
+
+        # Synthetic-only detection label + safety disclaimer (demo + personal).
+        synth = tk.Label(
+            frame,
+            text="Detection: synthetic / lab traffic only",
+            bg="#1e293b",
+            fg="#e2e8f0",
+            font=("Segoe UI", 9, "bold"),
+            padx=8,
+            pady=4,
+            anchor="w",
+        )
+        synth.pack(fill=tk.X, pady=(0, 2))
+        disclaimer = tk.Label(
+            frame,
+            text=SYNTHETIC_STATUS_LINE,
+            bg="#fef3c7",
+            fg="#78350f",
+            font=("Segoe UI", 8),
+            wraplength=520,
+            justify=tk.LEFT,
+            padx=8,
+            pady=6,
+            anchor="w",
+        )
+        disclaimer.pack(fill=tk.X, pady=(0, 8))
 
         self.summary = ttk.Label(frame, text="Loading…", justify=tk.LEFT)
         self.summary.pack(anchor=tk.W, pady=(0, 8))
@@ -174,10 +201,16 @@ class StatusWindow:
                 f"slipped={stats.get('slipped', 0)}"
             )
         patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
-        mode = "DEMO (synthetic only)" if self.demo_mode else "standard"
+        mode = (
+            "DEMO (synthetic only)"
+            if self.demo_mode
+            else "Personal (synthetic eval · machine-locked)"
+        )
         trial_line = ""
         if self.trial and self.trial.active:
             trial_line = f"Trial: {self.trial.days_remaining} day(s) remaining\n"
+        # Compact reminder of key safety points under stats.
+        safety = " · ".join(title for title, _ in DISCLAIMER_ITEMS[:3])
         self.summary.configure(
             text=(
                 f"Mode: {mode}\n"
@@ -188,7 +221,8 @@ class StatusWindow:
                 f"Slipped: {snap.slipped}\n"
                 f"Detection: {snap.detection_rate:.1%}   "
                 f"FPR: {snap.false_positive_rate:.1%}\n"
-                f"Per-pattern:\n{patterns}"
+                f"Per-pattern:\n{patterns}\n\n"
+                f"Also see About: {safety}; not AV/firewall; no liability; experimental."
             )
         )
 

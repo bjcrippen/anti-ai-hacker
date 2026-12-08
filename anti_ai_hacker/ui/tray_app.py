@@ -4,33 +4,54 @@ Windows system-tray application (pystray).
 Active menu
 -----------
 - Open Status…
+- About / Disclaimers…
 - Run Eval Now
+- Trusted Apps Whitelist…
+- Check for updates now
+- Auto-check for app updates (default ON)
+- Silent install updates (default OFF)
 - Start on Login (default OFF)
-- Research Bot (daily)          ← independent toggle
-- Auto-Update Bot               ← independent toggle
-- Post Defense Updates to X     ← opt-in, default OFF
+- Research Bot (daily)
+- Auto-Update Bot (rules)
+- Post Defense Updates to X
 - Exit
+
+Unknown programs get Allow / Block / Always Allow (name + publisher).
+First run shows legal/safety disclaimers.
 
 Expired demo trial menu
 -----------------------
-- Trial expired… / Exit only (grayed tray)
+- Trial expired… / About / Exit only (grayed tray)
 """
 
 from __future__ import annotations
 
+import os
 import threading
+from pathlib import Path
 from typing import Any
 
 from anti_ai_hacker.bots.scheduler import BotScheduler
 from anti_ai_hacker.bots.toggles import load_toggles, toggle as flip_toggle
 from anti_ai_hacker.bots.x_poster import write_credentials_template
 from anti_ai_hacker.ui import autostart
+from anti_ai_hacker.ui.about_window import AboutWindow, show_first_run_if_needed
+from anti_ai_hacker.ui.app_updater import (
+    AppUpdateScheduler,
+    UpdateCheckResult,
+    apply_update_and_restart,
+    build_flavor,
+    load_update_state,
+    prompt_install_restart,
+    save_update_state,
+)
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
 from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus, check_trial
+from anti_ai_hacker.ui.whitelist_window import WhitelistWindow
 
 
 class TrayApplication:
@@ -52,7 +73,18 @@ class TrayApplication:
             trial=self.trial,
         )
         self.bot_scheduler = BotScheduler()
+        self.whitelist_window = WhitelistWindow()
+        self.about_window = AboutWindow()
+        flavor = "demo" if demo_mode else build_flavor()
+        if os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1":
+            flavor = "personal"
+        self.app_updater = AppUpdateScheduler(
+            on_message=self._updater_message,
+            on_update_available=self._on_update_available,
+            flavor=flavor,
+        )
         self._icon: Any = None
+        self._pending_restart = False
 
     def run(self) -> None:
         import pystray
@@ -62,12 +94,20 @@ class TrayApplication:
             self.store.add_event("info", EXPIRED_MESSAGE)
             menu = pystray.Menu(
                 Item("Trial expired…", self._on_open_status, default=True),
+                Item("About / Disclaimers…", self._on_open_about),
                 pystray.Menu.SEPARATOR,
                 Item("Exit", self._on_exit),
             )
             title = "Anti AI Hacker [DEMO] — expired"
             image = create_tray_image(grayed=True)
         else:
+            # First-run legal/safety acknowledgment (blocks briefly on tray thread
+            # via dedicated Tk — run before icon loop in a short sync call).
+            try:
+                show_first_run_if_needed()
+            except Exception as exc:  # noqa: BLE001
+                self.store.add_event("error", f"first-run disclaimer failed: {exc}")
+
             if self.demo_mode:
                 preload_demo_status(self.store)
                 self.store.add_event(
@@ -81,7 +121,8 @@ class TrayApplication:
 
             self.monitor.start()
             self.bot_scheduler.start()
-            write_credentials_template()  # ensure path exists; empty by default
+            self.app_updater.start()
+            write_credentials_template()
 
             def autostart_checked(_item: Any) -> bool:
                 try:
@@ -98,9 +139,29 @@ class TrayApplication:
             def x_checked(_item: Any) -> bool:
                 return load_toggles().x_posting
 
+            def app_check_checked(_item: Any) -> bool:
+                return bool(load_update_state().get("check_enabled", True))
+
+            def silent_checked(_item: Any) -> bool:
+                return bool(load_update_state().get("silent_install", False))
+
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
+                Item("About / Disclaimers…", self._on_open_about),
                 Item("Run Eval Now", self._on_run_eval),
+                Item("Trusted Apps Whitelist…", self._on_open_whitelist),
+                pystray.Menu.SEPARATOR,
+                Item("Check for updates now", self._on_check_updates),
+                Item(
+                    "Auto-check for app updates",
+                    self._on_toggle_app_check,
+                    checked=app_check_checked,
+                ),
+                Item(
+                    "Silent install updates",
+                    self._on_toggle_silent,
+                    checked=silent_checked,
+                ),
                 Item(
                     "Start on Login",
                     self._on_toggle_autostart,
@@ -113,7 +174,7 @@ class TrayApplication:
                     checked=research_checked,
                 ),
                 Item(
-                    "Auto-Update Bot",
+                    "Auto-Update Bot (rules)",
                     self._on_toggle_update,
                     checked=update_checked,
                 ),
@@ -136,12 +197,48 @@ class TrayApplication:
             title,
             menu,
         )
-        # Note: personal builds use demo_mode=False (no trial / no DEMO banner).
         self._icon.run()
+
+    def _updater_message(self, level: str, message: str) -> None:
+        self.store.add_event(level, message)
+
+    def _on_update_available(
+        self, result: UpdateCheckResult, staged: Path | None
+    ) -> None:
+        if staged is None:
+            return
+
+        def _ask() -> None:
+            if prompt_install_restart(result, staged):
+                try:
+                    apply_update_and_restart(staged)
+                    self.store.add_event("info", "Installing update — restarting…")
+                    self._pending_restart = True
+                    if self._icon is not None:
+                        self.shutdown()
+                        self._icon.stop()
+                except Exception as exc:  # noqa: BLE001
+                    self.store.add_event("error", f"Install failed: {exc}")
+
+        threading.Thread(target=_ask, name="aah-update-prompt", daemon=True).start()
 
     def _on_open_status(self, _icon: Any = None, _item: Any = None) -> None:
         threading.Thread(
             target=self.status_window.open, name="aah-status-ui", daemon=True
+        ).start()
+
+    def _on_open_about(self, _icon: Any = None, _item: Any = None) -> None:
+        threading.Thread(
+            target=self.about_window.open, name="aah-about-ui", daemon=True
+        ).start()
+
+    def _on_open_whitelist(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        threading.Thread(
+            target=self.whitelist_window.open,
+            name="aah-whitelist-ui",
+            daemon=True,
         ).start()
 
     def _on_run_eval(self, _icon: Any = None, _item: Any = None) -> None:
@@ -150,6 +247,37 @@ class TrayApplication:
         threading.Thread(
             target=self._safe_eval, name="aah-manual-eval", daemon=True
         ).start()
+
+    def _on_check_updates(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        threading.Thread(
+            target=lambda: self.app_updater.check_now(force_prompt=True),
+            name="aah-check-updates",
+            daemon=True,
+        ).start()
+
+    def _on_toggle_app_check(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        state = load_update_state()
+        enabled = not bool(state.get("check_enabled", True))
+        save_update_state(check_enabled=enabled)
+        self.store.add_event(
+            "info",
+            "App update checks enabled" if enabled else "App update checks disabled",
+        )
+
+    def _on_toggle_silent(self, _icon: Any = None, _item: Any = None) -> None:
+        if self.expired:
+            return
+        state = load_update_state()
+        enabled = not bool(state.get("silent_install", False))
+        save_update_state(silent_install=enabled)
+        self.store.add_event(
+            "info",
+            "Silent install enabled" if enabled else "Silent install disabled",
+        )
 
     def _on_toggle_autostart(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
@@ -219,7 +347,10 @@ class TrayApplication:
         self.store.stop()
         self.monitor.stop()
         self.bot_scheduler.stop()
+        self.app_updater.stop()
         self.status_window.close()
+        self.whitelist_window.close()
+        self.about_window.close()
 
 
 def main(demo_mode: bool = False) -> int:

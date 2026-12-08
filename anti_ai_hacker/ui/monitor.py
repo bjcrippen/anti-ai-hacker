@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 import time
 
+from anti_ai_hacker.defender import Defender
 from anti_ai_hacker.evaluation import EvaluationLoop
 from anti_ai_hacker.models import Verdict
 from anti_ai_hacker.ui.status_store import StatusStore
@@ -38,7 +39,8 @@ class EvalMonitor:
             self._thread.join(timeout=join_timeout)
 
     def run_once(self) -> None:
-        loop = EvaluationLoop()
+        # Tray builds enable allow-on-prompt for unknown process metadata.
+        loop = EvaluationLoop(defender=Defender(prompt_unknown=True))
         result = loop.run_round(1)
         metrics = result.metrics
         blocked_ids = [
