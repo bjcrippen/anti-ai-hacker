@@ -9,6 +9,7 @@ derivatives — not a live TAXII client.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -58,6 +59,8 @@ _BUILTIN_HOSTS_INVENTORY = (
     "api.mistral.ai",
 )
 
+_DEFAULT_INTENT_ID_PATTERN = r"i\d{2,}"
+
 
 @dataclass(frozen=True)
 class LiveSignatureSet:
@@ -71,9 +74,14 @@ class LiveSignatureSet:
     hosts_malicious_agent: tuple[str, ...] = ()
     file_name_markers: tuple[str, ...] = ()
     file_name_markers_medium: tuple[str, ...] = ()
+    file_prefix_markers: tuple[str, ...] = ()
+    file_prefix_markers_extensions: tuple[str, ...] = ()
+    file_path_substr_markers: tuple[str, ...] = ()
     script_host_markers: tuple[str, ...] = ()
     script_host_llm_hosts: tuple[str, ...] = ()
     user_agent_markers: tuple[str, ...] = ()
+    intent_id_anchors: tuple[str, ...] = ()
+    intent_id_pattern: str = _DEFAULT_INTENT_ID_PATTERN
     pack_ids: tuple[str, ...] = ()
 
     @property
@@ -100,6 +108,12 @@ class LiveSignatureSet:
         if lowered in {h.lower() for h in self.hosts_malicious_agent}:
             return "malicious_agent"
         return "shadow_ai_inventory"
+
+    def intent_id_re(self) -> re.Pattern[str]:
+        try:
+            return re.compile(self.intent_id_pattern, re.I)
+        except re.error:
+            return re.compile(_DEFAULT_INTENT_ID_PATTERN, re.I)
 
 
 def _unique_str(items: Iterable[str]) -> tuple[str, ...]:
@@ -160,6 +174,9 @@ def load_live_signatures(
     hosts_malicious: list[str] = []
     file_markers: list[str] = []
     file_markers_medium: list[str] = []
+    file_prefixes: list[str] = []
+    file_prefix_exts: list[str] = []
+    file_path_substrs: list[str] = []
     script_hosts = ["wscript", "cscript", "powershell", "pwsh", "mshta"]
     script_llm_hosts = [
         "generativelanguage.googleapis.com",
@@ -167,6 +184,8 @@ def load_live_signatures(
         "api.openai.com",
     ]
     user_agents: list[str] = []
+    intent_anchors: list[str] = []
+    intent_pattern = _DEFAULT_INTENT_ID_PATTERN
     pack_ids: list[str] = ["builtin_0_1_8"]
 
     for path in iter_signature_pack_paths(extra_dirs):
@@ -182,14 +201,24 @@ def load_live_signatures(
         hosts_malicious.extend(data.get("hosts_malicious_agent") or [])
         file_markers.extend(data.get("file_name_markers") or [])
         file_markers_medium.extend(data.get("file_name_markers_medium") or [])
+        file_prefixes.extend(data.get("file_prefix_markers") or [])
+        file_prefix_exts.extend(data.get("file_prefix_markers_extensions") or [])
+        file_path_substrs.extend(data.get("file_path_substr_markers") or [])
         if data.get("script_host_markers"):
             script_hosts = list(data["script_host_markers"])
         if data.get("script_host_llm_hosts"):
             script_llm_hosts = list(data["script_host_llm_hosts"])
         user_agents.extend(data.get("user_agent_markers") or [])
+        intent_anchors.extend(data.get("intent_id_anchors") or [])
+        if data.get("intent_id_pattern"):
+            intent_pattern = str(data["intent_id_pattern"])
 
     # Noisy ports must not swallow dedicated AI ports.
     ports_noisy -= ports_ai
+
+    # Drop UA tokens that are too generic alone (pair via intent-id combo instead).
+    ua_block = {"authorized", "security-scan"}
+    filtered_uas = [ua for ua in _unique_str(user_agents) if ua not in ua_block]
 
     return LiveSignatureSet(
         process_inventory=_unique_str(process_inventory),
@@ -200,9 +229,14 @@ def load_live_signatures(
         hosts_malicious_agent=_unique_str(hosts_malicious),
         file_name_markers=_unique_str(file_markers),
         file_name_markers_medium=_unique_str(file_markers_medium),
+        file_prefix_markers=_unique_str(file_prefixes),
+        file_prefix_markers_extensions=_unique_str(file_prefix_exts),
+        file_path_substr_markers=_unique_str(file_path_substrs),
         script_host_markers=_unique_str(script_hosts),
         script_host_llm_hosts=_unique_str(script_llm_hosts),
-        user_agent_markers=_unique_str(user_agents),
+        user_agent_markers=tuple(filtered_uas),
+        intent_id_anchors=_unique_str(intent_anchors),
+        intent_id_pattern=intent_pattern,
         pack_ids=tuple(pack_ids),
     )
 

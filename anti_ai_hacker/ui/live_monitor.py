@@ -107,19 +107,18 @@ def default_sensitive_dirs() -> list[Path]:
     return dirs
 
 
-def default_ioc_file_paths(
-    signatures: LiveSignatureSet | None = None,
-) -> list[Path]:
-    """Concrete file paths to poll for named AI-malware IOCs (not whole TEMP trees)."""
-    sigs = signatures or _sigs()
-    names = list(sigs.file_name_markers) + list(sigs.file_name_markers_medium)
-    paths: list[Path] = []
+def _ioc_candidate_dirs() -> list[Path]:
     home = Path.home()
     candidates_dirs: list[Path] = []
     if sys.platform.startswith("win"):
         temp = os.environ.get("TEMP") or os.environ.get("TMP")
         if temp:
             candidates_dirs.append(Path(temp))
+        win_temp = Path(r"C:\Windows\Temp")
+        if win_temp not in candidates_dirs:
+            candidates_dirs.append(win_temp)
+        public = Path(os.environ.get("PUBLIC", r"C:\Users\Public"))
+        candidates_dirs.append(public)
         roaming = os.environ.get("APPDATA")
         if roaming:
             candidates_dirs.append(
@@ -135,9 +134,45 @@ def default_ioc_file_paths(
         candidates_dirs.append(Path(program_data))
     else:
         candidates_dirs.extend([Path("/tmp"), home / ".config" / "autostart", home])
+    return candidates_dirs
+
+
+def _matches_file_prefix(name: str, sigs: LiveSignatureSet) -> bool:
+    lowered = name.lower()
+    prefixes = sigs.file_prefix_markers
+    if not prefixes or not any(lowered.startswith(prefix) for prefix in prefixes):
+        return False
+    exts = sigs.file_prefix_markers_extensions
+    if not exts:
+        return True
+    return any(lowered.endswith(ext) for ext in exts)
+
+
+def default_ioc_file_paths(
+    signatures: LiveSignatureSet | None = None,
+) -> list[Path]:
+    """Concrete file paths to poll for named AI-malware IOCs (not whole TEMP trees)."""
+    sigs = signatures or _sigs()
+    names = list(sigs.file_name_markers) + list(sigs.file_name_markers_medium)
+    paths: list[Path] = []
+    home = Path.home()
+    candidates_dirs = _ioc_candidate_dirs()
     for directory in candidates_dirs:
         for name in names:
             paths.append(directory / name)
+        # Shallow prefix scan for ARTEX-style artx_/zz* staging names.
+        if sigs.file_prefix_markers:
+            try:
+                if directory.is_dir():
+                    for child in list(directory.iterdir())[:120]:
+                        if child.is_file() and _matches_file_prefix(child.name, sigs):
+                            paths.append(child)
+            except OSError:
+                pass
+    # Optional well-known MCP/agent manifests under home (basename alone is too noisy).
+    for substr in sigs.file_path_substr_markers:
+        paths.append(home / substr.replace("/", os.sep))
+        paths.append(home / ".cursor" / substr.replace("/", os.sep))
     return paths
 
 
@@ -262,6 +297,7 @@ def scan_suspicious_processes(
                 break
         findings.extend(_scan_script_host_llm_combo(lowered, sigs, seen))
         findings.extend(_scan_user_agent_markers(lowered, sigs, seen))
+        findings.extend(_scan_intent_id_combo(lowered, sigs, seen))
     return findings
 
 
@@ -313,6 +349,38 @@ def _scan_user_agent_markers(
     return findings
 
 
+def _scan_intent_id_combo(
+    lowered: str,
+    sigs: LiveSignatureSet,
+    seen: set[str],
+) -> list[LiveFinding]:
+    """Anchor∩intent-id shape (Wiz/Huntress) — avoids bare ``iNNNN`` false positives."""
+    anchors = sigs.intent_id_anchors
+    if not anchors:
+        return []
+    hit_anchor = next((a for a in anchors if a in lowered), None)
+    if not hit_anchor:
+        return []
+    match = sigs.intent_id_re().search(lowered)
+    if not match:
+        return []
+    intent = match.group(0).lower()
+    key = f"combo:intent_id:{hit_anchor}:{intent}"
+    if key in seen:
+        return []
+    seen.add(key)
+    return [
+        LiveFinding(
+            category="process",
+            detail=(
+                f"malicious_agent intent-id combo '{hit_anchor}'+'{intent}' "
+                "in cmdline (ARTEX/AOF heuristic)"
+            ),
+            source=f"intent:{hit_anchor}+{intent}",
+        )
+    ]
+
+
 def snapshot_sensitive_dirs(dirs: Iterable[Path] | None = None) -> dict[str, float]:
     """Map path -> mtime for existing sensitive dirs (and shallow children)."""
     out: dict[str, float] = {}
@@ -343,6 +411,15 @@ def _path_basename(path: str) -> str:
     return Path(normalized).name.lower()
 
 
+def _is_high_file_ioc(path: str, name: str, sigs: LiveSignatureSet) -> bool:
+    if name in {n.lower() for n in sigs.file_name_markers}:
+        return True
+    if _matches_file_prefix(name, sigs):
+        return True
+    lowered_path = path.lower().replace("\\", "/")
+    return any(substr in lowered_path for substr in sigs.file_path_substr_markers)
+
+
 def diff_file_snapshots(
     previous: dict[str, float],
     current: dict[str, float],
@@ -350,13 +427,12 @@ def diff_file_snapshots(
     signatures: LiveSignatureSet | None = None,
 ) -> list[LiveFinding]:
     sigs = signatures or _sigs()
-    high = {name.lower() for name in sigs.file_name_markers}
     medium = {name.lower() for name in sigs.file_name_markers_medium}
     findings: list[LiveFinding] = []
     for path, mtime in current.items():
         name = _path_basename(path)
         if path not in previous:
-            if name in high:
+            if _is_high_file_ioc(path, name, sigs):
                 findings.append(
                     LiveFinding(
                         category="file",
@@ -381,7 +457,7 @@ def diff_file_snapshots(
                     )
                 )
         elif mtime > previous[path] + 0.01:
-            if name in high:
+            if _is_high_file_ioc(path, name, sigs):
                 findings.append(
                     LiveFinding(
                         category="file",

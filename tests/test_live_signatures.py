@@ -22,16 +22,24 @@ def test_community_pack_loads_and_widens_markers() -> None:
     clear_live_signature_cache()
     sigs = default_live_signatures()
     assert "community_pack_v1" in sigs.pack_ids
+    assert "artex_aof_pack_v1" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 9931 in sigs.ports_ai
     assert 8000 in sigs.ports_ai
+    assert 18789 in sigs.ports_ai
     assert "vllm" in sigs.process_inventory
+    assert "openclaw" in sigs.process_inventory
     assert "artex" in sigs.process_malicious_agent
+    assert "cairn" in sigs.process_malicious_agent
     assert "c2.lazyown.org" in sigs.hosts_malicious_agent
     assert "api.openai.com" in sigs.hosts_inventory
     # Legitimate APIs must not appear in malicious_agent host set.
     assert "api.openai.com" not in sigs.hosts_malicious_agent
+    assert "api.deepseek.com" not in sigs.hosts_malicious_agent
     assert "thinking_robot_log.txt" in sigs.file_name_markers
+    assert "artx_" in sigs.file_prefix_markers
+    assert "artex" in sigs.intent_id_anchors
+    assert "artex-auth-pentest" in sigs.user_agent_markers
 
 
 def test_scan_uses_pack_process_and_combo() -> None:
@@ -103,6 +111,24 @@ def test_file_ioc_diff() -> None:
     findings = diff_file_snapshots(previous, current)
     assert any(f.source == "thinking_robot_log.txt" for f in findings)
     assert any("AI-malware file IOC" in f.detail for f in findings)
+
+
+def test_artex_file_prefix_and_intent_combo() -> None:
+    clear_live_signature_cache()
+    previous: dict[str, float] = {}
+    current = {r"C:\Windows\Temp\artx_stage.ps1": 1.0}
+    findings = diff_file_snapshots(previous, current)
+    assert any(f.source == "artx_stage.ps1" for f in findings)
+    assert any("AI-malware file IOC" in f.detail for f in findings)
+
+    findings = scan_suspicious_processes(
+        [
+            "powershell.exe -File C:\\Users\\Public\\artx_probe.ps1 -Intent i34211",
+            "curl -A artex-auth-pentest/1.0 http://example.invalid",
+        ]
+    )
+    assert any("intent:" in f.source for f in findings)
+    assert any("artex-auth-pentest" in f.source for f in findings)
 
 
 def test_extra_pack_dir_merge(tmp_path: Path) -> None:

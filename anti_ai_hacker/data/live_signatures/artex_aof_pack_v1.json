@@ -1,0 +1,95 @@
+{
+  "pack_id": "artex_aof_pack_v1",
+  "version": 1,
+  "updated": "2026-12-08",
+  "license_notes": "Curated 2026-12-08 America/Los_Angeles daily build derivatives from public Huntress/FBI/CISA/GTIG/Wiz/Strand/Microsoft/Splunk research — not wholesale IP/feed dumps. Legitimate LLM API hosts stay inventory-only.",
+  "sources": [
+    "SRC-HUNTRESS-ARTEX",
+    "SRC-FBI-PSA-SI",
+    "SRC-FBI-ARTEX-FLASH",
+    "SRC-CISA-AOF",
+    "SRC-GTIG-ARTEX-FRIENDS",
+    "SRC-WIZ-INTENT-IDS",
+    "SRC-STRAND-ARTEX",
+    "SRC-MSFT-MACOS-AI-HUNT",
+    "SRC-SPLUNK-LOCAL-LLM",
+    "SRC-UHLMANN-MDE-SHADOW-AI",
+    "SRC-BAWBEL-SCANNER",
+    "SRC-REDDIT-LLM-HONEYPOT"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "AVE-taxonomy-crosswalk-deferred"
+  ],
+  "process_inventory": [
+    "nutstudio",
+    "llama-run",
+    "openclaw",
+    "ollama_llama_server",
+    "ollama-runner",
+    "codex-cli",
+    "mcp-server",
+    "claude-code"
+  ],
+  "process_malicious_agent": [
+    "cairn",
+    "bloodalchemy",
+    "adaptixc2",
+    "vshell",
+    "cli-proxy-api",
+    "cliproxyapi"
+  ],
+  "ports_ai": [18789],
+  "ports_noisy_require_process": [],
+  "hosts_inventory": [
+    "api.deepseek.com",
+    "api.x.ai",
+    "api.moonshot.cn"
+  ],
+  "hosts_malicious_agent": [],
+  "file_name_markers": [
+    "zzorig.txt",
+    "zz.aspx",
+    "zz.jsp"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [
+    "artx_",
+    "artx.",
+    "zz",
+    "zz201_",
+    "zzorig"
+  ],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip"
+  ],
+  "file_path_substr_markers": [
+    ".well-known/mcp.json",
+    ".well-known/agent.json",
+    ".well-known/ai-plugin.json"
+  ],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "artex-auth-pentest",
+    "artex-verify-i",
+    "artex-",
+    "mozilla/5.0 artex",
+    "artex-worker",
+    "norma/"
+  ],
+  "intent_id_anchors": [
+    "artex",
+    "pentest",
+    "probe",
+    "canary",
+    "artx",
+    "zz"
+  ],
+  "intent_id_pattern": "i\\d{2,}"
+}
