@@ -424,11 +424,28 @@ def prompt_update_check_result(result: UpdateCheckResult) -> None:
     Always-on-top messagebox for manual Check for updates outcomes that are
     not the update-available Yes/No flow (up to date, no asset, check failed,
     download/verify failed).
+
+    Uses ``_tk_dialog_root`` (alias of shared ``tk_dialog_root``) so callers and
+    tests that patch the updater helper still control the transient parent.
+    If root creation fails, ``show_info`` / ``show_error`` still surface the
+    messagebox (parent=None) rather than swallowing the visible outcome.
     """
-    if result.ok:
-        show_info(CHECK_RESULT_TITLE_OK, result.message)
-    else:
-        show_error(CHECK_RESULT_TITLE_FAIL, result.message)
+    root = None
+    try:
+        root = _tk_dialog_root()
+    except Exception:  # noqa: BLE001
+        root = None
+    try:
+        if result.ok:
+            show_info(CHECK_RESULT_TITLE_OK, result.message, parent=root)
+        else:
+            show_error(CHECK_RESULT_TITLE_FAIL, result.message, parent=root)
+    finally:
+        if root is not None:
+            try:
+                root.destroy()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 class AppUpdateScheduler:
