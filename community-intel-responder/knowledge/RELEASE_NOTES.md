@@ -10,8 +10,8 @@ off; fill purpose before merge / demo publish.
   `packaging/windows/tray-icon.png`, `packaging/windows/AntiAIHacker.ico`;
   modules `theme.py` + `icon_factory.py` (hiddenimports verified on bump
   branch).
-- Version pins; **Purpose (TBD)** still; rebased onto `main` tip after #69
-  (includes #70/#72/#73 + 0.1.23); no demo publish from this draft.
+- Version pins; **Purpose (TBD)** still; rebased onto `main` tip `59d52f2`
+  (after #69 demo publish + #70/#72/#73/#74); no demo publish from this draft.
 - Packaging DisplayVersion / `__version__`: **0.1.24**.
 
 ## 0.1.23 — Bundled tip demo (designer UI face)
