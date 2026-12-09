@@ -10,6 +10,7 @@ from typing import Callable
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.build_version import display_version
+from anti_ai_hacker.ui.display_placement import status_window_geometry
 from anti_ai_hacker.ui.miss_consent import load_miss_consent
 from anti_ai_hacker.ui.miss_telemetry import (
     category_from_kind,
@@ -121,7 +122,8 @@ class StatusWindow:
         if self.demo_mode:
             title = "Anti AI Hacker — DEMO MODE"
         root.title(title)
-        root.geometry(self._expanded_geometry)
+        # Prefer second monitor (index 1); single-display setups stay on primary.
+        root.geometry(status_window_geometry(self._expanded_geometry))
         root.minsize(460, 200)
         self.root = root
         self._closing = False
@@ -360,7 +362,7 @@ class StatusWindow:
         """Expired trial: show only the expiry message — no monitoring UI."""
         root = tk.Tk()
         root.title("Anti AI Hacker — Trial Expired")
-        root.geometry("420x200")
+        root.geometry(status_window_geometry("420x200"))
         root.minsize(360, 160)
         self.root = root
         self._closing = False
