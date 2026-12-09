@@ -1,5 +1,13 @@
 # Release notes
 
+## Unreleased — Docs drift CI (usability-tied)
+
+- Permanent gate: `tools/check_docs_drift.py` + `.github/workflows/docs-drift.yml`.
+- Fails when docs/disclaimers drift from shipped features (confirm-gated
+  quarantine/delete, local mirror, **2 PM Pacific** minor schedule, no optional X).
+- Aligns Status / consent / install / demo / bots copy with those truths so the
+  gate starts green.
+
 ## Unreleased — Containment labeled action chooser
 
 - Threat containment step-1 UI uses labeled **Quarantine** / **Delete** /

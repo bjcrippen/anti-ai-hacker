@@ -1,5 +1,11 @@
 # Release notes
 
+## Unreleased — Docs drift CI (usability-tied)
+
+- Permanent gate: `tools/check_docs_drift.py` + `.github/workflows/docs-drift.yml`.
+- Aligns consent / bots knowledge copy with **2 PM Pacific** and confirm-gated
+  containment so the usability docs-drift check stays green.
+
 ## Unreleased — Disclaimer accuracy (usability)
 
 - Align Status / install / consent / demo copy with shipped features: live
