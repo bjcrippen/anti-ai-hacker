@@ -310,7 +310,9 @@ def test_run_containment_offer_enriches_before_prompt(
         finding_detail=f"AI-malware file IOC appeared: {target}",
         source="entry.sh",
     )
-    result = run_containment_offer(candidate, prompt=prompt, enrich=enrich)
+    result = run_containment_offer(
+        candidate, prompt=prompt, enrich=enrich, show_result=False
+    )
     assert result.ok
     assert "CVE-2024-4242" in seen["ui"]
     assert "CVE-2024-4242" in seen["q"]
@@ -364,7 +366,9 @@ def test_run_containment_offer_still_allows_when_xref_unavailable(
         finding_detail=str(target),
         source="p.bin",
     )
-    result = run_containment_offer(candidate, prompt=prompt, enrich=enrich)
+    result = run_containment_offer(
+        candidate, prompt=prompt, enrich=enrich, show_result=False
+    )
     assert result.ok
     assert not target.exists()
 
