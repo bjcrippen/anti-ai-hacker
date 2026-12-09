@@ -1,18 +1,18 @@
-name: Windows packaging artifact
+name: Windows personal private release
 
-# CI-only packaging workflow (artifact upload; no GitHub Release).
+# Builds AntiAIHacker-Personal.exe and publishes a durable release to the
+# owner-only private repo (never to public bjcrippen/anti-ai-hacker Releases).
+#
+# Invoked in tandem from the demo Windows workflow on the same commit, or via
+# workflow_dispatch for backfills.
+
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    paths:
-      - "anti_ai_hacker/**"
-      - "packaging/windows/**"
-      - "requirements-windows.txt"
-      - "pyproject.toml"
-      - ".github/workflows/build-windows-personal.yml"
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -39,10 +39,65 @@ jobs:
           }
           Get-Item "C:\dist\AntiAIHacker-Personal.exe" | Format-List Name, Length, FullName
 
-      - name: Upload artifact
+      - name: Upload CI artifact (short retention; not the durable store)
         uses: actions/upload-artifact@v4
         with:
           name: AntiAIHacker-Personal-windows
           path: C:\dist\AntiAIHacker-Personal.exe
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publish private personal GitHub Release
+        shell: pwsh
+        env:
+          # Must be a PAT (or fine-grained token) with contents:write on the
+          # private personal-releases repo — never publish to the public repo.
+          GH_TOKEN: ${{ secrets.PERSONAL_RELEASE_TOKEN }}
+          PERSONAL_RELEASE_REPO: ${{ vars.PERSONAL_RELEASE_REPO }}
+        run: |
+          if (-not $env:GH_TOKEN) {
+            Write-Warning "PERSONAL_RELEASE_TOKEN secret is not set; skipping private release publish."
+            Write-Warning "Create private repo bjcrippen/anti-ai-hacker-personal (or set vars.PERSONAL_RELEASE_REPO),"
+            Write-Warning "add a repo-scoped PAT as Actions secret PERSONAL_RELEASE_TOKEN, then re-run this workflow."
+            exit 0
+          }
+
+          $repo = $env:PERSONAL_RELEASE_REPO
+          if (-not $repo) { $repo = "bjcrippen/anti-ai-hacker-personal" }
+          if ($repo -eq "bjcrippen/anti-ai-hacker") {
+            throw "Refusing to publish personal EXE to the public anti-ai-hacker repo."
+          }
+
+          $version = $null
+          if (Test-Path "pyproject.toml") {
+            $m = Select-String -Path "pyproject.toml" -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $version = $m.Matches[0].Groups[1].Value }
+          }
+          if (-not $version -and (Test-Path "anti_ai_hacker/__init__.py")) {
+            $m = Select-String -Path "anti_ai_hacker/__init__.py" -Pattern '__version__\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $version = $m.Matches[0].Groups[1].Value }
+          }
+          if (-not $version) {
+            throw "Could not determine package version from pyproject.toml or anti_ai_hacker/__init__.py"
+          }
+
+          $tag = "v$version-personal-windows"
+          $exe = "C:\dist\AntiAIHacker-Personal.exe"
+          Write-Host "Resolved private personal release tag: $tag → repo $repo (from package version $version)"
+          Write-Host "Source commit: $env:GITHUB_SHA"
+
+          $notes = @(
+            "Anti AI Hacker Windows **personal** executable ($tag).",
+            "",
+            "Owner-only durable release (private repository). Not published on the public anti-ai-hacker Releases page.",
+            "",
+            "- Same product commit as public demo tag ``v$version-demo-windows`` when shipped in tandem",
+            "- Source commit: ``$env:GITHUB_SHA``",
+            "- Asset: ``AntiAIHacker-Personal.exe`` (machine-locked personal build; no trial / no DEMO banner)",
+            "- Always-on background research + auto-update bots",
+            "- No X / Twitter posting"
+          ) -join "`n"
+
+          gh release delete $tag --repo $repo --yes 2>$null
+          gh release create $tag $exe --repo $repo --title "Windows Personal EXE $tag" --notes $notes
+          Write-Host "Private personal release URL: https://github.com/$repo/releases/tag/$tag"
