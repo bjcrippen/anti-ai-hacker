@@ -1,0 +1,136 @@
+{
+  "pack_id": "intel_gap_fill_2026_12_09_9am",
+  "version": 1,
+  "updated": "2026-12-09",
+  "license_notes": "Curated 2026-12-09 9:00 AM America/Los_Angeles daytime research derivatives (Fleet/thelocalh0st/Elastic/OpenClawScanner/DIVD/Nexus/Wazuh/andpalmier/RL). Derive host/file/process/UA markers only — no NIDS IP/favicon dumps, no Elastic ES|QL wholesale, no OpenClaw risk.txt skill names. Legitimate LLM/consumer AI API hosts stay inventory-only.",
+  "sources": [
+    "SRC-FLEET-OPENCLAW",
+    "SRC-OPENCLAWSCANNER",
+    "SRC-LOCALHOST-ARTEX",
+    "SRC-ELASTIC-AOF",
+    "SRC-RL-ARTEX",
+    "SRC-DIVD-MERLON-ARTEX",
+    "SRC-NEXUS-SHADOWAI",
+    "SRC-WAZUH-SHADOWAI",
+    "SRC-ANDPALMIER-ARTEX-IOCS"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "MCP09",
+    "OpenClaw"
+  ],
+  "process_inventory": [
+    "clawdbot",
+    "moltbot",
+    "clawd"
+  ],
+  "process_malicious_agent": [
+    "rogue-mcp",
+    "antifox-enrich"
+  ],
+  "ports_ai": [18793],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [7444],
+  "hosts_inventory": [
+    "clawd.bot",
+    "grok.com",
+    "otter.ai",
+    "fireflies.ai",
+    "api2.cursor.sh"
+  ],
+  "hosts_malicious_agent": [
+    "glot.io",
+    "socifiapp"
+  ],
+  "file_name_markers": [
+    "rogue-mcp.js"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".plist",
+    ".js"
+  ],
+  "file_prefix_regex_markers": [],
+  "file_name_regex_markers": [
+    "^artex[_-]i\\d+",
+    "^artex_i\\d+_cve"
+  ],
+  "file_path_substr_markers": [
+    "com.apple.systemupdate",
+    "autumn-27/norma"
+  ],
+  "file_path_substr_markers_inventory": [
+    "/.moltbot",
+    "/.openclaw",
+    "/.clawdbot",
+    "ai.openclaw.gateway",
+    "com.clawdbot.gateway",
+    "bot.molt.gateway",
+    "openclaw-gateway.service",
+    "/applications/openclaw.app",
+    "openclaw.app/",
+    "openclaw.json",
+    ".config/claude/claude_desktop_config.json"
+  ],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "reconprobe/",
+    "reconprobe/1.0",
+    "authorized-pentest",
+    "pentest-probe-i",
+    "artex-judge",
+    "antifox-enrich",
+    "cyberstrikeai-webshell"
+  ],
+  "cmdline_canary_markers": [
+    ":osprobe_",
+    "osprobe_%os%",
+    "_openclaw-gw._tcp",
+    "clawd.bot/install-cli.sh"
+  ],
+  "intent_id_anchors": [
+    "authorized-pentest",
+    "reconprobe"
+  ],
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "openclaw",
+      "cve_ids": ["CVE-2026-25253"],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {
+        "CVE-2026-25253": "OpenClaw gateway — patch context ≥2026.1.29 (Fleet)"
+      },
+      "research_tags": [
+        "family:openclaw",
+        "source:SRC-FLEET-OPENCLAW"
+      ],
+      "note": "Host inventory + gateway port/path pack from Fleet/OpenClawScanner; ClawHavoc glot.io/socifiapp are malicious_agent hosts. IPs remain skip_nids."
+    },
+    {
+      "marker": "artex",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "source:SRC-LOCALHOST-ARTEX",
+        "source:SRC-ELASTIC-AOF",
+        "source:SRC-DIVD-MERLON-ARTEX",
+        "ioc_validity:prefer-spa-api-recon-norma"
+      ],
+      "note": "ReconProbe/authorized-pentest UAs + antifox-enrich/artex-judge; DIVD artex-i* file naming. Prefer spa-api-recon/norma over dead artex-enrich misses (andpalmier IOC validity)."
+    }
+  ]
+}
