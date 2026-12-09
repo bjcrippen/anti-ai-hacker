@@ -30,6 +30,12 @@ visible result dialog (messagebox) for up-to-date, missing-asset, check-failed,
 and download/verify-failed paths — not only a Status event-log line. Scheduled
 background checks still log quietly unless an update prompt is due.
 
+**Progress pop-up:** when ``check_for_update`` / ``is_newer`` reports a newer
+release asset, download and install run through a **dedicated** Tk progress
+window (not Status/tray inline). Up-to-date checks never open that pop-up.
+After install progress finishes, the same pop-up path closes the prior build
+and relaunches via ``apply_update_and_restart``.
+
 **Local mirror authority:** before applying a GitHub asset, the updater calls
 ``anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply``. Remote apply
 is allowed only when the asset **matches** the local authority mirror **or**
@@ -46,7 +52,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 import threading
 import time
@@ -422,7 +427,24 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def download_and_verify(asset: ReleaseAsset, dest: Path) -> Path:
+def download_and_verify(
+    asset: ReleaseAsset,
+    dest: Path,
+    *,
+    on_progress: Callable[..., None] | None = None,
+) -> Path:
+    """
+    Download a release asset and verify size / digest / PE magic.
+
+    ``on_progress`` receives ``ProgressEvent`` ticks (from
+    ``anti_ai_hacker.ui.update_progress``) when provided. Byte totals use
+    ``asset.size`` when known so the dedicated progress pop-up can stay
+    determinate; otherwise callers get indeterminate ticks.
+    """
+    # Local import keeps ProgressEvent out of the cold import path for tests
+    # that only exercise check-for-updates / prompts.
+    from anti_ai_hacker.ui.update_progress import ProgressEvent
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".partial")
     headers = _github_headers()
@@ -432,12 +454,44 @@ def download_and_verify(asset: ReleaseAsset, dest: Path) -> Path:
         headers = dict(headers)
         headers["Accept"] = "application/octet-stream"
     req = urllib.request.Request(url, headers=headers)
+    expected = int(asset.size or 0) or None
+    done = 0
+    if on_progress is not None:
+        on_progress(
+            ProgressEvent(
+                phase="download",
+                message=f"Downloading {asset.name}…",
+                bytes_done=0,
+                bytes_total=expected,
+            )
+        )
     with urllib.request.urlopen(req, timeout=120) as resp, tmp.open("wb") as out:
-        shutil.copyfileobj(resp, out)
+        while True:
+            chunk = resp.read(256 * 1024)
+            if not chunk:
+                break
+            out.write(chunk)
+            done += len(chunk)
+            if on_progress is not None:
+                on_progress(
+                    ProgressEvent(
+                        phase="download",
+                        message=f"Downloading {asset.name}…",
+                        bytes_done=done,
+                        bytes_total=expected,
+                    )
+                )
     size = tmp.stat().st_size
     if asset.size and size != asset.size:
         tmp.unlink(missing_ok=True)
         raise ValueError(f"size mismatch: got {size}, expected {asset.size}")
+    if on_progress is not None:
+        on_progress(
+            ProgressEvent(
+                phase="verify",
+                message="Verifying download…",
+            )
+        )
     if asset.digest and asset.digest.startswith("sha256:"):
         expect = asset.digest.split(":", 1)[1].lower()
         got = _sha256_file(tmp)
@@ -451,6 +505,15 @@ def download_and_verify(asset: ReleaseAsset, dest: Path) -> Path:
         tmp.unlink(missing_ok=True)
         raise ValueError("downloaded file is not a Windows PE executable")
     tmp.replace(dest)
+    if on_progress is not None:
+        on_progress(
+            ProgressEvent(
+                phase="verify",
+                message="Download verified.",
+                bytes_done=size,
+                bytes_total=expected or size,
+            )
+        )
     return dest
 
 
@@ -460,11 +523,15 @@ def current_exe_path() -> Path | None:
     return None
 
 
-def stage_update(asset: ReleaseAsset) -> Path:
+def stage_update(
+    asset: ReleaseAsset,
+    *,
+    on_progress: Callable[..., None] | None = None,
+) -> Path:
     staging = app_data_dir() / "updates"
     staging.mkdir(parents=True, exist_ok=True)
     dest = staging / asset.name
-    return download_and_verify(asset, dest)
+    return download_and_verify(asset, dest, on_progress=on_progress)
 
 
 def apply_update_and_restart(
@@ -556,6 +623,7 @@ class AppUpdateScheduler:
         on_prepare_install: Callable[[], None] | None = None,
         status_store: Any | None = None,
         flavor: str | None = None,
+        progress_ui_factory: Callable[[], Any] | None = None,
     ) -> None:
         self.on_message = on_message or (lambda _level, _msg: None)
         self.on_update_available = on_update_available
@@ -564,6 +632,8 @@ class AppUpdateScheduler:
         self.on_prepare_install = on_prepare_install
         self.status_store = status_store
         self.flavor = flavor or build_flavor()
+        # Optional factory for headless tests / alternate progress UIs.
+        self.progress_ui_factory = progress_ui_factory
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -604,9 +674,27 @@ class AppUpdateScheduler:
             )
             return result
 
+        # New-version detection (result.newer + asset) is the only gate that
+        # may open the dedicated progress pop-up. Up-to-date paths above never
+        # reach here.
         staged: Path | None = None
         try:
-            staged = stage_update(result.asset)
+            from anti_ai_hacker.ui.update_progress import (
+                should_show_progress_popup,
+                stage_update_with_progress,
+            )
+
+            if should_show_progress_popup(
+                newer=True, asset_present=result.asset is not None
+            ):
+                staged = stage_update_with_progress(
+                    result.asset,
+                    ui_factory=self.progress_ui_factory,
+                )
+            else:
+                # Defensive: this branch is only reached when result.newer and
+                # result.asset are set; keep a non-UI fallback if the gate flips.
+                staged = stage_update(result.asset)
             self.on_message("info", f"Downloaded update to {staged}")
         except Exception as exc:  # noqa: BLE001
             fail_msg = f"Download/verify failed: {exc}"

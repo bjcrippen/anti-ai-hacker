@@ -45,13 +45,13 @@ from anti_ai_hacker.ui import autostart
 from anti_ai_hacker.ui.app_updater import (
     AppUpdateScheduler,
     UpdateCheckResult,
-    apply_update_and_restart,
     build_flavor,
     clear_declined_update,
     prompt_update_check_result,
     record_update_declined,
     user_may_apply_remote,
 )
+from anti_ai_hacker.ui.update_progress import install_update_with_progress
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
 from anti_ai_hacker.bots.paths import miss_telemetry_path
@@ -308,7 +308,9 @@ class TrayApplication:
             if apply:
                 try:
                     clear_declined_update()
-                    apply_update_and_restart(
+                    # Same dedicated progress pop-up path: install ticks, then
+                    # graceful shutdown of the prior build + relaunch new EXE.
+                    install_update_with_progress(
                         staged,
                         shutdown_hook=self._prepare_install_shutdown,
                         status_store=self.store,

@@ -236,7 +236,7 @@ def test_manual_check_prompts_even_after_decline(
     )
     monkeypatch.setattr(
         "anti_ai_hacker.ui.app_updater.stage_update",
-        lambda _asset: staged_path,
+        lambda _asset, **_kwargs: staged_path,
     )
 
     out = sched.check_now(force_prompt=True)
@@ -371,7 +371,9 @@ def test_force_prompt_download_failure_invokes_check_result(
     )
     monkeypatch.setattr(
         "anti_ai_hacker.ui.app_updater.stage_update",
-        lambda _asset: (_ for _ in ()).throw(ValueError("size mismatch")),
+        lambda _asset, **_kwargs: (_ for _ in ()).throw(
+            ValueError("size mismatch")
+        ),
     )
     out = sched.check_now(force_prompt=True)
     assert out.newer is True
