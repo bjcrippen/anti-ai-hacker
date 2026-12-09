@@ -6,13 +6,24 @@ Demo prefers ``AntiAIHacker-Demo.exe``; personal prefers
 ``AntiAIHacker-Personal.exe`` (skips if that asset is absent — personal remains
 local-only by default).
 
-**Confirm-before-update:** when a newer release asset is found, the tray prompts
-twice. First dialog: update available (approve the remote, including explicit
-local-mirror override when needed). Second dialog: rebuild/install now
-(``Rebuild now?``). Install runs only when both Yes answers are given; Decline
-on either leaves the running build unchanged and remembers the declined tag so
-scheduled checks do not re-nag until a newer tag appears (manual “Check for
-updates now” still re-prompts).
+**Online vs offline update gate (AAHP-76):** every update apply path
+**re-checks** whether the user's computer is online / reachable for an
+interactive confirm (``check_user_pc_online_for_confirm``). Prior presence is
+never sticky for the next run.
+
+- **Offline / not reachable for interactive confirm** → updates may proceed
+  without waiting on dialogs (local-mirror match still required; mismatch
+  cannot get explicit approval until the PC is online again).
+- **Online / reachable** → verify with the user before proceeding (same
+  two-dialog confirm-before-update flow as before).
+
+**Confirm-before-update (when online):** when a newer release asset is found,
+the tray prompts twice. First dialog: update available (approve the remote,
+including explicit local-mirror override when needed). Second dialog:
+rebuild/install now (``Rebuild now?``). Install runs only when both Yes
+answers are given; Decline on either leaves the running build unchanged and
+remembers the declined tag so scheduled checks do not re-nag until a newer
+tag appears (manual “Check for updates now” still re-prompts).
 
 **Manual check visibility:** tray **Check for updates now** always surfaces a
 visible result dialog (messagebox) for up-to-date, missing-asset, check-failed,
@@ -22,11 +33,8 @@ background checks still log quietly unless an update prompt is due.
 **Local mirror authority:** before applying a GitHub asset, the updater calls
 ``anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply``. Remote apply
 is allowed only when the asset **matches** the local authority mirror **or**
-the user gives **explicit** approval on a mismatch / missing-local prompt.
-GitHub ``main``/releases are never silently trusted. There is still no
-auto-rebuild without the second confirmation.
-
-There is no silent / auto-install path.
+the user gives **explicit** approval on a mismatch / missing-local prompt
+(online only). GitHub ``main``/releases are never silently trusted.
 
 Before install+relaunch, shared ``update_shutdown.prepare_for_update_install``
 stops older instances gracefully (save state → schedulers/tray → force if needed).
@@ -64,6 +72,11 @@ USER_AGENT = f"AntiAIHacker/{__version__}"
 
 DAY_SECONDS = 24 * 60 * 60
 
+# Test / automation override for the online-vs-offline update gate.
+# ``0``/``offline`` → treat PC as unreachable for interactive confirm.
+# ``1``/``online`` → require user verification before apply.
+USER_PC_ONLINE_ENV = "ANTI_AI_HACKER_USER_PC_ONLINE"
+
 
 @dataclass(frozen=True)
 class ReleaseAsset:
@@ -81,6 +94,15 @@ class UpdateCheckResult:
     newer: bool = False
     asset: ReleaseAsset | None = None
     current_version: str = __version__
+
+
+@dataclass(frozen=True)
+class UserPcConfirmReachability:
+    """Fresh result of an interactive-confirm reachability re-check."""
+
+    online: bool
+    reason: str
+    checked_at: float
 
 
 def build_flavor() -> str:
@@ -127,6 +149,10 @@ def _default_update_state() -> dict[str, Any]:
         "last_check_epoch": 0,
         "interval_sec": DAY_SECONDS,
         "declined_tag": "",
+        # Observability only — every apply path re-checks; never trust these alone.
+        "last_user_pc_online": None,
+        "last_user_pc_online_check_epoch": 0,
+        "last_user_pc_online_reason": "",
     }
 
 
@@ -136,15 +162,86 @@ def load_update_state() -> dict[str, Any]:
         return _default_update_state()
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+        last_online = raw.get("last_user_pc_online", None)
+        if last_online is not None:
+            last_online = bool(last_online)
         return {
             "check_enabled": bool(raw.get("check_enabled", True)),
             "silent_install": False,  # never honor silent install
             "last_check_epoch": float(raw.get("last_check_epoch", 0) or 0),
             "interval_sec": float(raw.get("interval_sec", DAY_SECONDS) or DAY_SECONDS),
             "declined_tag": str(raw.get("declined_tag") or ""),
+            "last_user_pc_online": last_online,
+            "last_user_pc_online_check_epoch": float(
+                raw.get("last_user_pc_online_check_epoch", 0) or 0
+            ),
+            "last_user_pc_online_reason": str(
+                raw.get("last_user_pc_online_reason") or ""
+            ),
         }
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         return _default_update_state()
+
+
+def _parse_user_pc_online_override(raw: str) -> bool | None:
+    text = raw.strip().lower()
+    if text in ("0", "false", "no", "offline", "off"):
+        return False
+    if text in ("1", "true", "yes", "online", "on"):
+        return True
+    return None
+
+
+def _probe_interactive_confirm_reachable() -> tuple[bool, str]:
+    """Best-effort: can this session surface an interactive Yes/No dialog?"""
+    try:
+        root = tk_dialog_root()
+    except Exception as exc:  # noqa: BLE001
+        return False, f"not reachable for interactive confirm ({exc})"
+    try:
+        root.destroy()
+    except Exception:  # noqa: BLE001
+        pass
+    return True, "interactive session reachable"
+
+
+def check_user_pc_online_for_confirm(*, persist: bool = True) -> UserPcConfirmReachability:
+    """
+    Re-check whether the user's computer is online / reachable for interactive
+    update confirmation.
+
+    Call this on **every** update apply attempt. Do not reuse a prior result as
+    the live gate — offline runs may proceed without waiting; the next run must
+    discover if the PC came back online and then verify with the user first.
+    """
+    checked_at = time.time()
+    override = os.environ.get(USER_PC_ONLINE_ENV)
+    online: bool
+    reason: str
+    if override is not None and override.strip() != "":
+        parsed = _parse_user_pc_online_override(override)
+        if parsed is None:
+            online, reason = _probe_interactive_confirm_reachable()
+            reason = f"env {USER_PC_ONLINE_ENV}={override!r} invalid; {reason}"
+        else:
+            online = parsed
+            reason = (
+                f"env {USER_PC_ONLINE_ENV}="
+                f"{'online' if online else 'offline'}"
+            )
+    else:
+        online, reason = _probe_interactive_confirm_reachable()
+
+    result = UserPcConfirmReachability(
+        online=online, reason=reason, checked_at=checked_at
+    )
+    if persist:
+        save_update_state(
+            last_user_pc_online=result.online,
+            last_user_pc_online_check_epoch=result.checked_at,
+            last_user_pc_online_reason=result.reason,
+        )
+    return result
 
 
 def record_update_declined(tag: str) -> dict[str, Any]:
@@ -663,20 +760,59 @@ def prompt_rebuild_now(
             pass
 
 
+def _record_applied_local_authority(
+    result: UpdateCheckResult,
+    staged: Path,
+    *,
+    source: str,
+) -> None:
+    try:
+        record_local_file(
+            staged,
+            tag=result.asset.tag if result.asset else "",
+            name=result.asset.name if result.asset else staged.name,
+            source=source,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def user_may_apply_remote(
     result: UpdateCheckResult, staged: Path
 ) -> tuple[bool, AuthorityDecision | None]:
     """
-    Prompt the user (update available, then rebuild now) and enforce
-    local-mirror authority.
+    Enforce local-mirror authority and the online-vs-offline confirm gate.
 
-    Returns (apply, decision). ``apply`` is True only when the user confirms
-    both dialogs and ``authority_allows_remote_apply`` permits the remote
-    (match or explicit approval). Decline on either prompt → no change.
+    Every call **re-checks** whether the user PC is online / reachable for
+    interactive confirm:
+
+    - Offline → may proceed without waiting on dialogs when the local mirror
+      already allows the remote (match). Mismatch still blocked until the PC
+      is online and the user can explicitly approve.
+    - Online → verify with the user (update available, then rebuild now)
+      before proceeding.
+
+    Returns (apply, decision). Decline on either online prompt → no change.
     """
     if result.asset is None:
         return False, None
+
+    # Always re-check — a prior offline allow must not skip confirm next time.
+    presence = check_user_pc_online_for_confirm()
     preliminary = evaluate_remote_authority(result.asset, user_approved=False)
+
+    if not presence.online:
+        # Offline / not reachable: do not wait for interactive confirm.
+        if not preliminary.allowed:
+            return False, preliminary
+        _record_applied_local_authority(
+            result,
+            staged,
+            source="offline-matched-update",
+        )
+        return True, preliminary
+
+    # Online: user confirmation required before proceed.
     confirmed = prompt_install_restart(result, staged, authority=preliminary)
     if not confirmed:
         return False, preliminary
@@ -690,18 +826,11 @@ def user_may_apply_remote(
     # Second confirmation: never auto-rebuild after the update-available Yes.
     if not prompt_rebuild_now(result, staged):
         return False, decision
-    try:
-        # Fold the staged file into local authority after a permitted apply.
-        record_local_file(
-            staged,
-            tag=result.asset.tag,
-            name=result.asset.name,
-            source=(
-                "matched-update"
-                if decision.matches_local
-                else "user-approved-update"
-            ),
-        )
-    except Exception:  # noqa: BLE001
-        pass
+    _record_applied_local_authority(
+        result,
+        staged,
+        source=(
+            "matched-update" if decision.matches_local else "user-approved-update"
+        ),
+    )
     return True, decision

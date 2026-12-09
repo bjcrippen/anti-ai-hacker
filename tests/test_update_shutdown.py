@@ -21,10 +21,12 @@ from anti_ai_hacker.ui.update_shutdown import (
 from anti_ai_hacker.ui.app_updater import (
     CHECK_RESULT_TITLE_FAIL,
     CHECK_RESULT_TITLE_OK,
+    USER_PC_ONLINE_ENV,
     AppUpdateScheduler,
     ReleaseAsset,
     UpdateCheckResult,
     build_flavor,
+    check_user_pc_online_for_confirm,
     clear_declined_update,
     is_newer,
     load_update_state,
@@ -37,6 +39,15 @@ from anti_ai_hacker.ui.app_updater import (
 )
 from anti_ai_hacker import __version__
 from anti_ai_hacker.ui.local_mirror import record_local_asset
+
+
+def _force_user_pc_online(monkeypatch) -> None:
+    """Existing confirm-path tests cover the online branch."""
+    monkeypatch.setenv(USER_PC_ONLINE_ENV, "1")
+
+
+def _force_user_pc_offline(monkeypatch) -> None:
+    monkeypatch.setenv(USER_PC_ONLINE_ENV, "0")
 
 
 def test_known_exe_names_cover_demo_and_personal() -> None:
@@ -438,6 +449,7 @@ def test_user_may_apply_remote_blocks_mismatch_without_yes(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _force_user_pc_online(monkeypatch)
     record_local_asset(
         name="AntiAIHacker-Demo.exe",
         tag="v0.2.0",
@@ -481,6 +493,7 @@ def test_user_may_apply_remote_match_path_on_yes(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _force_user_pc_online(monkeypatch)
     digest = "sha256:" + ("ab" * 32)
     record_local_asset(
         name="AntiAIHacker-Demo.exe",
@@ -519,6 +532,7 @@ def test_user_may_apply_remote_blocks_without_rebuild_yes(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _force_user_pc_online(monkeypatch)
     digest = "sha256:" + ("cd" * 32)
     record_local_asset(
         name="AntiAIHacker-Demo.exe",
@@ -557,6 +571,7 @@ def test_user_may_apply_remote_mismatch_needs_both_yes(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _force_user_pc_online(monkeypatch)
     record_local_asset(
         name="AntiAIHacker-Demo.exe",
         tag="v0.2.0",
@@ -588,3 +603,178 @@ def test_user_may_apply_remote_mismatch_needs_both_yes(
     assert decision is not None
     assert decision.matches_local is False
     assert decision.allowed is True
+
+
+def test_check_user_pc_online_for_confirm_rechecks_env(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _force_user_pc_offline(monkeypatch)
+    first = check_user_pc_online_for_confirm()
+    assert first.online is False
+    assert "offline" in first.reason
+    state = load_update_state()
+    assert state["last_user_pc_online"] is False
+
+    _force_user_pc_online(monkeypatch)
+    second = check_user_pc_online_for_confirm()
+    assert second.online is True
+    assert "online" in second.reason
+    state = load_update_state()
+    assert state["last_user_pc_online"] is True
+    assert state["last_user_pc_online_check_epoch"] >= first.checked_at
+
+
+def test_offline_match_allows_without_interactive_prompts(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Offline → allow when local mirror matches; do not wait on dialogs."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _force_user_pc_offline(monkeypatch)
+    digest = "sha256:" + ("ef" * 32)
+    record_local_asset(
+        name="AntiAIHacker-Demo.exe",
+        tag="v0.2.0",
+        digest=digest,
+        size=2,
+    )
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=2,
+        digest=digest,
+    )
+    result = UpdateCheckResult(
+        ok=True, message="newer", newer=True, asset=asset
+    )
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(b"MZ")
+    prompt_calls: list[str] = []
+
+    def _install(*_a, **_k):
+        prompt_calls.append("install")
+        return True
+
+    def _rebuild(*_a, **_k):
+        prompt_calls.append("rebuild")
+        return True
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_install_restart",
+        _install,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_rebuild_now",
+        _rebuild,
+    )
+    apply, decision = user_may_apply_remote(result, staged)
+    assert apply is True
+    assert decision is not None
+    assert decision.matches_local is True
+    assert decision.allowed is True
+    assert prompt_calls == []
+
+
+def test_offline_mismatch_blocked_until_online_confirm(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Offline mismatch cannot get explicit approval — wait for online confirm."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _force_user_pc_offline(monkeypatch)
+    record_local_asset(
+        name="AntiAIHacker-Demo.exe",
+        tag="v0.2.0",
+        digest="sha256:local",
+        size=10,
+    )
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=10,
+        digest="sha256:remote",
+    )
+    result = UpdateCheckResult(
+        ok=True, message="newer", newer=True, asset=asset
+    )
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(b"MZ")
+    prompt_calls: list[str] = []
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_install_restart",
+        lambda *a, **k: prompt_calls.append("install") or True,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_rebuild_now",
+        lambda *a, **k: prompt_calls.append("rebuild") or True,
+    )
+    apply, decision = user_may_apply_remote(result, staged)
+    assert apply is False
+    assert decision is not None
+    assert decision.matches_local is False
+    assert prompt_calls == []
+
+
+def test_online_after_offline_requires_user_confirmation(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Next update run re-checks: online → verify with user before proceed."""
+    import hashlib
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    payload = b"MZ"
+    digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+    record_local_asset(
+        name="AntiAIHacker-Demo.exe",
+        tag="v0.2.0",
+        digest=digest,
+        size=len(payload),
+    )
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=len(payload),
+        digest=digest,
+    )
+    result = UpdateCheckResult(
+        ok=True, message="newer", newer=True, asset=asset
+    )
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(payload)
+
+    # First run: offline → allow without prompts.
+    _force_user_pc_offline(monkeypatch)
+    apply_offline, _ = user_may_apply_remote(result, staged)
+    assert apply_offline is True
+    assert load_update_state()["last_user_pc_online"] is False
+
+    prompt_calls: list[str] = []
+
+    def _install(*_a, **_k):
+        prompt_calls.append("install")
+        return False  # user declines when asked
+
+    def _rebuild(*_a, **_k):
+        prompt_calls.append("rebuild")
+        return True
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_install_restart",
+        _install,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_rebuild_now",
+        _rebuild,
+    )
+
+    # Second run: PC back online → must verify with user (decline → no apply).
+    _force_user_pc_online(monkeypatch)
+    apply_online, decision = user_may_apply_remote(result, staged)
+    assert apply_online is False
+    assert decision is not None
+    assert decision.matches_local is True
+    assert prompt_calls == ["install"]
+    assert load_update_state()["last_user_pc_online"] is True

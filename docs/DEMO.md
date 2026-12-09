@@ -55,7 +55,7 @@ Requires a desktop session for the tray (pystray) and Tk status window.
   `trial has expired, program will not run`. No monitoring or other controls
   except **Exit**.
 
-## App updates (confirm before install + local mirror gate)
+## App updates (online confirm gate + local mirror)
 
 The tray checks GitHub **releases** for a newer `AntiAIHacker-Demo.exe` (releases
 are cut from `main`). **Check for updates now** always shows a visible
@@ -66,25 +66,32 @@ Status is closed.
 When a newer asset is found — on the daily check or via **Check for updates
 now** — it cross-checks
 `anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply` against the local
-authority mirror (`%LOCALAPPDATA%\AntiAIHacker\local_mirror\`), then prompts
-twice:
+authority mirror (`%LOCALAPPDATA%\AntiAIHacker\local_mirror\`), then applies the
+**online-vs-offline** gate (`check_user_pc_online_for_confirm`, re-checked every
+update run):
+
+- **Offline / PC not reachable for interactive confirm** → update may proceed
+  **without waiting** when the local mirror already **matches**. Mismatch still
+  waits until the PC is online so the owner can approve.
+- **Online** → verify with the user before proceeding (two dialogs):
 
 1. Update available: *There's an update available … Would you like to update?*
 2. Rebuild/install now: *Rebuild now?*
 
-- **Local match** + **Yes** on both → verify download → graceful stop → replace
-  exe → relaunch.
-- **Local mismatch / no local record** + **Yes** on the first dialog → counts as
-  **explicit** approval to apply GitHub despite local authority; install still
-  waits for **Yes** on *Rebuild now?*. Prompt text warns that the local mirror
-  is authoritative.
-- **No** on either dialog → current build unchanged; that release tag is
+- **Online + local match** + **Yes** on both → verify download → graceful stop →
+  replace exe → relaunch.
+- **Online + local mismatch / no local record** + **Yes** on the first dialog →
+  counts as **explicit** approval to apply GitHub despite local authority;
+  install still waits for **Yes** on *Rebuild now?*. Prompt text warns that the
+  local mirror is authoritative.
+- **No** on either online dialog → current build unchanged; that release tag is
   remembered so scheduled checks do not re-nag until a newer tag appears
   (manual check still re-prompts).
 
-There is **no** silent / auto-install path, **no** auto-rebuild without the
-second confirmation, and **no** silent trust of GitHub `main`/releases. Fuller
-mirror/backup tooling is owned by the Local mirror authority work (AAHP-45).
+A prior offline allow does **not** stick: the next update run re-checks
+presence, and if the PC is online it requires user confirmation again. There is
+**no** silent trust of GitHub `main`/releases. Fuller mirror/backup tooling is
+owned by the Local mirror authority work (AAHP-45).
 
 ## Safety
 
