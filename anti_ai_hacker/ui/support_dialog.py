@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from typing import Callable
 
 from anti_ai_hacker.ui.support import (
@@ -115,12 +115,40 @@ class SupportDialog:
         self.root = None
 
     def _open_issues(self) -> None:
-        open_issues_list(opener=self.opener)
+        try:
+            opened = open_issues_list(opener=self.opener)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror(
+                "Could not open browser",
+                f"Failed to open public posts:\n{exc}\n\n{ISSUES_URL}",
+                parent=self.root,
+            )
+            return
+        if opened:
+            messagebox.showinfo(
+                "Browser opened",
+                f"Opened the list of public posts:\n{ISSUES_URL}",
+                parent=self.root,
+            )
+        else:
+            messagebox.showerror(
+                "Could not open browser",
+                f"Please open this link manually:\n{ISSUES_URL}",
+                parent=self.root,
+            )
 
     def _choose(self, key: str) -> None:
-        opened, _create_url = open_support_issue(
-            key, demo_mode=self.demo_mode, opener=self.opener
-        )
+        try:
+            opened, _create_url = open_support_issue(
+                key, demo_mode=self.demo_mode, opener=self.opener
+            )
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror(
+                "Could not open browser",
+                f"Failed to open the public post page:\n{exc}",
+                parent=self.root,
+            )
+            return
         self._show_after_open(opened=opened)
 
     def _show_after_open(self, *, opened: bool) -> None:
@@ -169,7 +197,31 @@ class SupportDialog:
             font=("Segoe UI", 9, "underline"),
         )
         link.pack(anchor=tk.W)
-        link.bind("<Button-1>", lambda _e: open_issues_list(opener=self.opener))
+
+        def _open_list_from_note(_e: object = None) -> None:
+            try:
+                ok = open_issues_list(opener=self.opener)
+            except Exception as exc:  # noqa: BLE001
+                messagebox.showerror(
+                    "Could not open browser",
+                    f"Failed to open public posts:\n{exc}\n\n{ISSUES_URL}",
+                    parent=note,
+                )
+                return
+            if ok:
+                messagebox.showinfo(
+                    "Browser opened",
+                    f"Opened the list of public posts:\n{ISSUES_URL}",
+                    parent=note,
+                )
+            else:
+                messagebox.showerror(
+                    "Could not open browser",
+                    f"Please open this link manually:\n{ISSUES_URL}",
+                    parent=note,
+                )
+
+        link.bind("<Button-1>", _open_list_from_note)
 
         ttk.Label(
             frame,

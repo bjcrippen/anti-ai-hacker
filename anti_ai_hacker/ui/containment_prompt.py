@@ -29,6 +29,7 @@ from anti_ai_hacker.ui.containment import (
     delete_path,
     quarantine_path,
 )
+from anti_ai_hacker.ui.user_feedback import show_error, show_info
 
 Choice = Literal["quarantine", "delete", "ignore"]
 
@@ -188,8 +189,48 @@ def run_containment_offer(
     candidate: ContainmentCandidate,
     *,
     prompt: PromptFn | None = None,
+    show_result: bool = True,
 ) -> ContainmentResult:
-    """Full detect→describe→confirm→act path for one candidate."""
+    """
+    Full detect→describe→confirm→act path for one candidate.
+
+    Existing confirm dialogs are unchanged. When ``show_result`` is True
+    (default), a follow-up messagebox reports success, cancel/no-op, or failure
+    so the outcome is visible even if Status is closed.
+    """
     decide = prompt or prompt_containment_offer_tk
     decision = decide(candidate)
-    return apply_offer_decision(candidate, decision)
+    try:
+        result = apply_offer_decision(candidate, decision)
+    except PermissionRequired as exc:
+        if show_result:
+            show_info(
+                "Anti AI Hacker — Containment",
+                "Cancelled — no change to the file.\n\n"
+                f"({exc})",
+            )
+        raise
+    except ContainmentError as exc:
+        if show_result:
+            show_error(
+                "Anti AI Hacker — Containment failed",
+                str(exc),
+            )
+        raise
+    if show_result:
+        if result.action == Action.IGNORE:
+            show_info(
+                "Anti AI Hacker — Containment",
+                result.message or "Ignored — no change to the file.",
+            )
+        elif result.ok:
+            show_info(
+                "Anti AI Hacker — Containment",
+                result.message,
+            )
+        else:
+            show_error(
+                "Anti AI Hacker — Containment failed",
+                result.message or "Containment did not complete.",
+            )
+    return result
