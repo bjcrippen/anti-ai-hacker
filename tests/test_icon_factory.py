@@ -41,6 +41,15 @@ def test_small_tray_image_uses_glyph_not_busy_downscale() -> None:
     assert feature in colors16
     colors32 = {img32.getpixel((x, y))[:3] for x in range(32) for y in range(32)}
     assert feature in colors32
+    # Crisp AID mark ink (pale teal/white family) in the bottom band.
+    bottom16 = {
+        img16.getpixel((x, y))[:3]
+        for x in range(16)
+        for y in range(12, 16)
+    }
+    assert (236, 253, 245) in bottom16 or any(
+        c[1] >= 200 and c[2] >= 200 for c in bottom16
+    )
 
 
 def test_grayed_glyph_is_desaturated() -> None:
