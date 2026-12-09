@@ -40,6 +40,14 @@ def main(argv: list[str] | None = None) -> int:
     personal = bool(args.personal or os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1")
     demo = bool(args.demo or os.environ.get("ANTI_AI_HACKER_DEMO") == "1") and not personal
 
+    # Global single-instance (all flavors): newest packaging version wins.
+    from anti_ai_hacker.ui.single_instance import ensure_single_instance
+
+    singleton = ensure_single_instance()
+    if not singleton.ok:
+        print(singleton.message, file=sys.stderr)
+        return 0
+
     if personal:
         from anti_ai_hacker.ui.machine_lock import MISMATCH_MESSAGE, check_or_bind
 

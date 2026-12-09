@@ -78,6 +78,7 @@ from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus, check_trial
+from anti_ai_hacker.ui.single_instance import release_single_instance
 from anti_ai_hacker.ui.update_shutdown import (
     ShutdownSignalWatch,
     clear_shutdown_signal,
@@ -585,6 +586,7 @@ class TrayApplication:
         self.status_window.close()
         if not self._pending_restart:
             clear_shutdown_signal()
+        release_single_instance()
 
 
 def main(demo_mode: bool = False) -> int:
