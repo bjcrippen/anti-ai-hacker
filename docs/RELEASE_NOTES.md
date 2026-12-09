@@ -1,5 +1,27 @@
 # Release notes
 
+## 0.1.23 — Bundled tip demo (designer UI face)
+
+**Reason for this update:** cut one clean public Windows demo EXE from main tip
+so installs show the designer UI train as the visible face, and ship the
+post-0.1.22 tip (sim-attack harness + global single-instance lock).
+
+### Designer UI as the release face
+
+- Status theme, themed Get Help / expired-trial dialogs, and tray Concept A+B
+  + DAI (#44 / #45 / #47) already on tip packaging — no packaging fix.
+- Fresh `AntiAIHacker-Demo.exe` so DisplayVersion / Status about read **0.1.23**
+  with the teal/slate Status surface and DAI tray glyph.
+
+### Tip since 0.1.22
+
+- Global newest-wins single-instance lock (#68): one tray total; newer version
+  gracefully evicts older before holding the lock.
+- Synthetic live-signature sim-attack harness + AAH-targeted coverage expand
+  (#66 / #67) for the lab loop (not personal EXE).
+
+- Packaging DisplayVersion / `__version__`: **0.1.23**.
+
 ## 0.1.22 — Daily 2 PM prior-queue signature pack
 
 **Reason for this update:** land remaining high-value Dec 8–9 prior-queue

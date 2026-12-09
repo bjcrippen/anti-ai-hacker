@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.23 — Bundled tip demo (designer UI face)
+
+**Reason for this update:** one clean public demo EXE from tip with designer UI
+as the visible face; includes single-instance lock (#68) and sim-attack expand
+(#66 / #67).
+
+- Packaging DisplayVersion / `__version__`: **0.1.23**.
+
 ## 0.1.22 — Daily 2 PM prior-queue signature pack
 
 **Reason for this update:** encode remaining Dec 8–9 prior-queue LiveThreatMonitor
