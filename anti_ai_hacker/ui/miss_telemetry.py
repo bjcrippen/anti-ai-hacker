@@ -1,28 +1,30 @@
 """
-LiveThreatMonitor miss / false-positive / false-negative telemetry.
+LiveThreatMonitor miss / FP / FN / error / version-mismatch telemetry.
 
-Capture is **user- or operator-initiated** (Status/tray report, or local API).
-FP/FN cannot be known without ground truth; the monitor still only emits
-positive hits on its own.
+Capture is **user- or operator-initiated** (Status/tray report, or local API)
+for miss/FP/FN. Errors and version mismatches may also be recorded by the
+app locally (updater failures, pin drift) — still never phone-home.
 
-Install-time consent (``miss_consent``) gates research handoff — **not**
+Install-time consent (``miss_consent``) gates research/bot handoff — **not**
 product use. Deny = local JSONL only (install/tray/monitor still work).
-Approve = rows are research-eligible with no per-miss prompts.
+Approve = rows are research-eligible with no per-event prompts.
 No silent off-box send from the app itself; export/intake is file-based.
 
-Handoff (documented for Project research workflow)
--------------------------------------------------
+Handoff (documented for Project research / feedback-loop workflow)
+-----------------------------------------------------------------
 Primary path (app data):
   Windows: %LOCALAPPDATA%\\AntiAIHacker\\logs\\miss_telemetry.jsonl
   Linux/macOS: ~/.anti_ai_hacker/logs/miss_telemetry.jsonl
 
 Each line includes ``research_eligible`` (from install consent at capture),
-``severity`` (major|minor), and ``build_track``. Research intake should use
-``pending_miss_telemetry()`` / ``--export-miss-telemetry`` (approved +
-unprocessed only):
+``severity`` (major|minor), and ``build_track``. Research / feedback intake
+should use ``pending_miss_telemetry()`` / ``--export-miss-telemetry``
+(approved + unprocessed only):
 
 * **major** → immediate out-of-cycle build PR → auto-merge after viability
-* **minor** → daily 5 PM Pacific build → auto-merge after viability
+* **minor** → daily 2 PM Pacific build → auto-merge after viability
+* **version_mismatch** → ``tools/check_version_sync.py`` fix path
+* **error** → classify → code-fix proposal (viability required)
 """
 
 from __future__ import annotations
@@ -41,14 +43,27 @@ from anti_ai_hacker.ui.miss_consent import is_miss_research_consented
 
 SCHEMA_VERSION = 1
 
-MissLabel = Literal["miss", "false_positive", "false_negative"]
+MissLabel = Literal[
+    "miss",
+    "false_positive",
+    "false_negative",
+    "error",
+    "version_mismatch",
+]
 MissSeverity = Literal["major", "minor"]
 BuildTrack = Literal["immediate_out_of_cycle", "daily_5pm"]
 
 VALID_LABELS: frozenset[str] = frozenset(
-    {"miss", "false_positive", "false_negative"}
+    {
+        "miss",
+        "false_positive",
+        "false_negative",
+        "error",
+        "version_mismatch",
+    }
 )
 VALID_SEVERITIES: frozenset[str] = frozenset({"major", "minor"})
+FEEDBACK_LABELS: frozenset[str] = frozenset({"error", "version_mismatch"})
 
 # Detail/source/notes substrings that elevate a report to major.
 _MAJOR_TEXT_MARKERS: tuple[str, ...] = (
@@ -172,6 +187,28 @@ def classify_miss_severity(
     """
     if user_severity in VALID_SEVERITIES:
         return user_severity, ["user_override"]  # type: ignore[return-value]
+
+    # Feedback-loop labels: version drift is always fast-track; errors escalate
+    # on crash/critical language, otherwise daily track.
+    if label == "version_mismatch":
+        return "major", ["version_pin_drift"]
+    if label == "error":
+        blob_err = " ".join(
+            part for part in (detail, source, notes, event_kind, category) if part
+        ).lower()
+        if any(
+            marker in blob_err
+            for marker in (
+                "traceback",
+                "crash",
+                "fatal",
+                "segfault",
+                "unhandled",
+                "critical",
+            )
+        ):
+            return "major", ["error_critical_or_crash"]
+        return "minor", ["error_default_minor"]
 
     reasons: list[str] = []
     blob = " ".join(
@@ -401,14 +438,95 @@ def export_pending_json(
 ) -> dict[str, Any]:
     """Bundle research-eligible pending rows (empty when install consent denied)."""
     pending = pending_miss_telemetry(path, severity=severity, research_eligible_only=True)
+    by_label: dict[str, int] = {}
+    for row in pending:
+        label = str(row.get("label") or "unknown")
+        by_label[label] = by_label.get(label, 0) + 1
     return {
         "schema_version": SCHEMA_VERSION,
         "exported_at": _utc_now_iso(),
         "source_path": str(path or miss_telemetry_path()),
         "research_consent": is_miss_research_consented(),
         "count": len(pending),
+        "by_label": by_label,
         "events": pending,
+        "network_upload": False,
+        "note": (
+            "App never phones home. Copy this export into Project "
+            "internal/miss-telemetry/inbox.jsonl for cloud intake, or run "
+            "python -m anti_ai_hacker.bots --process-feedback locally."
+        ),
     }
+
+
+def record_error_telemetry(
+    *,
+    detail: str,
+    source: str = "",
+    notes: str = "",
+    event_kind: str = "app_error",
+    category: str = "error",
+    user_severity: str | None = None,
+    path: Path | None = None,
+    app_version: str | None = None,
+    extras: dict[str, Any] | None = None,
+    research_eligible: bool | None = None,
+) -> MissTelemetryEvent:
+    """
+    Persist a local error row for the feedback loop.
+
+    Same consent gate as miss telemetry: deny → local only; approve →
+    research-eligible for bot ingest. Never uploads by itself.
+    """
+    return record_miss_telemetry(
+        label="error",
+        detail=detail,
+        source=source,
+        notes=notes,
+        event_kind=event_kind,
+        category=category or "error",
+        user_severity=user_severity,
+        path=path,
+        app_version=app_version,
+        extras=extras,
+        research_eligible=research_eligible,
+    )
+
+
+def record_version_mismatch(
+    *,
+    detail: str,
+    expected: str = "",
+    actual: str = "",
+    source: str = "version_sync",
+    notes: str = "",
+    path: Path | None = None,
+    app_version: str | None = None,
+    extras: dict[str, Any] | None = None,
+    research_eligible: bool | None = None,
+) -> MissTelemetryEvent:
+    """
+    Persist a local version-mismatch row (always major / out-of-cycle).
+
+    Consent still gates export/bot intake. App does not network-upload.
+    """
+    payload = dict(extras or {})
+    if expected:
+        payload.setdefault("expected_version", expected)
+    if actual:
+        payload.setdefault("actual_version", actual)
+    return record_miss_telemetry(
+        label="version_mismatch",
+        detail=detail,
+        source=source,
+        notes=notes,
+        event_kind="version_mismatch",
+        category="version",
+        path=path,
+        app_version=app_version,
+        extras=payload,
+        research_eligible=research_eligible,
+    )
 
 
 def _append_jsonl(path: Path, record: dict[str, Any]) -> None:

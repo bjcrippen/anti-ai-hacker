@@ -21,21 +21,29 @@ and no optional X / Twitter posting.
 - Each run logs either `new_pattern_added: false` or a new synthetic stand-in + proposal draft.
 - `--research-once` may attach a `grok_analysis` enrichment via the xAI API (markers only). Use `--no-grok` to skip. Free-text: `--analyze-intel "..."`.
 
-### Miss / FP / FN telemetry (user-labeled; install-time consent)
+### Miss / FP / FN / error / version-mismatch telemetry (install-time consent)
 
-- **Not** passive phone-home. Users mark FP/FN on live events or report a miss from Status / tray.
-- **Install-time consent** (`miss_consent.json`): Approve → research-eligible automatically (no per-miss prompts). **Deny → local log only; does not block install or product use.**
+- **Not** passive phone-home. Users mark FP/FN on live events or report a miss from Status / tray. The updater may also append local `error` / `version_mismatch` rows (still never uploaded by the app).
+- **Install-time consent** (`miss_consent.json`): Approve → research-eligible automatically (no per-event prompts). **Deny → local log only; does not block install or product use.**
 - **Log:** `%LOCALAPPDATA%\AntiAIHacker\logs\miss_telemetry.jsonl`  
   (Linux/macOS: `~/.anti_ai_hacker/logs/miss_telemetry.jsonl`)
 - Rows include `research_eligible`, `severity` (`major`|`minor`), and `build_track` (`immediate_out_of_cycle`|`daily_5pm`).
 - `--export-miss-telemetry` exports only research-eligible pending rows.
+- `--process-feedback` classifies approved pending rows → version-sync plan / error proposal / miss research handoff. Honors **local mirror** gate (`authority_allows_remote_apply` / pending compare): mismatch → surface for owner confirmation; **no auto-ship**.
+- `--apply-version-sync` (with `--process-feedback`) rewrites drifted pins via `tools/check_version_sync.py --fix`.
+- `--approve-remote` (with `--process-feedback`) records explicit owner approval past a local-vs-GitHub mirror hold.
 - `--analyze-miss-telemetry` runs optional xAI API analysis on those approved pending rows (advisory; viability still required before build/auto-merge).
+- **GitHub Helper Bot** relays related PRs/releases into chat only — not the fixer. **Community Intel Responder** may disclose this loop in Q&A — no product merges.
 
 ```bash
 python -m anti_ai_hacker.bots --research-once
 python -m anti_ai_hacker.bots --print-paths
 python -m anti_ai_hacker.bots --export-miss-telemetry
+python -m anti_ai_hacker.bots --process-feedback
+python -m anti_ai_hacker.bots --process-feedback --apply-version-sync
 python -m anti_ai_hacker.bots --analyze-miss-telemetry
+PYTHONPATH=. python3 -m tools.check_version_sync
+PYTHONPATH=. python3 -m tools.check_version_sync --fix
 ```
 
 ## Auto-Update Bot

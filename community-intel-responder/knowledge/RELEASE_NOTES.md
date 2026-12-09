@@ -1,5 +1,24 @@
 # Release notes
 
+## 0.1.13 — App → bot feedback loop (errors + version sync)
+
+**Reason for this update:** close the consented miss/error/version-mismatch
+loop so exported telemetry can drive version-sync fixes and code-fix
+proposals — with install-time consent and local-mirror authority before ship.
+
+- Extended `miss_telemetry` labels: `error`, `version_mismatch` (same JSONL;
+  install-time consent gate unchanged; **deny = local only; no network upload**).
+- Helpers: `record_error_telemetry`, `record_version_mismatch`; updater logs
+  authority mismatches and check failures locally.
+- Bot ingest: `python -m anti_ai_hacker.bots --process-feedback`
+  (`--apply-version-sync`, `--approve-remote`, `--ingest-export PATH`).
+- Version sync: `tools/check_version_sync.py --fix` rewrites drifted pins.
+- Local mirror gate: `authority_allows_remote_apply` / pending compare — mismatch
+  → `needs_user_confirmation`, **no auto-ship**.
+- Roles: GitHub Helper Bot relays only; Community Intel Responder Q&A only
+  (no product merges).
+- Packaging DisplayVersion / `__version__`: **0.1.13**.
+
 ## 0.1.12 — Threat containment (quarantine / delete with confirm)
 
 - Installed-payload hits may **offer** quarantine (recoverable + manifest) or delete.

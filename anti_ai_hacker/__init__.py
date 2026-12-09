@@ -1,3 +1,3 @@
 """Anti AI Hacker — self-improving defense framework (review-only proposals)."""
 
-__version__ = "0.1.12"
+__version__ = "0.1.13"

@@ -31,7 +31,7 @@
 param(
     [string]$RepoRoot = "",
     [string]$DistDir = "",
-    [string]$ProductTag = "v0.1.12"
+    [string]$ProductTag = "v0.1.13"
 )
 
 $ErrorActionPreference = "Stop"
@@ -178,7 +178,7 @@ $authority = [ordered]@{
     key_files               = $keyFiles
     updated_epoch           = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     notes                   = "Local machine copy is authoritative. GitHub is cross-checked only; remote changes require match or owner approval before apply."
-    product_version         = "0.1.12"
+    product_version         = "0.1.13"
     mirror_root             = $MirrorRoot
     dist_cache_hint         = "C:\dist"
     github_repo             = "bjcrippen/anti-ai-hacker"

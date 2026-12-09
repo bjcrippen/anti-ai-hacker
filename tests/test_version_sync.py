@@ -178,3 +178,36 @@ def test_main_exits_zero_when_synced(tmp_path: Path, capsys: pytest.CaptureFixtu
     captured = capsys.readouterr()
     assert code == 0
     assert "4.5.6" in captured.out
+
+
+def test_fix_rewrites_drifted_pins(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from tools.check_version_sync import apply_sync_fixes
+
+    files = _synced_tree("5.0.0")
+    files["pyproject.toml"] = textwrap.dedent(
+        """
+        [project]
+        name = "anti-ai-hacker"
+        version = "4.9.9"
+        """
+    ).lstrip("\n")
+    files["packaging/windows/install.ps1"] = (
+        'New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" '
+        '-Value "4.9.9" -PropertyType String -Force | Out-Null\n'
+    )
+    _write_tree(tmp_path, files)
+
+    expected, before = find_mismatches(tmp_path)
+    assert expected == "5.0.0"
+    assert len(before) >= 2
+
+    changed = apply_sync_fixes(tmp_path, expected=expected)
+    assert "pyproject.toml" in changed
+    assert "packaging/windows/install.ps1" in changed
+    _, after = find_mismatches(tmp_path)
+    assert after == []
+
+    code = main(["--root", str(tmp_path), "--fix"])
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "5.0.0" in captured.out

@@ -217,6 +217,108 @@ def format_report(expected: str, mismatches: list[VersionMismatch]) -> str:
     return "\n".join(lines)
 
 
+def _replace_once(text: str, pattern: str, replacement: str, where: str) -> str:
+    new_text, count = re.subn(pattern, replacement, text, count=1, flags=re.MULTILINE)
+    if count != 1:
+        raise ValueError(f"Could not rewrite version in {where}")
+    return new_text
+
+
+def apply_sync_fixes(
+    root: Path,
+    *,
+    expected: str | None = None,
+) -> list[str]:
+    """
+    Rewrite mismatched product pins to match canonical ``__version__``.
+
+    Does **not** change ``anti_ai_hacker/__init__.py`` (canonical source).
+    Returns relative paths that were modified. Used by the app→bot feedback
+    loop for ``version_mismatch`` rows (local apply before PR).
+    """
+    canon, mismatches = find_mismatches(root, expected=expected)
+    if not mismatches:
+        return []
+
+    changed: list[str] = []
+    # Group by path — a file may contribute multiple pin labels.
+    by_path: dict[str, list[VersionMismatch]] = {}
+    for item in mismatches:
+        by_path.setdefault(item.path, []).append(item)
+
+    for rel, items in by_path.items():
+        path = root / rel
+        text = path.read_text(encoding="utf-8")
+        original = text
+        for item in items:
+            if item.path == "anti_ai_hacker/__init__.py":
+                continue
+            if item.label == "project.version":
+                text = _replace_once(
+                    text,
+                    r'^(version\s*=\s*")[^"]+(")',
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+            elif item.label == "DisplayVersion":
+                text = _replace_once(
+                    text,
+                    r'(DisplayVersion"\s+-Value\s+")[^"]+(")',
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+            elif item.label == "ProductTag":
+                text = _replace_once(
+                    text,
+                    r'^(\s*\[string\]\$ProductTag\s*=\s*"v?)[^"]+(")',
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+            elif item.label == "product_version":
+                text = _replace_once(
+                    text,
+                    r'(product_version\s*=\s*")[^"]+(")',
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+            elif item.label == "User-Agent product version":
+                text = _replace_once(
+                    text,
+                    r'(AntiAIHacker-LocalMirror-PS/)[^"]+(")',
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+            elif item.label == 'assert __version__ == "…"':
+                text = _replace_once(
+                    text,
+                    r'(assert\s+__version__\s*==\s*")[^"]+(")',
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+            elif item.label == "latest ## X.Y.Z heading":
+                # Only rewrite the first release heading + bold pin in that section.
+                text = _replace_once(
+                    text,
+                    r"^(##\s+)\d+\.\d+\.\d+(\b)",
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+                bold = re.sub(
+                    r"(\*\*)\d+\.\d+\.\d+(\*\*)",
+                    rf"\g<1>{canon}\2",
+                    text,
+                    count=1,
+                )
+                if bold != text:
+                    text = bold
+            else:
+                raise ValueError(f"No rewrite rule for pin label {item.label!r}")
+        if text != original:
+            path.write_text(text, encoding="utf-8")
+            changed.append(rel)
+    return changed
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fail when Anti AI Hacker product version pins disagree.",
@@ -227,6 +329,14 @@ def main(argv: list[str] | None = None) -> int:
         default=REPO_ROOT,
         help="Repository root (default: detected from this file).",
     )
+    parser.add_argument(
+        "--fix",
+        action="store_true",
+        help=(
+            "Rewrite mismatched pins to match anti_ai_hacker/__init__.py "
+            "__version__ (feedback-loop / operator use)."
+        ),
+    )
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
@@ -234,6 +344,17 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"Version sync check error: {exc}", file=sys.stderr)
         return 2
+
+    if args.fix and mismatches:
+        try:
+            changed = apply_sync_fixes(root, expected=expected)
+        except (OSError, ValueError) as exc:
+            print(f"Version sync fix error: {exc}", file=sys.stderr)
+            return 2
+        print(f"Fixed {len(changed)} file(s) to {expected}:")
+        for rel in changed:
+            print(f"  - {rel}")
+        expected, mismatches = find_mismatches(root)
 
     report = format_report(expected, mismatches)
     if mismatches:
