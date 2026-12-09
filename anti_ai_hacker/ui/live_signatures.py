@@ -4,6 +4,11 @@ Offline LiveThreatMonitor signature packs.
 Loads curated JSON under ``anti_ai_hacker/data/live_signatures/`` and merges
 with built-in baseline markers. Packs are research-tagged community/vendor
 derivatives — not a live TAXII client.
+
+Optional ``intel_tags`` entries (CVE/KEV/advisory ids + marker) feed the
+containment live-xref offline fallback when NVD/KEV/advisory lookups fail.
+Research tagging should prefer attaching those formal ids when known; see
+Project store ``docs/live-threat-db-xref.md``.
 """
 
 from __future__ import annotations
@@ -111,6 +116,8 @@ class LiveSignatureSet:
     intent_id_anchors: tuple[str, ...] = ()
     intent_id_pattern: str = _DEFAULT_INTENT_ID_PATTERN
     pack_ids: tuple[str, ...] = ()
+    # Offline formal-intel tags from packs (CVE/KEV/advisory) for xref fallback.
+    intel_tags: tuple[dict[str, Any], ...] = ()
 
     @property
     def all_process_markers(self) -> tuple[str, ...]:
@@ -239,6 +246,7 @@ def load_live_signatures(
     intent_anchors: list[str] = []
     intent_pattern = _DEFAULT_INTENT_ID_PATTERN
     pack_ids: list[str] = ["builtin_0_1_8"]
+    intel_tags: list[dict[str, Any]] = []
 
     for path in iter_signature_pack_paths(extra_dirs):
         data = _load_pack_dict(path)
@@ -273,6 +281,9 @@ def load_live_signatures(
         intent_anchors.extend(data.get("intent_id_anchors") or [])
         if data.get("intent_id_pattern"):
             intent_pattern = str(data["intent_id_pattern"])
+        for tag in data.get("intel_tags") or []:
+            if isinstance(tag, dict) and tag.get("marker"):
+                intel_tags.append(dict(tag))
 
     # Noisy / console-gated ports must not swallow dedicated AI ports.
     ports_noisy -= ports_ai
@@ -307,6 +318,7 @@ def load_live_signatures(
         intent_id_anchors=_unique_str(intent_anchors),
         intent_id_pattern=intent_pattern,
         pack_ids=tuple(pack_ids),
+        intel_tags=tuple(intel_tags),
     )
 
 

@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.1.14 — Live threat-intel cross-ref before containment
+
+**Reason for this update:** before quarantine/delete is offered for an
+installed-payload Live Threat Monitor candidate, cross-reference NVD (CVE),
+CISA KEV, and practical NIST/CISA advisory feeds; enrich confirmation UI with
+matching ids + short titles; keep offline signature-pack ``intel_tags`` as
+fallback when live lookup fails.
+
+- New module: `ui/threat_intel_xref.py` (stdlib urllib; injectable HTTP for tests).
+- Wired in `containment_prompt.run_containment_offer` **before** the offer UI.
+- Pack schema: optional `intel_tags` (CVE/KEV/advisory) loaded by `live_signatures`.
+- Research helpers prefer `cve:` / `kev:` / `advisory:` tags when known.
+- Local mirror authority untouched (intel cache is separate).
+- Tests: `tests/test_threat_intel_xref.py` with mocked NVD/KEV/CSAF (no network).
+- Packaging DisplayVersion / `__version__`: **0.1.14**.
+
 ## 0.1.13 — App → bot feedback loop (errors + version sync)
 
 **Reason for this update:** close the consented miss/error/version-mismatch

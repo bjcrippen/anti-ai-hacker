@@ -10,6 +10,9 @@ Flow
 4. Delete → separate, harder Yes/No confirm (distinct wording from quarantine).
 5. Only after the matching confirm does the action run.
 
+Live NVD/KEV/advisory cross-ref runs immediately before step 1 (offline pack
+``intel_tags`` fallback when live lookup fails).
+
 Headless / no-Tk environments never act (treated as Ignore / denied).
 Programmatic callers should use ``anti_ai_hacker.ui.containment`` with
 explicit flags instead of this module.
@@ -29,6 +32,7 @@ from anti_ai_hacker.ui.containment import (
     delete_path,
     quarantine_path,
 )
+from anti_ai_hacker.ui.threat_intel_xref import enrich_containment_candidate
 from anti_ai_hacker.ui.user_feedback import show_error, show_info
 
 Choice = Literal["quarantine", "delete", "ignore"]
@@ -43,6 +47,16 @@ class OfferDecision:
 
 PromptFn = Callable[[ContainmentCandidate], OfferDecision]
 ActHook = Callable[[ContainmentResult], None]
+EnrichFn = Callable[[ContainmentCandidate], ContainmentCandidate]
+
+
+def _intel_confirm_block(candidate: ContainmentCandidate) -> str:
+    if candidate.intel_xref is None:
+        return (
+            "Live threat-intel cross-reference: not run yet "
+            "(offline packs still apply).\n\n"
+        )
+    return candidate.intel_xref.format_for_ui() + "\n\n"
 
 
 def describe_quarantine_confirm(candidate: ContainmentCandidate) -> str:
@@ -50,6 +64,7 @@ def describe_quarantine_confirm(candidate: ContainmentCandidate) -> str:
         "Confirm QUARANTINE?\n\n"
         f"Path: {candidate.path}\n"
         f"Threat id: {candidate.threat_id}\n\n"
+        f"{_intel_confirm_block(candidate)}"
         "This will MOVE the file into "
         "%LOCALAPPDATA%\\AntiAIHacker\\quarantine (or ANTI_AI_HACKER_QUARANTINE) "
         "and write a recoverability manifest (original path, SHA-256, threat id, "
@@ -66,6 +81,7 @@ def describe_delete_confirm(candidate: ContainmentCandidate) -> str:
         "Confirm PERMANENT DELETE?\n\n"
         f"Path: {candidate.path}\n"
         f"Threat id: {candidate.threat_id}\n\n"
+        f"{_intel_confirm_block(candidate)}"
         "WARNING: This permanently removes the file from disk. "
         "Anti AI Hacker will NOT keep a quarantine copy. "
         "This confirmation is separate from and stronger than quarantine consent.\n\n"
@@ -189,19 +205,73 @@ def run_containment_offer(
     candidate: ContainmentCandidate,
     *,
     prompt: PromptFn | None = None,
+    enrich: EnrichFn | None = None,
+    skip_live_xref: bool = False,
     show_result: bool = True,
 ) -> ContainmentResult:
     """
-    Full detect→describe→confirm→act path for one candidate.
+    Full detect→live-xref→describe→confirm→act path for one candidate.
 
-    Existing confirm dialogs are unchanged. When ``show_result`` is True
-    (default), a follow-up messagebox reports success, cancel/no-op, or failure
-    so the outcome is visible even if Status is closed.
+    Live NVD/KEV/advisory cross-ref runs **before** the offer UI. Failures fall
+    back to offline signature-pack ``intel_tags`` and still allow
+    permission-gated containment with an explicit unavailable note.
+
+    Existing confirm dialogs are unchanged aside from the xref block. When
+    ``show_result`` is True (default), a follow-up messagebox reports success,
+    cancel/no-op, or failure so the outcome is visible even if Status is closed.
     """
+    from dataclasses import replace
+
+    from anti_ai_hacker.ui.threat_intel_xref import ThreatIntelXrefResult
+
+    prepared = candidate
+    if prepared.intel_xref is None and not skip_live_xref:
+        enrich_fn = enrich or (
+            lambda c: enrich_containment_candidate(c, live=True, throttle_nvd=True)
+        )
+        try:
+            prepared = enrich_fn(prepared)
+        except Exception as exc:  # noqa: BLE001 — never block containment on xref
+            try:
+                prepared = enrich_containment_candidate(
+                    prepared, live=False, throttle_nvd=False
+                )
+            except Exception:  # noqa: BLE001
+                prepared = replace(
+                    prepared,
+                    intel_xref=ThreatIntelXrefResult(
+                        status="unavailable",
+                        note=(
+                            "Live xref unavailable — offline signature packs "
+                            "remain the fallback. Containment is still "
+                            "permission-gated."
+                        ),
+                        live_attempted=True,
+                        failures=(str(exc),),
+                    ),
+                )
+            else:
+                xref = prepared.intel_xref
+                if xref is None or xref.status in ("skipped",):
+                    prepared = replace(
+                        prepared,
+                        intel_xref=ThreatIntelXrefResult(
+                            status="unavailable",
+                            refs=() if xref is None else xref.refs,
+                            note=(
+                                "Live xref unavailable — offline signature packs "
+                                "remain the fallback. Containment is still "
+                                "permission-gated."
+                            ),
+                            live_attempted=True,
+                            failures=(str(exc),),
+                        ),
+                    )
+
     decide = prompt or prompt_containment_offer_tk
-    decision = decide(candidate)
+    decision = decide(prepared)
     try:
-        result = apply_offer_decision(candidate, decision)
+        result = apply_offer_decision(prepared, decision)
     except PermissionRequired as exc:
         if show_result:
             show_info(

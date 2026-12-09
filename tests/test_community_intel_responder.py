@@ -82,8 +82,11 @@ def test_ignores_pull_requests_and_bots():
 
 
 def test_never_pretends_to_merge():
+    # Template path only — Grok enrichment (when XAI_API_KEY is set) is
+    # advisory wording and must not gate this deterministic safety assert.
     reply = build_reply(
-        classify(title="Threat report IOC", body="IOC: malicious agent artex")
+        classify(title="Threat report IOC", body="IOC: malicious agent artex"),
+        use_grok=False,
     )
     assert reply
     assert "does **not** merge" in reply
