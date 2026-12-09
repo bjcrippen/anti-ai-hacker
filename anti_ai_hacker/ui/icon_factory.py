@@ -6,6 +6,18 @@ from io import BytesIO
 from pathlib import Path
 
 
+# Face crops as fractions of the packaged / full brand art (512-class square).
+# Left = warm circuit profile facing right; right = cool circuit profile facing left.
+# Inset from the shield rim so the patch is mostly the circuit profile.
+_LEFT_FACE_FRAC = (125 / 512, 160 / 512, 215 / 512, 265 / 512)
+_RIGHT_FACE_FRAC = (295 / 512, 160 / 512, 385 / 512, 265 / 512)
+
+# Caption colors from packaged “Defended by AI” mark.
+_CAPTION_WHITE = (255, 255, 255, 255)
+_CAPTION_TEAL = (27, 165, 168, 255)
+_TEAL_RIM = (15, 118, 110, 255)
+
+
 def _packaged_png() -> Path | None:
     candidates = [
         Path(__file__).resolve().parents[2]
@@ -33,49 +45,6 @@ def _packaged_png() -> Path | None:
         if path.is_file():
             return path
     return None
-
-
-def _draw_mini_face_features(
-    draw: object,
-    face_cx: int,
-    face_cy: int,
-    face_r: int,
-    *,
-    feature: tuple[int, int, int, int],
-    toward: int,
-) -> None:
-    """
-    Simple eyes + mouth biased toward the icon center (faces look at each other).
-
-    ``toward``: +1 = look right (left face), -1 = look left (right face).
-    """
-    # Shift feature cluster toward center, like the large brand art pairing.
-    bias = max(1, face_r // 3) * (1 if toward >= 0 else -1)
-    fx = face_cx + bias
-    eye_y = face_cy - max(1, face_r // 3)
-    eye_dx = max(1, face_r // 3)
-    if face_r <= 2:
-        # 16px: eyes + mouth tip, still center-biased.
-        draw.point(  # type: ignore[attr-defined]
-            [(fx - 1, eye_y), (fx + 1, eye_y), (fx, face_cy + 1)],
-            fill=feature,
-        )
-        return
-    er = max(1, face_r // 5)
-    for ex in (fx - eye_dx, fx + eye_dx):
-        draw.ellipse(  # type: ignore[attr-defined]
-            [ex - er, eye_y - er, ex + er, eye_y + er],
-            fill=feature,
-        )
-    mouth_y = face_cy + max(1, face_r // 3)
-    mw = max(1, eye_dx)
-    draw.arc(  # type: ignore[attr-defined]
-        [fx - mw, mouth_y - er, fx + mw, mouth_y + er + 1],
-        start=20,
-        end=160,
-        fill=feature,
-        width=1,
-    )
 
 
 def _render_brand_full(size: int = 512, *, grayed: bool = False):
@@ -149,6 +118,21 @@ def _render_brand_full(size: int = 512, *, grayed: bool = False):
     return img
 
 
+def _load_source_rgba(*, grayed: bool = False):
+    """Packaged Defended-by-AI PNG, else procedural brand art."""
+    from PIL import Image
+
+    packaged = _packaged_png()
+    if packaged is not None:
+        src = Image.open(packaged).convert("RGBA")
+    else:
+        src = _render_brand_full(512, grayed=False)
+    if grayed:
+        gray = src.convert("L").convert("RGBA")
+        src = Image.blend(src, gray, 0.75)
+    return src
+
+
 def _source_icon_scaled(size: int, *, grayed: bool = False):
     """
     Direct LANCZOS small-scale of the packaged source icon (preferred),
@@ -159,11 +143,7 @@ def _source_icon_scaled(size: int, *, grayed: bool = False):
     """
     from PIL import Image
 
-    packaged = _packaged_png()
-    if packaged is not None:
-        src = Image.open(packaged).convert("RGBA")
-    else:
-        src = _render_brand_full(max(256, size * 8), grayed=grayed)
+    src = _load_source_rgba(grayed=grayed)
     # Keep shield / faces; drop caption strip (~bottom 22%).
     w, h = src.size
     shield = src.crop((0, 0, w, int(h * 0.78)))
@@ -171,23 +151,99 @@ def _source_icon_scaled(size: int, *, grayed: bool = False):
     # Center cropped shield in a square matching source aspect for scale.
     oy = max(0, (w - shield.size[1]) // 2 - int(w * 0.04))
     canvas.paste(shield, (0, oy), shield)
-    img = canvas.resize((size, size), Image.Resampling.LANCZOS)
-    if grayed:
-        gray = img.convert("L").convert("RGBA")
-        img = Image.blend(img, gray, 0.75)
-    return img
+    return canvas.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def _draw_aid_mark(
+def _face_crops_from_source(*, grayed: bool = False):
+    """
+    High-res warm/cool face patches from the large brand art.
+
+    Returns (left_face, right_face) already oriented toward each other —
+    left profile faces right, right profile faces left.
+    """
+    src = _load_source_rgba(grayed=grayed)
+    w, h = src.size
+
+    def _box(frac: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
+        x0, y0, x1, y1 = frac
+        return (
+            int(x0 * w),
+            int(y0 * h),
+            int(x1 * w),
+            int(y1 * h),
+        )
+
+    return src.crop(_box(_LEFT_FACE_FRAC)), src.crop(_box(_RIGHT_FACE_FRAC))
+
+
+def _prepare_face_patch(face, face_size: int):
+    """
+    Contrast-boost then shrink a source face crop for 16/32.
+
+    Sparse circuit glow washes out under LANCZOS at tray sizes; NEAREST keeps
+    warm/cool identity as a true shrunk copy of the large-icon faces.
+    """
+    from PIL import Image, ImageEnhance
+
+    if face_size < 2:
+        face_size = 2
+    rgb = face.convert("RGB")
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.35)
+    rgb = ImageEnhance.Color(rgb).enhance(1.25)
+    rgba = rgb.convert("RGBA")
+    # Prefer NEAREST at tray face sizes so circuit nodes survive.
+    resample = (
+        Image.Resampling.NEAREST
+        if face_size <= 24
+        else Image.Resampling.LANCZOS
+    )
+    return rgba.resize((face_size, face_size), resample)
+
+
+def _paste_shrunk_face(
+    img,
+    face,
+    *,
+    cx: int,
+    cy: int,
+    face_size: int,
+    rim: tuple[int, int, int, int] | None = None,
+) -> None:
+    """Shrink a source face crop and paste it centered at (cx, cy)."""
+    from PIL import Image, ImageDraw
+
+    scaled = _prepare_face_patch(face, face_size)
+    # Soft circular matte so the paste reads as a face patch, not a square stamp.
+    # Content is still the original face art — not a geometric flat circle.
+    mask = Image.new("L", (face_size, face_size), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, face_size - 1, face_size - 1], fill=255)
+    x0 = cx - face_size // 2
+    y0 = cy - face_size // 2
+    img.paste(scaled, (x0, y0), mask)
+    if rim is not None:
+        draw = ImageDraw.Draw(img)
+        r = face_size // 2
+        draw.ellipse(
+            [cx - r, cy - r, cx + r - 1, cy + r - 1],
+            outline=rim,
+        )
+
+
+def _draw_dai_mark(
     draw: object,
     size: int,
     *,
     grayed: bool = False,
 ) -> None:
-    """Crisp legible AID label for 16/32 (replaces blurred caption)."""
+    """
+    Crisp legible DAI label for 16/32 (replaces blurred caption).
+
+    Colors match packaged “Defended by AI”: D in caption white, AI in caption teal.
+    """
     from PIL import ImageFont
 
-    fill = (200, 200, 200, 255) if grayed else (236, 253, 245, 255)
+    white = (200, 200, 200, 255) if grayed else _CAPTION_WHITE
+    teal = (170, 170, 170, 255) if grayed else _CAPTION_TEAL
     font_size = 5 if size <= 16 else 9
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", font_size)
@@ -196,63 +252,60 @@ def _draw_aid_mark(
             font = ImageFont.truetype("DejaVuSans.ttf", font_size)
         except OSError:
             font = ImageFont.load_default()
-    text = "AID"
-    bbox = draw.textbbox((0, 0), text, font=font)  # type: ignore[attr-defined]
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    x = (size - tw) // 2
-    y = size - th - max(1, size // 16)
+
+    letters = (("D", white), ("A", teal), ("I", teal))
+    widths: list[int] = []
+    height = 0
+    for ch, _fill in letters:
+        bbox = draw.textbbox((0, 0), ch, font=font)  # type: ignore[attr-defined]
+        widths.append(bbox[2] - bbox[0])
+        height = max(height, bbox[3] - bbox[1])
+    total_w = sum(widths)
+    x = (size - total_w) // 2
+    y = size - height - max(1, size // 16)
     # Clear any residual smear under the mark.
     draw.rectangle(  # type: ignore[attr-defined]
         [0, max(0, y - 1), size, size],
         fill=(24, 28, 32, 255),
     )
-    draw.text((x, y), text, fill=fill, font=font)  # type: ignore[attr-defined]
+    for (ch, fill), tw in zip(letters, widths):
+        draw.text((x, y), ch, fill=fill, font=font)  # type: ignore[attr-defined]
+        x += tw
 
 
 def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     """
-    16/32 tray: direct small-scale of source shield + refined mini-faces.
+    16/32 tray: shaded source shield + shrunk original face crops + DAI.
 
     Shield/shading from LANCZOS downscale of packaged (or full brand) art
-    with caption cropped out. Overlay muted warm/cool faces that look toward
-    each other; cool rim is subtle **teal**. Crisp ``AID`` replaces blurred
-    large-icon caption text.
+    with caption cropped out. Faces are LANCZOS-shrunk copies of the large
+    icon’s warm/cool circuit profiles (facing each other), not geometric
+    circles. Cool face keeps a subtle teal rim. Crisp ``DAI`` uses Defended-by-AI
+    caption colors (white D, teal AI).
     """
     from PIL import ImageDraw
 
     img = _source_icon_scaled(size, grayed=grayed)
-    draw = ImageDraw.Draw(img)
+    left_face, right_face = _face_crops_from_source(grayed=grayed)
 
     cx = size // 2
-    # Closer pairing (like large icon), features biased toward center.
-    face_r = max(2, size // 6)
+    # Closer pairing like the large icon; faces look toward center.
+    face_size = max(4, int(size * 0.42))
     face_y = int(size * 0.38)
-    gap = max(face_r + 1, size // 5)
+    gap = max(face_size // 2 + 1, size // 5)
     left_cx = cx - gap
     right_cx = cx + gap
 
-    warm = (125, 125, 125, 255) if grayed else (130, 125, 95, 255)
-    cool = (135, 135, 135, 255) if grayed else (55, 130, 140, 255)
-    cool_rim = (150, 150, 150, 255) if grayed else (15, 118, 110, 255)
-    feature = (90, 90, 90, 255) if grayed else (30, 45, 50, 255)
-
-    draw.ellipse(
-        [left_cx - face_r, face_y - face_r, left_cx + face_r, face_y + face_r],
-        fill=warm,
+    rim = None if grayed else _TEAL_RIM
+    _paste_shrunk_face(
+        img, left_face, cx=left_cx, cy=face_y, face_size=face_size, rim=None
     )
-    _draw_mini_face_features(
-        draw, left_cx, face_y, face_r, feature=feature, toward=1
+    _paste_shrunk_face(
+        img, right_face, cx=right_cx, cy=face_y, face_size=face_size, rim=rim
     )
 
-    draw.ellipse(
-        [right_cx - face_r, face_y - face_r, right_cx + face_r, face_y + face_r],
-        fill=cool,
-        outline=cool_rim,
-    )
-    _draw_mini_face_features(
-        draw, right_cx, face_y, face_r, feature=feature, toward=-1
-    )
-    _draw_aid_mark(draw, size, grayed=grayed)
+    draw = ImageDraw.Draw(img)
+    _draw_dai_mark(draw, size, grayed=grayed)
     return img
 
 
