@@ -61,20 +61,25 @@ The tray checks GitHub **releases** for a newer `AntiAIHacker-Demo.exe` (release
 are cut from `main`). When a newer asset is found — on the daily check or via
 **Check for updates now** — it cross-checks
 `anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply` against the local
-authority mirror (`%LOCALAPPDATA%\AntiAIHacker\local_mirror\`), then prompts:
+authority mirror (`%LOCALAPPDATA%\AntiAIHacker\local_mirror\`), then prompts
+twice:
 
-> There's an update available … Would you like to update?
+1. Update available: *There's an update available … Would you like to update?*
+2. Rebuild/install now: *Rebuild now?*
 
-- **Local match** + **Yes** → verify download → graceful stop → replace exe → relaunch.
-- **Local mismatch / no local record** + **Yes** → counts as **explicit** approval
-  to apply GitHub despite local authority; then install. Prompt text warns that
-  the local mirror is authoritative.
-- **No** → current build unchanged; that release tag is remembered so scheduled
-  checks do not re-nag until a newer tag appears (manual check still re-prompts).
+- **Local match** + **Yes** on both → verify download → graceful stop → replace
+  exe → relaunch.
+- **Local mismatch / no local record** + **Yes** on the first dialog → counts as
+  **explicit** approval to apply GitHub despite local authority; install still
+  waits for **Yes** on *Rebuild now?*. Prompt text warns that the local mirror
+  is authoritative.
+- **No** on either dialog → current build unchanged; that release tag is
+  remembered so scheduled checks do not re-nag until a newer tag appears
+  (manual check still re-prompts).
 
-There is **no** silent / auto-install path and **no** silent trust of GitHub
-`main`/releases. Fuller mirror/backup tooling is owned by the Local mirror
-authority work (AAHP-45).
+There is **no** silent / auto-install path, **no** auto-rebuild without the
+second confirmation, and **no** silent trust of GitHub `main`/releases. Fuller
+mirror/backup tooling is owned by the Local mirror authority work (AAHP-45).
 
 ## Safety
 

@@ -15,10 +15,11 @@ Active menu
 Research + rules auto-update bots, and GitHub exe update checks, run in the
 background whenever the tray is active (no enable toggles). When a newer GitHub
 release asset exists, the tray cross-checks the local authority mirror
-(``local_mirror.authority_allows_remote_apply``) and prompts “There's an
-update… would you like to update?” — install only on Yes and only when the
-remote matches local or the user explicitly approves a mismatch; No leaves the
-current build unchanged.
+(``local_mirror.authority_allows_remote_apply``) and prompts twice: first
+“There's an update… would you like to update?” (including explicit approval
+when local mirror does not match), then “Rebuild now?” — install only when
+both are Yes and only when the remote matches local or the user explicitly
+approves a mismatch; No on either leaves the current build unchanged.
 
 Live Threat Monitor watches real host signals (processes / sensitive dirs /
 local AI ports) separately from the synthetic EvalMonitor. Installed-payload

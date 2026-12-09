@@ -249,14 +249,25 @@ def test_user_may_apply_remote_blocks_mismatch_without_yes(
     )
     staged = tmp_path / "staged.exe"
     staged.write_bytes(b"MZ")
+    rebuild_calls: list[bool] = []
+
+    def _rebuild(*_a, **_k):
+        rebuild_calls.append(True)
+        return True
+
     monkeypatch.setattr(
         "anti_ai_hacker.ui.app_updater.prompt_install_restart",
         lambda *a, **k: False,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_rebuild_now",
+        _rebuild,
     )
     apply, decision = user_may_apply_remote(result, staged)
     assert apply is False
     assert decision is not None
     assert decision.matches_local is False
+    assert rebuild_calls == []
 
 
 def test_user_may_apply_remote_match_path_on_yes(
@@ -286,8 +297,87 @@ def test_user_may_apply_remote_match_path_on_yes(
         "anti_ai_hacker.ui.app_updater.prompt_install_restart",
         lambda *a, **k: True,
     )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_rebuild_now",
+        lambda *a, **k: True,
+    )
     apply, decision = user_may_apply_remote(result, staged)
     assert apply is True
     assert decision is not None
     assert decision.matches_local is True
+    assert decision.allowed is True
+
+
+def test_user_may_apply_remote_blocks_without_rebuild_yes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    digest = "sha256:" + ("cd" * 32)
+    record_local_asset(
+        name="AntiAIHacker-Demo.exe",
+        tag="v0.2.0",
+        digest=digest,
+        size=2,
+    )
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=2,
+        digest=digest,
+    )
+    result = UpdateCheckResult(
+        ok=True, message="newer", newer=True, asset=asset
+    )
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(b"MZ")
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_install_restart",
+        lambda *a, **k: True,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_rebuild_now",
+        lambda *a, **k: False,
+    )
+    apply, decision = user_may_apply_remote(result, staged)
+    assert apply is False
+    assert decision is not None
+    assert decision.matches_local is True
+    assert decision.allowed is True
+
+
+def test_user_may_apply_remote_mismatch_needs_both_yes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    record_local_asset(
+        name="AntiAIHacker-Demo.exe",
+        tag="v0.2.0",
+        digest="sha256:local",
+        size=10,
+    )
+    asset = ReleaseAsset(
+        tag="v0.2.0",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=10,
+        digest="sha256:remote",
+    )
+    result = UpdateCheckResult(
+        ok=True, message="newer", newer=True, asset=asset
+    )
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(b"MZ")
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_install_restart",
+        lambda *a, **k: True,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.prompt_rebuild_now",
+        lambda *a, **k: True,
+    )
+    apply, decision = user_may_apply_remote(result, staged)
+    assert apply is True
+    assert decision is not None
+    assert decision.matches_local is False
     assert decision.allowed is True

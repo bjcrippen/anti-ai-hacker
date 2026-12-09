@@ -7,15 +7,19 @@ Demo prefers ``AntiAIHacker-Demo.exe``; personal prefers
 local-only by default).
 
 **Confirm-before-update:** when a newer release asset is found, the tray prompts
-the user. Install runs only on Yes; Decline leaves the running build unchanged
-and remembers the declined tag so scheduled checks do not re-nag until a newer
-tag appears (manual “Check for updates now” still re-prompts).
+twice. First dialog: update available (approve the remote, including explicit
+local-mirror override when needed). Second dialog: rebuild/install now
+(``Rebuild now?``). Install runs only when both Yes answers are given; Decline
+on either leaves the running build unchanged and remembers the declined tag so
+scheduled checks do not re-nag until a newer tag appears (manual “Check for
+updates now” still re-prompts).
 
 **Local mirror authority:** before applying a GitHub asset, the updater calls
 ``anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply``. Remote apply
 is allowed only when the asset **matches** the local authority mirror **or**
 the user gives **explicit** approval on a mismatch / missing-local prompt.
-GitHub ``main``/releases are never silently trusted.
+GitHub ``main``/releases are never silently trusted. There is still no
+auto-rebuild without the second confirmation.
 
 There is no silent / auto-install path.
 
@@ -446,10 +450,11 @@ def prompt_install_restart(
     authority: AuthorityDecision | None = None,
 ) -> bool:
     """
-    Tk prompt: There's an update — would you like to update?
+    First Tk prompt: There's an update — would you like to update?
 
     When the local mirror does not match GitHub, wording requires explicit
-    approval that local is being overridden. Yes installs; No = no change.
+    approval that local is being overridden. Yes continues to the rebuild
+    confirmation; No = no change. Does not install by itself.
     """
     try:
         import tkinter as tk
@@ -473,8 +478,8 @@ def prompt_install_restart(
             f"LOCAL MIRROR IS AUTHORITATIVE.\n"
             f"{decision.reason}\n\n"
             f"Asset: {name}\n\n"
-            "Yes — explicitly approve applying this GitHub asset anyway "
-            "(install and restart).\n"
+            "Yes — explicitly approve this GitHub asset "
+            "(next step asks to rebuild/install).\n"
             "No — keep the current build unchanged (local wins)."
         )
     else:
@@ -492,10 +497,44 @@ def prompt_install_restart(
             f"(Verified: size/PE"
             + (", sha256" if result.asset and result.asset.digest else "")
             + ")\n\n"
-            "Yes — install and restart (running instances stop first).\n"
+            "Yes — approve this update "
+            "(next step asks to rebuild/install).\n"
             "No — keep the current build unchanged."
         )
 
+    ok = messagebox.askyesno(title, body, parent=root)
+    root.destroy()
+    return bool(ok)
+
+
+def prompt_rebuild_now(
+    result: UpdateCheckResult,
+    staged: Path,
+) -> bool:
+    """
+    Second Tk prompt: Rebuild now?
+
+    Required after the update-available (or local-mirror explicit-approval)
+    Yes path. No auto-rebuild without this ask.
+    """
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+    except Exception:  # noqa: BLE001
+        return False
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    tag = result.asset.tag if result.asset else "?"
+    name = result.asset.name if result.asset else staged.name
+    title = "Anti AI Hacker — Rebuild now?"
+    body = (
+        "Rebuild now?\n\n"
+        f"Install update {tag} ({name}) and restart?\n"
+        "Running instances will stop first.\n\n"
+        "Yes — rebuild/install now.\n"
+        "No — keep the current build running (do not rebuild yet)."
+    )
     ok = messagebox.askyesno(title, body, parent=root)
     root.destroy()
     return bool(ok)
@@ -505,11 +544,12 @@ def user_may_apply_remote(
     result: UpdateCheckResult, staged: Path
 ) -> tuple[bool, AuthorityDecision | None]:
     """
-    Prompt the user and enforce local-mirror authority.
+    Prompt the user (update available, then rebuild now) and enforce
+    local-mirror authority.
 
     Returns (apply, decision). ``apply`` is True only when the user confirms
-    and ``authority_allows_remote_apply`` permits the remote (match or
-    explicit approval). Decline → no change.
+    both dialogs and ``authority_allows_remote_apply`` permits the remote
+    (match or explicit approval). Decline on either prompt → no change.
     """
     if result.asset is None:
         return False, None
@@ -523,6 +563,9 @@ def user_may_apply_remote(
         # Yes on a mismatch / missing-local prompt = explicit remote approval.
         decision = evaluate_remote_authority(result.asset, user_approved=True)
     if not decision.allowed:
+        return False, decision
+    # Second confirmation: never auto-rebuild after the update-available Yes.
+    if not prompt_rebuild_now(result, staged):
         return False, decision
     try:
         # Fold the staged file into local authority after a permitted apply.
