@@ -114,13 +114,22 @@ $track = @(
 $unauthorized = New-Object System.Collections.Generic.List[string]
 $matches = 0
 $localOnly = New-Object System.Collections.Generic.List[string]
+$absent = New-Object System.Collections.Generic.List[string]
+$fetchErrors = New-Object System.Collections.Generic.List[string]
 
 Write-Host "Comparing local mirror vs GitHub $Ref ($Repo)"
 Write-Host "  mirror_root: $MirrorRoot"
 
 foreach ($rel in $track) {
     $localSha = $localMap[$rel]
-    $remoteSha = Get-RemoteSha256 $rel
+    try {
+        $remoteSha = Get-RemoteSha256 $rel
+    } catch {
+        # Network/API failure is inconclusive — never invent unauthorized diverge.
+        $fetchErrors.Add($rel) | Out-Null
+        Write-Host "  [fetch_error] $rel"
+        continue
+    }
     if ($localSha -and $remoteSha -and ($localSha -eq $remoteSha)) {
         $matches++
         continue
@@ -140,20 +149,43 @@ foreach ($rel in $track) {
         Write-Host "  [remote_only] $rel"
         continue
     }
+    # Both absent — abstain; never invent match or diverge.
+    $absent.Add($rel) | Out-Null
+    Write-Host "  [absent] $rel"
+}
+
+# Positive evidence required: OK only with ≥1 digest match and no diverge/fetch errors.
+$evidence = "inconclusive"
+$ok = $false
+$message = ""
+if ($localMap.Count -eq 0 -and $matches -eq 0) {
+    $evidence = "uninitialized"
+    $message = "Local mirror key-files empty — run Initialize-LocalMirror.ps1 on this Windows PC first."
+} elseif ($fetchErrors.Count -gt 0 -and $unauthorized.Count -eq 0) {
+    $evidence = "inconclusive"
+    $message = "Mirror compare inconclusive: remote fetch failed for $($fetchErrors.Count) path(s). Retry — not a match or diverge."
+} elseif ($unauthorized.Count -gt 0) {
+    $evidence = "diverged"
+    $message = "Unauthorized remote alterations vs local mirror ($($unauthorized.Count) path(s)). Local wins."
+} elseif ($matches -gt 0) {
+    $evidence = "positive_ok"
+    $ok = $true
+    $message = "Local mirror matches GitHub $Ref for tracked key paths ($matches positive digest match(es))."
+} else {
+    $evidence = "inconclusive"
+    $message = "Mirror compare produced no positive digest matches. Absences are not a pass."
 }
 
 $now = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 $authority | Add-Member -NotePropertyName last_compare -NotePropertyValue ([ordered]@{
     at                 = $now
-    ok                 = ($unauthorized.Count -eq 0)
+    ok                 = $ok
     ref                = $Ref
     match_count        = $matches
     unauthorized_count = $unauthorized.Count
-    message            = if ($unauthorized.Count -eq 0) {
-        "Local mirror matches GitHub $Ref for tracked key paths."
-    } else {
-        "Unauthorized remote alterations vs local mirror ($($unauthorized.Count) path(s)). Local wins."
-    }
+    fetch_error_count  = $fetchErrors.Count
+    evidence           = $evidence
+    message            = $message
 }) -Force
 
 if ($unauthorized.Count -gt 0) {
@@ -162,6 +194,8 @@ if ($unauthorized.Count -gt 0) {
         paths       = @($unauthorized)
         detected_at = $now
     }) -Force
+} elseif ($evidence -eq "positive_ok") {
+    $authority.pending_remote_approval = $null
 }
 
 if ($Approve) {
@@ -181,11 +215,19 @@ if ($Approve) {
 
 ($authority | ConvertTo-Json -Depth 8) | Set-Content -Path $AuthPath -Encoding UTF8
 
-Write-Host "Matches: $($matches)  Unauthorized remote alterations: $($unauthorized.Count)  Local-only: $($localOnly.Count)"
-if ($unauthorized.Count -gt 0 -and -not $Approve) {
+Write-Host "Matches: $($matches)  Unauthorized: $($unauthorized.Count)  Local-only: $($localOnly.Count)  Fetch-errors: $($fetchErrors.Count)  Absent: $($absent.Count)  evidence=$evidence"
+if ($Approve) {
+    Write-Host "OK — owner approval recorded."
+    exit 0
+}
+if ($unauthorized.Count -gt 0) {
     Write-Host "LOCAL WINS — do not apply GitHub changes unless they match or you approve (-Approve)."
     Write-Host "Update gate: authority_allows_remote_apply (EXE assets) still requires match or explicit Yes."
     exit 2
 }
-Write-Host "OK — local authority agrees with remote (or approval recorded)."
+if (-not $ok) {
+    Write-Host "INCONCLUSIVE / uninitialized — absences and fetch errors are not a pass. Re-run Initialize then Compare on this PC."
+    exit 3
+}
+Write-Host "OK — positive local-mirror digest matches agree with remote."
 exit 0
