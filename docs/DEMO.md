@@ -58,8 +58,13 @@ Requires a desktop session for the tray (pystray) and Tk status window.
 ## App updates (confirm before install + local mirror gate)
 
 The tray checks GitHub **releases** for a newer `AntiAIHacker-Demo.exe` (releases
-are cut from `main`). When a newer asset is found — on the daily check or via
-**Check for updates now** — it cross-checks
+are cut from `main`). **Check for updates now** always shows a visible
+messagebox result — including *Up to date …*, missing-asset, and check/download
+failure paths — so the outcome is not buried in the Status event log when
+Status is closed.
+
+When a newer asset is found — on the daily check or via **Check for updates
+now** — it cross-checks
 `anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply` against the local
 authority mirror (`%LOCALAPPDATA%\AntiAIHacker\local_mirror\`), then prompts
 twice:

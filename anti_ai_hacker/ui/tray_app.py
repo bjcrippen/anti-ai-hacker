@@ -13,8 +13,10 @@ Active menu
 - Exit
 
 Research + rules auto-update bots, and GitHub exe update checks, run in the
-background whenever the tray is active (no enable toggles). When a newer GitHub
-release asset exists, the tray cross-checks the local authority mirror
+background whenever the tray is active (no enable toggles). **Check for updates
+now** always shows a visible messagebox for up-to-date / no-asset / check-failed
+results (not only a Status log line). When a newer GitHub release asset exists,
+the tray cross-checks the local authority mirror
 (``local_mirror.authority_allows_remote_apply``) and prompts twice: first
 “There's an update… would you like to update?” (including explicit approval
 when local mirror does not match), then “Rebuild now?” — install only when
@@ -46,6 +48,7 @@ from anti_ai_hacker.ui.app_updater import (
     apply_update_and_restart,
     build_flavor,
     clear_declined_update,
+    prompt_update_check_result,
     record_update_declined,
     user_may_apply_remote,
 )
@@ -114,6 +117,7 @@ class TrayApplication:
         self.app_updater = AppUpdateScheduler(
             on_message=self._updater_message,
             on_update_available=self._on_update_available,
+            on_check_result=self._updater_check_result,
             on_prepare_install=self._prepare_install_shutdown,
             status_store=self.store,
             flavor=flavor,
@@ -233,6 +237,10 @@ class TrayApplication:
 
     def _updater_message(self, level: str, message: str) -> None:
         self.store.add_event(level, message)
+
+    def _updater_check_result(self, result: UpdateCheckResult) -> None:
+        """Visible prompt for manual check outcomes (up to date / failure / soft miss)."""
+        prompt_update_check_result(result)
 
     def _start_containment_offers(self) -> None:
         if self._containment_thread and self._containment_thread.is_alive():
