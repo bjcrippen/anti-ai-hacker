@@ -6,6 +6,8 @@
 - Status window: brand title hierarchy, listbox contrast, accent Refresh,
   even padding — matches approved preview
   (`media/status-theme-preview-target1.png`).
+- Get Help / after-open note + expired-trial Status use the same theme;
+  About banner padding tightened so summary metrics scan first.
 
 ## Unreleased — Docs drift CI (usability-tied)
 

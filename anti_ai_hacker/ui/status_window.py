@@ -114,7 +114,7 @@ class StatusWindow:
                     "synthetic eval remains for lab scores"
                 ),
                 padx=8,
-                pady=6,
+                pady=4,
                 wraplength=580,
                 justify=tk.LEFT,
             )
@@ -134,7 +134,7 @@ class StatusWindow:
                     "Local mirror on this PC is authoritative for updates."
                 ),
                 padx=8,
-                pady=6,
+                pady=4,
                 wraplength=580,
                 justify=tk.LEFT,
             )
@@ -321,40 +321,45 @@ class StatusWindow:
         root.geometry("420x200")
         root.minsize(360, 160)
         self.root = root
+        apply_window_theme(root)
 
-        frame = ttk.Frame(root, padding=16)
+        pad = SPACING["window"]
+        section = SPACING["section"]
+        frame = ttk.Frame(root, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
 
         # Version still visible on expired window for support.
         ttk.Label(
             frame,
             text=display_version(demo_mode=self.demo_mode),
-            foreground="#64748b",
-            font=("Segoe UI", 9),
+            style="Muted.TLabel",
         ).pack(anchor=tk.NE)
 
-        tk.Label(
+        expired = tk.Label(
             frame,
             text=EXPIRED_MESSAGE,
-            fg="#7f1d1d",
-            font=("Segoe UI", 12, "bold"),
             wraplength=360,
             justify=tk.CENTER,
-        ).pack(expand=True, pady=12)
+        )
+        style_banner(expired, kind="danger")
+        expired.pack(expand=True, pady=section)
 
         ttk.Label(
             frame,
             text="The tray icon remains visible but non-functional. Use Exit on the tray menu.",
             wraplength=360,
             justify=tk.CENTER,
-        ).pack(pady=(0, 8))
+            style="Muted.TLabel",
+        ).pack(pady=(0, section))
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill=tk.X)
         ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
             side=tk.LEFT
         )
-        ttk.Button(buttons, text="Close", command=self.close).pack(side=tk.RIGHT)
+        ttk.Button(
+            buttons, text="Close", style="Accent.TButton", command=self.close
+        ).pack(side=tk.RIGHT)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.mainloop()
         self.root = None
