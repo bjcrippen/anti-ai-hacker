@@ -1,5 +1,18 @@
 # Release notes
 
+## 0.1.15 — Visible Check for updates dialogs when Tk root fails
+
+**Reason for this update:** Manual **Check for updates** (and other shared
+outcome dialogs) could silently skip the messagebox when transient Tk root
+creation failed after the `#31` `user_feedback` helpers — leaving users with
+no visible result.
+
+- `show_outcome` still calls `messagebox` when `tk_dialog_root()` fails.
+- `prompt_update_check_result` parents via `_tk_dialog_root` again so the
+  visible info/error dialogs are required and delivered.
+- Regression: root-creation failure still surfaces info + error dialogs.
+- Packaging DisplayVersion / `__version__`: **0.1.15**.
+
 ## 0.1.14 — Live threat-intel cross-ref before containment
 
 **Reason for this update:** before quarantine/delete is offered for an
