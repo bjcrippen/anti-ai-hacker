@@ -26,6 +26,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Product version sync
+        shell: bash
+        run: PYTHONPATH=. python -m tools.check_version_sync
+
       - name: Install deps and build
         shell: pwsh
         run: |
