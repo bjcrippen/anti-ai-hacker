@@ -30,6 +30,7 @@ CURRENT_SURFACES: tuple[str, ...] = (
     "docs/personal-windows-release.md",
     "community-intel-responder/knowledge/README.md",
     "community-intel-responder/knowledge/bots.md",
+    "community-intel-responder/knowledge/community-ai-threat-intel.snapshot.md",
     "anti_ai_hacker/ui/live_monitor.py",
     "anti_ai_hacker/ui/miss_consent.py",
     "anti_ai_hacker/ui/miss_telemetry.py",
@@ -122,6 +123,14 @@ REQUIRED_MARKERS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ),
     (
         "docs/bots.md",
+        "2 PM Pacific schedule near daily_5pm legacy token",
+        re.compile(
+            r"daily_5pm.{0,160}2\s*PM\s+Pacific|2\s*PM\s+Pacific.{0,160}daily_5pm",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+    (
+        "community-intel-responder/knowledge/community-ai-threat-intel.snapshot.md",
         "2 PM Pacific schedule near daily_5pm legacy token",
         re.compile(
             r"daily_5pm.{0,160}2\s*PM\s+Pacific|2\s*PM\s+Pacific.{0,160}daily_5pm",

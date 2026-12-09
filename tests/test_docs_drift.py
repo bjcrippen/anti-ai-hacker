@@ -49,6 +49,15 @@ def _clean_surface_tree() -> dict[str, str]:
                 Rows use build_track daily_5pm. The daily_5pm token is legacy;
                 the schedule is 2 PM Pacific.
                 """
+        elif (
+            relative
+            == "community-intel-responder/knowledge/community-ai-threat-intel.snapshot.md"
+        ):
+            files[relative] = """
+                # CIR threat-intel snapshot
+                Minor track uses build_track daily_5pm (legacy token);
+                the schedule is 2 PM Pacific.
+                """
         elif relative == "anti_ai_hacker/ui/miss_consent.py":
             files[relative] = '''
                 CONSENT_PROMPT_TEXT = (

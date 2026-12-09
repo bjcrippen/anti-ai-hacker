@@ -35,8 +35,8 @@ Used by LiveThreatMonitor miss/FP/FN reporting and the daytime research bot. See
 
 | Class | Criteria (any one may qualify as major) | Pipeline |
 |-------|-----------------------------------------|----------|
-| **Major** | (1) **High severity:** user-labeled or system severity is critical / `malicious_agent` core miss (FN on confirmed ARTEX/AOF/C2-class marker, or FP that would quarantine/block a widely used benign app). (2) **Widespread impact:** same miss pattern likely to hit many hosts (broad process/port/file prefix, default TEMP/Public watches, common LLM client names). (3) **Core detection gap:** missing coverage for a P0 encoded IOC family already in packs (Huntress/FBI/CISA ARTEX-AOF class) or a regression that disables pack loading. | Fast-track: research immediately → code counter → **viability required** → **immediate out-of-cycle build PR** (do not wait for 5 PM). No auto-merge. |
-| **Minor** | Single-host edge case; inventory-only label wrong; non-blocking FP already known (e.g. substring noise); taxonomy/NIDS/prompt gaps deferred by design; cosmetic severity wording. | Normal daily cycle: research → viability → 5 PM Pacific build. |
+| **Major** | (1) **High severity:** user-labeled or system severity is critical / `malicious_agent` core miss (FN on confirmed ARTEX/AOF/C2-class marker, or FP that would quarantine/block a widely used benign app). (2) **Widespread impact:** same miss pattern likely to hit many hosts (broad process/port/file prefix, default TEMP/Public watches, common LLM client names). (3) **Core detection gap:** missing coverage for a P0 encoded IOC family already in packs (Huntress/FBI/CISA ARTEX-AOF class) or a regression that disables pack loading. | Fast-track: research immediately → code counter → **viability required** → **immediate out-of-cycle build PR** (do not wait for the daily 2 PM Pacific build). Auto-merge after viability when local mirror authority allows. |
+| **Minor** | Single-host edge case; inventory-only label wrong; non-blocking FP already known (e.g. substring noise); taxonomy/NIDS/prompt gaps deferred by design; cosmetic severity wording. | Normal daily cycle: research → viability → **2 PM Pacific** build (`daily_5pm` token is legacy naming). |
 
 Default when unclear: treat as **major** if the event involves `malicious_agent` FN or ARTEX/FBI P0 markers; otherwise **minor**.
 
@@ -73,8 +73,8 @@ Default when unclear: treat as **major** if the event involves `malicious_agent`
 
 | Class | `severity` | `build_track` | After viability |
 |-------|-----------|---------------|-----------------|
-| **Major** | `major` | `immediate_out_of_cycle` | Immediate out-of-cycle build PR → **auto-merge** (do not wait for 5 PM) |
-| **Minor** | `minor` | `daily_5pm` | Normal daily research → **5 PM Pacific** build → **auto-merge** |
+| **Major** | `major` | `immediate_out_of_cycle` | Immediate out-of-cycle build PR → **auto-merge** (do not wait for the daily 2 PM Pacific build) |
+| **Minor** | `minor` | `daily_5pm` | Normal daily research → **2 PM Pacific** build (`daily_5pm` is legacy token) → **auto-merge** |
 
 ### Major when any of these hold (monitor / classifier criteria)
 
