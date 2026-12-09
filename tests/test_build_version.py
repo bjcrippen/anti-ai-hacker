@@ -18,7 +18,7 @@ def test_packaging_env_uses_plain_version(monkeypatch) -> None:
     # Packaging env wins over demo env / demo_mode flag.
     assert display_version(demo_mode=True) == f"v{__version__}"
     assert display_version(demo_mode=False) == f"v{__version__}"
-    assert __version__ == "0.1.20"
+    assert __version__ == "0.1.21"
 
 
 def test_demo_env_without_packaging(monkeypatch) -> None:

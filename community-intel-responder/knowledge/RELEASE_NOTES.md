@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.1.21 — Designer UI confirmation demo
+
+**Reason for this update:** publish a fresh Windows demo EXE from tip with the
+designer UI train (Status theme, themed Get Help/expired dialogs, tray A+B+DAI).
+
+- Status theme + themed Get Help / expired-trial Status (#44 / #45).
+- Tray 16/32 glyph Concept A+B + DAI (#47).
+- Packaging DisplayVersion / `__version__`: **0.1.21**.
+
 ## 0.1.20 — Close freeze + silent update install
 
 **Reason for this update:** ship the Close/dialog freeze fix and hide the
