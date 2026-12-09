@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Protocol
 
 from anti_ai_hacker.ui.theme import COLORS, FONTS, SPACING, apply_window_theme
+from anti_ai_hacker.ui.window_close import bind_close_protocol, safe_destroy
 
 ProgressCallback = Callable[["ProgressEvent"], None]
 
@@ -183,6 +184,10 @@ class UpdateProgressPopup:
             self._bar.pack(fill=tk.X, pady=(0, SPACING["tight"]))
             self._mode = "determinate"
 
+            # Chrome X dismisses the pop-up only — download/install continues
+            # on the worker. Never leave an unresponsive modal shell.
+            bind_close_protocol(win, self.close)
+
             try:
                 win.deiconify()
                 win.lift()
@@ -248,6 +253,8 @@ class UpdateProgressPopup:
 
     def close(self) -> None:
         root = self.root
+        bar = self._bar
+        mode = self._mode
         self.root = None
         self._bar = None
         self._status = None
@@ -256,14 +263,11 @@ class UpdateProgressPopup:
         if root is None:
             return
         try:
-            if self._mode == "indeterminate" and self._bar is not None:
-                self._bar.stop()
+            if mode == "indeterminate" and bar is not None:
+                bar.stop()
         except Exception:  # noqa: BLE001
             pass
-        try:
-            root.destroy()
-        except Exception:  # noqa: BLE001
-            pass
+        safe_destroy(root, quit_mainloop=self._owns_root)
 
 
 def _format_bytes(n: int) -> str:

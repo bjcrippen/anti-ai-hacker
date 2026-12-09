@@ -1,0 +1,319 @@
+"""Close-path helpers: chrome X must stay responsive."""
+
+from __future__ import annotations
+
+import time
+from unittest.mock import MagicMock
+
+from anti_ai_hacker.ui import window_close
+from anti_ai_hacker.ui.status_store import StatusStore
+from anti_ai_hacker.ui.status_window import StatusWindow
+from anti_ai_hacker.ui.tray_app import TrayApplication
+
+
+def test_safe_destroy_releases_grab_quits_and_destroys() -> None:
+    root = MagicMock()
+    grabber = MagicMock()
+    root.grab_current.return_value = grabber
+
+    window_close.safe_destroy(root, quit_mainloop=True)
+
+    grabber.grab_release.assert_called()
+    root.grab_release.assert_called()
+    root.quit.assert_called_once()
+    root.destroy.assert_called_once()
+
+
+def test_safe_destroy_never_raises() -> None:
+    root = MagicMock()
+    root.grab_current.side_effect = RuntimeError("boom")
+    root.quit.side_effect = RuntimeError("quit boom")
+    root.destroy.side_effect = RuntimeError("destroy boom")
+    window_close.safe_destroy(root)  # must not raise
+
+
+def test_schedule_safe_destroy_uses_after() -> None:
+    root = MagicMock()
+    scheduled: list = []
+
+    def capture(ms, fn):
+        scheduled.append((ms, fn))
+
+    root.after.side_effect = capture
+    window_close.schedule_safe_destroy(root, quit_mainloop=True)
+    assert scheduled
+    assert scheduled[0][0] == 0
+    scheduled[0][1]()
+    root.destroy.assert_called_once()
+
+
+def test_status_close_marshals_destroy_via_after() -> None:
+    store = StatusStore()
+    win = StatusWindow(store)
+    root = MagicMock()
+    scheduled: list = []
+
+    def capture(ms, fn):
+        scheduled.append((ms, fn))
+
+    root.after.side_effect = capture
+    win.root = root
+    win.close()
+    assert win._closing is True
+    assert win.root is None
+    assert scheduled
+    scheduled[0][1]()
+    root.destroy.assert_called_once()
+    root.quit.assert_called_once()
+
+
+def test_status_close_is_idempotent() -> None:
+    win = StatusWindow(StatusStore())
+    win.root = None
+    win._closing = True
+    win.close()  # no root — must not raise
+
+
+def test_status_tick_stops_when_closing() -> None:
+    win = StatusWindow(StatusStore())
+    root = MagicMock()
+    win.root = root
+    win._closing = True
+    win._tick()
+    root.after.assert_not_called()
+
+
+def test_status_refresh_runs_off_ui_thread(monkeypatch) -> None:
+    import anti_ai_hacker.ui.status_window as sw
+
+    store = StatusStore()
+    ran = {"n": 0}
+
+    def refresh() -> None:
+        ran["n"] += 1
+
+    win = StatusWindow(store, on_refresh_request=refresh)
+    root = MagicMock()
+    root.after.side_effect = lambda _ms, fn: fn()
+    win.root = root
+    shown: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        sw.messagebox,
+        "showinfo",
+        lambda title, message, parent=None: shown.append((title, message)),
+    )
+    monkeypatch.setattr(
+        sw.messagebox,
+        "showerror",
+        lambda title, message, parent=None: shown.append((title, message)),
+    )
+    monkeypatch.setattr(win, "_render", lambda: None)
+
+    win._refresh_clicked()
+    deadline = time.time() + 2.0
+    while ran["n"] == 0 and time.time() < deadline:
+        time.sleep(0.01)
+    assert ran["n"] == 1
+    deadline = time.time() + 2.0
+    while not shown and time.time() < deadline:
+        time.sleep(0.01)
+    assert shown
+    assert shown[0][0] == "Refreshed"
+
+
+def test_tray_toggle_autostart_offloads_to_worker(monkeypatch) -> None:
+    app = TrayApplication.__new__(TrayApplication)
+    app.expired = False
+    started: list[str] = []
+
+    class FakeThread:
+        def __init__(self, target=None, name=None, daemon=None):
+            started.append(name or "")
+
+        def start(self) -> None:
+            return None
+
+    monkeypatch.setattr("anti_ai_hacker.ui.tray_app.threading.Thread", FakeThread)
+    app._on_toggle_autostart()
+    assert started == ["aah-toggle-autostart"]
+
+
+def test_tray_toggle_live_offloads_to_worker(monkeypatch) -> None:
+    app = TrayApplication.__new__(TrayApplication)
+    app.expired = False
+    started: list[str] = []
+
+    class FakeThread:
+        def __init__(self, target=None, name=None, daemon=None):
+            started.append(name or "")
+
+        def start(self) -> None:
+            return None
+
+    monkeypatch.setattr("anti_ai_hacker.ui.tray_app.threading.Thread", FakeThread)
+    app._on_toggle_live()
+    assert started == ["aah-toggle-live"]
+
+
+def test_autostart_shortcut_uses_subprocess_timeout(monkeypatch, tmp_path) -> None:
+    import anti_ai_hacker.ui.autostart as autostart
+
+    calls: list[dict] = []
+
+    def fake_run(*args, **kwargs):
+        calls.append({"args": args, "kwargs": kwargs})
+        completed = MagicMock()
+        completed.returncode = 0
+        completed.stderr = ""
+        completed.stdout = ""
+        return completed
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(autostart.subprocess, "run", fake_run)
+    monkeypatch.setattr(autostart.sys, "platform", "win32")
+    monkeypatch.setattr(autostart.sys, "executable", str(tmp_path / "python"))
+    # Ensure getattr(sys, "frozen", False) is False.
+    if hasattr(autostart.sys, "frozen"):
+        monkeypatch.delattr(autostart.sys, "frozen", raising=False)
+
+    autostart._write_startup_shortcut("ignored")
+    assert calls
+    assert calls[0]["kwargs"]["timeout"] == 30
+    cmd = calls[0]["args"][0]
+    assert cmd[0] == "powershell"
+    assert "-NonInteractive" in cmd
+    assert "-NoProfile" in cmd
+
+
+def test_update_progress_binds_wm_delete(monkeypatch) -> None:
+    import sys
+    import types
+
+    from anti_ai_hacker.ui.update_progress import UpdateProgressPopup
+
+    created: dict = {"win": None}
+
+    class FakeTk:
+        def __init__(self):
+            created["win"] = self
+            self._protocols: dict = {}
+
+        def title(self, *_a, **_k):
+            return None
+
+        def geometry(self, *_a, **_k):
+            return None
+
+        def minsize(self, *_a, **_k):
+            return None
+
+        def resizable(self, *_a, **_k):
+            return None
+
+        def attributes(self, *_a, **_k):
+            return None
+
+        def deiconify(self):
+            return None
+
+        def lift(self):
+            return None
+
+        def focus_force(self):
+            return None
+
+        def update_idletasks(self):
+            return None
+
+        def update(self):
+            return None
+
+        def protocol(self, name, handler):
+            self._protocols[name] = handler
+
+        def destroy(self):
+            return None
+
+        def quit(self):
+            return None
+
+        def grab_current(self):
+            return None
+
+        def grab_release(self):
+            return None
+
+        def after(self, *_a, **_k):
+            return None
+
+        def configure(self, **_k):
+            return None
+
+    class FakeFrame:
+        def __init__(self, *a, **k):
+            pass
+
+        def pack(self, **k):
+            return None
+
+    class FakeLabel:
+        def __init__(self, *a, **k):
+            pass
+
+        def pack(self, **k):
+            return None
+
+        def configure(self, **k):
+            return None
+
+    class FakeProgressbar:
+        def __init__(self, *a, **k):
+            pass
+
+        def pack(self, **k):
+            return None
+
+        def stop(self):
+            return None
+
+        def start(self, *_a):
+            return None
+
+        def configure(self, **k):
+            return None
+
+        def __setitem__(self, k, v):
+            return None
+
+    class FakeStyle:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def configure(self, *_a, **_k):
+            return None
+
+    tk_mod = types.ModuleType("tkinter")
+    tk_mod.Tk = FakeTk
+    tk_mod.Toplevel = FakeTk
+    tk_mod.TclError = type("TclError", (Exception,), {})
+    tk_mod.BOTH = "both"
+    tk_mod.X = "x"
+    tk_mod.W = "w"
+    tk_mod.HORIZONTAL = "horizontal"
+    ttk_mod = types.ModuleType("tkinter.ttk")
+    ttk_mod.Frame = FakeFrame
+    ttk_mod.Label = FakeLabel
+    ttk_mod.Progressbar = FakeProgressbar
+    ttk_mod.Style = FakeStyle
+    tk_mod.ttk = ttk_mod
+    monkeypatch.setitem(sys.modules, "tkinter", tk_mod)
+    monkeypatch.setitem(sys.modules, "tkinter.ttk", ttk_mod)
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.update_progress.apply_window_theme",
+        lambda *_a, **_k: None,
+    )
+
+    popup = UpdateProgressPopup()
+    popup.open(title="Downloading", subtitle="test")
+    assert created["win"] is not None
+    assert "WM_DELETE_WINDOW" in created["win"]._protocols

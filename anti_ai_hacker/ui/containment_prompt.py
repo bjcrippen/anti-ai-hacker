@@ -34,6 +34,7 @@ from anti_ai_hacker.ui.containment import (
 )
 from anti_ai_hacker.ui.threat_intel_xref import enrich_containment_candidate
 from anti_ai_hacker.ui.user_feedback import show_error, show_info
+from anti_ai_hacker.ui.window_close import bind_close_protocol, release_grabs, safe_destroy
 
 Choice = Literal["quarantine", "delete", "ignore"]
 
@@ -127,7 +128,8 @@ def _choose_containment_action_tk(
 
     def pick(value: Choice) -> None:
         choice["value"] = value
-        dialog.destroy()
+        release_grabs(dialog)
+        safe_destroy(dialog, quit_mainloop=False)
 
     ttk.Button(
         buttons,
@@ -145,12 +147,13 @@ def _choose_containment_action_tk(
         command=lambda: pick("ignore"),
     ).pack(side=tk.RIGHT)
 
-    dialog.protocol("WM_DELETE_WINDOW", lambda: pick("ignore"))
+    bind_close_protocol(dialog, lambda: pick("ignore"))
     dialog.bind("<Escape>", lambda _event: pick("ignore"))
     dialog.update_idletasks()
     dialog.grab_set()
     dialog.focus_force()
     dialog.wait_window()
+    release_grabs(dialog)
     return choice["value"]
 
 
@@ -198,10 +201,7 @@ def prompt_containment_offer_tk(candidate: ContainmentCandidate) -> OfferDecisio
             quarantine_confirmed=False,
         )
     finally:
-        try:
-            root.destroy()
-        except Exception:  # noqa: BLE001
-            pass
+        safe_destroy(root, quit_mainloop=True)
 
 
 def apply_offer_decision(

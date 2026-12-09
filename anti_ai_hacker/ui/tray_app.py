@@ -474,6 +474,15 @@ class TrayApplication:
     def _on_toggle_live(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
             return
+        # Off the pystray callback thread so registry/Tk dialogs cannot freeze
+        # an open Status window (competing Tk roots → dead chrome X).
+        threading.Thread(
+            target=self._toggle_live_worker,
+            name="aah-toggle-live",
+            daemon=True,
+        ).start()
+
+    def _toggle_live_worker(self) -> None:
         try:
             enabled = toggle_live_monitor()
             self.live_monitor.set_enabled(enabled)
@@ -502,6 +511,15 @@ class TrayApplication:
     def _on_toggle_autostart(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
             return
+        # Start-on-Login may spawn PowerShell for the Startup shortcut and then
+        # opens a Tk outcome dialog — never do that on the tray/UI thread.
+        threading.Thread(
+            target=self._toggle_autostart_worker,
+            name="aah-toggle-autostart",
+            daemon=True,
+        ).start()
+
+    def _toggle_autostart_worker(self) -> None:
         try:
             if not autostart.is_windows():
                 msg = "Start on Login is only available on Windows builds."
@@ -522,6 +540,11 @@ class TrayApplication:
             show_error("Anti AI Hacker — Start on Login", fail)
 
     def _on_exit(self, icon: Any = None, _item: Any = None) -> None:
+        # Close Status first so its mainloop exits before we join workers.
+        try:
+            self.status_window.close()
+        except Exception:  # noqa: BLE001
+            pass
         self.shutdown()
         if icon is not None:
             icon.stop()

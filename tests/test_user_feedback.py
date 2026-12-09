@@ -164,6 +164,8 @@ def test_run_containment_offer_shows_cancel_on_permission_denied(
 
 
 def test_status_refresh_shows_outcome(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
     store = StatusStore()
     ran = {"n": 0}
 
@@ -171,7 +173,9 @@ def test_status_refresh_shows_outcome(monkeypatch: pytest.MonkeyPatch) -> None:
         ran["n"] += 1
 
     win = StatusWindow(store, on_refresh_request=refresh)
-    win.root = MagicMock()
+    root = MagicMock()
+    root.after.side_effect = lambda _ms, fn: fn()
+    win.root = root
     shown: list[tuple[str, str]] = []
 
     import anti_ai_hacker.ui.status_window as sw
@@ -189,6 +193,9 @@ def test_status_refresh_shows_outcome(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(win, "_render", lambda: None)
 
     win._refresh_clicked()
+    deadline = time.time() + 2.0
+    while (ran["n"] == 0 or not shown) and time.time() < deadline:
+        time.sleep(0.01)
     assert ran["n"] == 1
     assert shown
     assert shown[0][0] == "Refreshed"
@@ -232,7 +239,8 @@ def test_tray_toggle_live_shows_outcome(monkeypatch: pytest.MonkeyPatch) -> None
         "anti_ai_hacker.ui.tray_app.show_error",
         lambda title, message, **_k: shown.append((title, message)),
     )
-    app._on_toggle_live()
+    # Worker path (menu handler only offloads to a thread).
+    app._toggle_live_worker()
     app.live_monitor.set_enabled.assert_called_once_with(False)
     assert shown
     assert "disabled" in shown[0][1].lower()
@@ -251,6 +259,6 @@ def test_tray_toggle_autostart_non_windows(monkeypatch: pytest.MonkeyPatch) -> N
         "anti_ai_hacker.ui.tray_app.show_info",
         lambda title, message, **_k: shown.append((title, message)),
     )
-    app._on_toggle_autostart()
+    app._toggle_autostart_worker()
     assert shown
     assert "Windows" in shown[0][1]
