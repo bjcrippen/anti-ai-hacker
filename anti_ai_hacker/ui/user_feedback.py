@@ -69,7 +69,10 @@ def show_outcome(
         try:
             root = tk_dialog_root()
         except Exception:  # noqa: BLE001
-            return
+            # Still show the dialog — silent return left Check for updates /
+            # tray outcomes invisible when transient root creation failed.
+            root = None
+            owns_root = False
     try:
         if kind == "error":
             messagebox.showerror(title, message, parent=root)

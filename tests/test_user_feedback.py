@@ -61,6 +61,43 @@ def test_show_outcome_info_and_error(monkeypatch: pytest.MonkeyPatch) -> None:
     assert ("warning", "T-warn", "warn body") in calls
 
 
+def test_show_outcome_still_shows_when_root_creation_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Visible outcome must not be swallowed if transient Tk root fails."""
+    calls: list[tuple[str, str, str]] = []
+
+    class FakeMessageBox:
+        @staticmethod
+        def showinfo(title, message, parent=None):
+            calls.append(("info", title, message))
+
+        @staticmethod
+        def showerror(title, message, parent=None):
+            calls.append(("error", title, message))
+
+    def boom():
+        raise RuntimeError("no display")
+
+    monkeypatch.setattr(user_feedback, "tk_dialog_root", boom)
+    import tkinter
+
+    monkeypatch.setattr(tkinter, "messagebox", FakeMessageBox, raising=False)
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "tkinter.messagebox",
+        FakeMessageBox,
+    )
+
+    user_feedback.show_info("Still visible", "ok despite root failure")
+    user_feedback.show_error("Still visible", "err despite root failure")
+
+    assert calls == [
+        ("info", "Still visible", "ok despite root failure"),
+        ("error", "Still visible", "err despite root failure"),
+    ]
+
+
 def test_run_containment_offer_shows_success_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
