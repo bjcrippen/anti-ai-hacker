@@ -74,6 +74,47 @@ def test_status_close_is_idempotent() -> None:
     win.close()  # no root — must not raise
 
 
+def test_status_open_busy_schedules_lift_without_new_tk(monkeypatch) -> None:
+    """Concurrent tray Open Status must not create a second Tk root."""
+    import anti_ai_hacker.ui.status_window as sw
+
+    win = StatusWindow(StatusStore())
+    assert win._ui_lock.acquire(blocking=False)
+    try:
+        root = MagicMock()
+        win.root = root
+        scheduled: list = []
+        root.after.side_effect = lambda _ms, fn: scheduled.append(fn)
+        monkeypatch.setattr(
+            sw.tk,
+            "Tk",
+            lambda: (_ for _ in ()).throw(AssertionError("must not create Tk")),
+        )
+        win.open()
+        assert scheduled
+        scheduled[0]()
+        root.lift.assert_called()
+        root.focus_force.assert_called()
+    finally:
+        win._ui_lock.release()
+
+
+def test_status_open_lifts_existing_root(monkeypatch) -> None:
+    import anti_ai_hacker.ui.status_window as sw
+
+    win = StatusWindow(StatusStore())
+    root = MagicMock()
+    win.root = root
+    monkeypatch.setattr(
+        sw.tk,
+        "Tk",
+        lambda: (_ for _ in ()).throw(AssertionError("must not create Tk")),
+    )
+    win.open()
+    root.lift.assert_called_once()
+    root.focus_force.assert_called_once()
+
+
 def test_status_tick_stops_when_closing() -> None:
     win = StatusWindow(StatusStore())
     root = MagicMock()

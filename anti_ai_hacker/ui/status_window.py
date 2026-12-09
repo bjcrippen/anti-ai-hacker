@@ -60,6 +60,7 @@ class StatusWindow:
         self._poll_ms = 1000
         self._closing = False
         self._refresh_busy = False
+        self._ui_lock = threading.Lock()
         self._displayed_events: list[StatusEvent] = []
         self._selected_event_id: str | None = None
         # Session-level preference (StatusWindow is long-lived on the tray).
@@ -72,18 +73,49 @@ class StatusWindow:
         self._compact_geometry = "620x220"
 
     def open(self) -> None:
-        if self.root is not None:
-            try:
-                self.root.lift()
-                self.root.focus_force()
-                return
-            except tk.TclError:
-                self.root = None
-
-        if self.trial and self.trial.expired:
-            self._open_expired_only()
+        # Tray default-click + menu each spawn a daemon thread. Without a lock,
+        # two threads can both pass ``root is None`` and call ``tk.Tk()`` —
+        # observed as tcl86t.dll exception 0x80000003 on Windows demo EXEs.
+        if not self._ui_lock.acquire(blocking=False):
+            self._lift_if_open()
             return
 
+        try:
+            if self.root is not None:
+                try:
+                    self.root.lift()
+                    self.root.focus_force()
+                    return
+                except tk.TclError:
+                    self.root = None
+
+            if self.trial and self.trial.expired:
+                self._open_expired_only()
+                return
+
+            self._open_main_status()
+        finally:
+            self._ui_lock.release()
+
+    def _lift_if_open(self) -> None:
+        root = self.root
+        if root is None:
+            return
+        try:
+            # Marshal onto the Status UI thread — cross-thread lift is unsafe.
+            root.after(0, lambda: self._safe_lift(root))
+        except tk.TclError:
+            pass
+
+    @staticmethod
+    def _safe_lift(root: tk.Tk) -> None:
+        try:
+            root.lift()
+            root.focus_force()
+        except tk.TclError:
+            pass
+
+    def _open_main_status(self) -> None:
         root = tk.Tk()
         title = "Anti AI Hacker — Status"
         if self.demo_mode:
