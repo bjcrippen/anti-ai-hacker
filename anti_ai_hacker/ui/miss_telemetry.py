@@ -453,8 +453,10 @@ def export_pending_json(
         "network_upload": False,
         "note": (
             "App never phones home. Copy this export into Project "
-            "internal/miss-telemetry/inbox.jsonl for cloud intake, or run "
-            "python -m anti_ai_hacker.bots --process-feedback locally."
+            "internal/miss-telemetry/inbox.jsonl for cloud intake, then "
+            "python -m anti_ai_hacker.bots --triage-miss-telemetry "
+            "--miss-inbox PATH; or run --process-feedback / "
+            "--triage-miss-telemetry locally."
         ),
     }
 

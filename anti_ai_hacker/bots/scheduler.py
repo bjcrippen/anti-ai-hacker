@@ -24,6 +24,7 @@ class BotScheduler:
         self.last_research: dict | None = None
         self.last_update: list | None = None
         self.last_feedback: dict | None = None
+        self.last_miss_triage: dict | None = None
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -48,6 +49,11 @@ class BotScheduler:
         from anti_ai_hacker.bots.feedback_loop import process_pending_feedback
 
         self.last_feedback = process_pending_feedback(apply_version_sync=False)
+        # Export → research queue for any remaining consented miss/FP/FN
+        # (idempotent; feedback_loop already enqueues during miss_research).
+        from anti_ai_hacker.bots.miss_triage import triage_pending_telemetry
+
+        self.last_miss_triage = triage_pending_telemetry(write_note=True)
 
     def _loop(self) -> None:
         # Run once shortly after start, then every interval.

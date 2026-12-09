@@ -6,6 +6,11 @@
 - Aligns consent / bots knowledge copy with **2 PM Pacific** and confirm-gated
   containment so the usability docs-drift check stays green.
 
+## Unreleased — Miss Telemetry Triage Bot (export → research queue)
+
+- Miss/FP/FN export → `miss_research_queue.jsonl` via `--triage-miss-telemetry`
+  (optional `--miss-inbox`). No silent product merges. Major/minor tracks.
+
 ## Unreleased — Disclaimer accuracy (usability)
 
 - Align Status / install / consent / demo copy with shipped features: live

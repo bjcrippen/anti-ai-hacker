@@ -30,6 +30,8 @@ and no optional X / Twitter posting.
 - Rows include `research_eligible`, `severity` (`major`|`minor`), and `build_track` (`immediate_out_of_cycle`|`daily_5pm`). The `daily_5pm` token is legacy naming; the schedule is **2 PM Pacific** (see daily research workflow).
 - `--export-miss-telemetry` exports only research-eligible pending rows.
 - `--process-feedback` classifies approved pending rows → version-sync plan / error proposal / miss research handoff. Honors **local mirror** gate (`authority_allows_remote_apply` / pending compare): mismatch → surface for owner confirmation; **no auto-ship**.
+- **Miss Telemetry Triage Bot:** `--triage-miss-telemetry` routes miss/FP/FN into durable `logs/miss_research_queue.jsonl` (major → out-of-cycle; minor → daily 2 PM Pacific) plus `proposals/miss-research/` notes. Also wired inside `--process-feedback` miss_research actions and the scheduler/`--once` cycle. **No silent product merges.**
+- Cloud/Project intake: copy export → `internal/miss-telemetry/inbox.jsonl`, then `--triage-miss-telemetry --miss-inbox PATH` (or `--ingest-export` for the feedback loop).
 - `--apply-version-sync` (with `--process-feedback`) rewrites drifted pins via `tools/check_version_sync.py --fix`.
 - `--approve-remote` (with `--process-feedback`) records explicit owner approval past a local-vs-GitHub mirror hold.
 - `--analyze-miss-telemetry` runs optional xAI API analysis on those approved pending rows (advisory; viability still required before build/auto-merge).
@@ -41,6 +43,8 @@ python -m anti_ai_hacker.bots --print-paths
 python -m anti_ai_hacker.bots --export-miss-telemetry
 python -m anti_ai_hacker.bots --process-feedback
 python -m anti_ai_hacker.bots --process-feedback --apply-version-sync
+python -m anti_ai_hacker.bots --triage-miss-telemetry
+python -m anti_ai_hacker.bots --triage-miss-telemetry --miss-inbox path/to/inbox.jsonl
 python -m anti_ai_hacker.bots --analyze-miss-telemetry
 PYTHONPATH=. python3 -m tools.check_version_sync
 PYTHONPATH=. python3 -m tools.check_version_sync --fix
