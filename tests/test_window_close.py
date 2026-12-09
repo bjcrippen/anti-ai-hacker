@@ -264,6 +264,151 @@ def test_tray_toggle_live_offloads_to_worker(monkeypatch) -> None:
     assert started == ["aah-toggle-live"]
 
 
+def test_tray_exit_confirm_default_no_keeps_process(monkeypatch) -> None:
+    """Close-under-tray-Enter: Exit prompt defaults to No → tray stays up."""
+    from anti_ai_hacker.ui.status_store import StatusStore
+
+    app = TrayApplication.__new__(TrayApplication)
+    app._shutting_down = False
+    app._exit_force = False
+    app._exit_prompt_busy = False
+    app._icon = MagicMock()
+    app.store = StatusStore()
+    app.status_window = MagicMock()
+    performed: list[str] = []
+
+    def fake_thread(target=None, name=None, daemon=None, args=()):
+        class T:
+            def start(self_inner) -> None:
+                if target is not None:
+                    target(*args)
+
+        return T()
+
+    monkeypatch.setattr("anti_ai_hacker.ui.tray_app.threading.Thread", fake_thread)
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.tray_app.ask_yes_no",
+        lambda *a, **k: False,  # Enter / default No
+    )
+    app._perform_exit = lambda icon=None: performed.append("exit")  # type: ignore[method-assign]
+
+    app._on_exit(app._icon)
+    assert performed == []
+    assert app._exit_prompt_busy is False
+    app._icon.stop.assert_not_called()
+    events = [e.detail for e in app.store.snapshot().recent_events]
+    assert any("Exit cancelled" in d for d in events)
+
+
+def test_tray_exit_confirm_yes_performs_exit(monkeypatch) -> None:
+    app = TrayApplication.__new__(TrayApplication)
+    app._shutting_down = False
+    app._exit_force = False
+    app._exit_prompt_busy = False
+    app._icon = MagicMock()
+    app.store = StatusStore()
+    performed: list[str] = []
+
+    def fake_thread(target=None, name=None, daemon=None, args=()):
+        class T:
+            def start(self_inner) -> None:
+                if target is not None:
+                    target(*args)
+
+        return T()
+
+    monkeypatch.setattr("anti_ai_hacker.ui.tray_app.threading.Thread", fake_thread)
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.tray_app.ask_yes_no",
+        lambda *a, **k: True,
+    )
+    app._perform_exit = lambda icon=None: performed.append("exit")  # type: ignore[method-assign]
+
+    app._on_exit(app._icon)
+    assert performed == ["exit"]
+
+
+def test_tray_exit_force_skips_confirm(monkeypatch) -> None:
+    """Updater / newer-instance shutdown must not show the Exit prompt."""
+    app = TrayApplication.__new__(TrayApplication)
+    app._shutting_down = False
+    app._exit_force = True
+    app._exit_prompt_busy = False
+    app._icon = MagicMock()
+    performed: list[str] = []
+
+    def boom(*_a, **_k):
+        raise AssertionError("must not prompt on forced exit")
+
+    monkeypatch.setattr("anti_ai_hacker.ui.tray_app.ask_yes_no", boom)
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.tray_app.threading.Thread",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("no thread")),
+    )
+    app._perform_exit = lambda icon=None: performed.append("exit")  # type: ignore[method-assign]
+
+    app._on_exit(app._icon)
+    assert performed == ["exit"]
+
+
+def test_tray_exit_prompt_busy_dedupes(monkeypatch) -> None:
+    app = TrayApplication.__new__(TrayApplication)
+    app._shutting_down = False
+    app._exit_force = False
+    app._exit_prompt_busy = True
+    started: list[str] = []
+
+    class FakeThread:
+        def __init__(self, target=None, name=None, daemon=None, args=()):
+            started.append(name or "")
+
+        def start(self) -> None:
+            return None
+
+    monkeypatch.setattr("anti_ai_hacker.ui.tray_app.threading.Thread", FakeThread)
+    app._on_exit(MagicMock())
+    assert started == []
+
+
+def test_ask_yes_no_defaults_to_no(monkeypatch) -> None:
+    from anti_ai_hacker.ui import user_feedback
+
+    seen: dict = {}
+
+    def fake_askyesno(title, message, parent=None, default=None):
+        seen["default"] = default
+        return False
+
+    class FakeMB:
+        YES = "yes"
+        NO = "no"
+        askyesno = staticmethod(fake_askyesno)
+
+    import types
+    import sys
+
+    tk_mod = types.ModuleType("tkinter")
+    tk_mod.messagebox = FakeMB  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "tkinter", tk_mod)
+    monkeypatch.setitem(sys.modules, "tkinter.messagebox", FakeMB)
+    monkeypatch.setattr(
+        user_feedback,
+        "tk_dialog_root",
+        lambda: (_ for _ in ()).throw(RuntimeError("no root")),
+    )
+
+    assert user_feedback.ask_yes_no("t", "m") is False
+    assert seen["default"] == FakeMB.NO
+
+
+def test_status_close_without_root_clears_closing_flag() -> None:
+    win = StatusWindow(StatusStore())
+    win.root = None
+    win._closing = False
+    win.close()
+    assert win._closing is False
+
+
 def test_autostart_shortcut_uses_subprocess_timeout(monkeypatch, tmp_path) -> None:
     import anti_ai_hacker.ui.autostart as autostart
 
