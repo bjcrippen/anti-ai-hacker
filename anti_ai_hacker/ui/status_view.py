@@ -1,0 +1,162 @@
+"""Pure helpers for Status window compact vs detailed presentation."""
+
+from __future__ import annotations
+
+import time
+from typing import Literal
+
+from anti_ai_hacker.ui.status_store import StatusSnapshot
+from anti_ai_hacker.ui.trial import TrialStatus
+
+StatusDetailMode = Literal["detailed", "compact"]
+ListScrollPolicy = Literal["preserve", "bottom"]
+
+# Button labels shown on the Status action row (toggle flips between them).
+TOGGLE_TO_COMPACT_LABEL = "Compact view"
+TOGGLE_TO_DETAILED_LABEL = "Detailed view"
+
+DEFAULT_DETAIL_MODE: StatusDetailMode = "detailed"
+# Treat yview bottom >= 1 - epsilon as "already at bottom" (sticky follow).
+SCROLL_BOTTOM_EPSILON = 0.02
+
+
+def normalize_detail_mode(value: object) -> StatusDetailMode:
+    """Coerce stored/session values to a known detail mode."""
+    if value in ("compact", True, "true", "1", 1):
+        return "compact"
+    return "detailed"
+
+
+def is_compact_mode(mode: StatusDetailMode | str | bool | None) -> bool:
+    return normalize_detail_mode(mode) == "compact"
+
+
+def toggle_detail_mode(mode: StatusDetailMode | str | bool | None) -> StatusDetailMode:
+    """Flip compact ↔ detailed."""
+    return "detailed" if is_compact_mode(mode) else "compact"
+
+
+def detail_toggle_label(mode: StatusDetailMode | str | bool | None) -> str:
+    """
+    Label for the action-row toggle.
+
+    When the window is detailed, the button offers Compact view.
+    When compact, it offers Detailed view.
+    """
+    if is_compact_mode(mode):
+        return TOGGLE_TO_DETAILED_LABEL
+    return TOGGLE_TO_COMPACT_LABEL
+
+
+def _fmt_ts(epoch: float | None) -> str:
+    if not epoch:
+        return "never"
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(epoch))
+
+
+def format_status_summary(
+    snap: StatusSnapshot,
+    *,
+    mode: StatusDetailMode | str | bool | None = DEFAULT_DETAIL_MODE,
+    demo_mode: bool = False,
+    trial: TrialStatus | None = None,
+) -> str:
+    """
+    Build the summary label text for the Status window.
+
+    Compact mode keeps headline counters only (no per-pattern dump).
+    Detailed mode matches the full previous Status summary.
+    """
+    compact = is_compact_mode(mode)
+    live_state = "ON" if snap.live_enabled else "OFF"
+    live_cats = (
+        ", ".join(f"{k}={v}" for k, v in sorted(snap.live_hits_by_category.items()))
+        or "none"
+    )
+    mode_line = (
+        "Mode: DEMO (live host signals + synthetic lab eval)\n" if demo_mode else ""
+    )
+    trial_line = ""
+    if trial and trial.active:
+        trial_line = f"Trial: {trial.days_remaining} day(s) remaining\n"
+
+    if compact:
+        event_n = len(snap.recent_events)
+        ip_n = len(snap.blocked_ips)
+        return (
+            f"{mode_line}"
+            f"{trial_line}"
+            f"Live Threat Monitor: {live_state} · hits {snap.live_hit_count} "
+            f"({live_cats}) · last scan {_fmt_ts(snap.last_live_scan_at)}\n"
+            f"Synthetic: classified {snap.total_classified} · "
+            f"blocked {snap.blocked} · slipped {snap.slipped} · "
+            f"detect {snap.detection_rate:.1%} · FPR {snap.false_positive_rate:.1%}\n"
+            f"Miss/FP/FN reports: {snap.miss_report_count} · "
+            f"events {event_n} · blocked IPs {ip_n} · "
+            f"last eval {_fmt_ts(snap.last_eval_at)}"
+        )
+
+    pattern_lines = []
+    for name, stats in sorted(snap.by_pattern.items()):
+        if not stats.get("attack_like") and name == "benign":
+            continue
+        pattern_lines.append(
+            f"  {name}: blocked={stats.get('blocked', 0)} "
+            f"slipped={stats.get('slipped', 0)}"
+        )
+    patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
+    return (
+        f"{mode_line}"
+        f"{trial_line}"
+        f"Live Threat Monitor: {live_state}   hits: {snap.live_hit_count} "
+        f"({live_cats})   last scan: {_fmt_ts(snap.last_live_scan_at)}\n"
+        f"Miss/FP/FN reports (local): {snap.miss_report_count}\n"
+        f"Last synthetic eval: {_fmt_ts(snap.last_eval_at)}\n"
+        f"Classified: {snap.total_classified}   "
+        f"Blocked: {snap.blocked}   "
+        f"Slipped: {snap.slipped}\n"
+        f"Detection: {snap.detection_rate:.1%}   "
+        f"FPR: {snap.false_positive_rate:.1%}\n"
+        f"Per-pattern (synthetic):\n{patterns}"
+    )
+
+
+def list_scroll_policy(
+    yview_top: float,
+    yview_bottom: float,
+    *,
+    epsilon: float = SCROLL_BOTTOM_EPSILON,
+) -> ListScrollPolicy:
+    """
+    Decide how to restore a Listbox scroll after a full rebuild.
+
+    Default is preserve the previous top fraction. Sticky-bottom applies only
+    when the user had scrolled so the bottom of the list was in view.
+    A fully-visible short list (top≈0, bottom≈1) preserves top — it is not
+    treated as sticky-bottom, so growth does not jump away from the newest rows.
+    """
+    try:
+        top = float(yview_top)
+        bottom = float(yview_bottom)
+    except (TypeError, ValueError):
+        return "preserve"
+    fully_visible = top <= epsilon and bottom >= 1.0 - epsilon
+    if fully_visible:
+        return "preserve"
+    if bottom >= 1.0 - epsilon:
+        return "bottom"
+    return "preserve"
+
+
+def scroll_moveto_fraction(
+    policy: ListScrollPolicy,
+    saved_top: float,
+) -> float:
+    """Fraction for ``Listbox.yview_moveto`` after a rebuild."""
+    if policy == "bottom":
+        return 1.0
+    try:
+        top = float(saved_top)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(0.0, min(1.0, top))

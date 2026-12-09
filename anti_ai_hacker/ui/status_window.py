@@ -15,6 +15,16 @@ from anti_ai_hacker.ui.miss_telemetry import (
     record_miss_telemetry,
 )
 from anti_ai_hacker.ui.status_store import StatusEvent, StatusStore
+from anti_ai_hacker.ui.status_view import (
+    DEFAULT_DETAIL_MODE,
+    StatusDetailMode,
+    detail_toggle_label,
+    format_status_summary,
+    is_compact_mode,
+    list_scroll_policy,
+    scroll_moveto_fraction,
+    toggle_detail_mode,
+)
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
 
@@ -37,6 +47,14 @@ class StatusWindow:
         self._poll_ms = 1000
         self._displayed_events: list[StatusEvent] = []
         self._selected_event_id: str | None = None
+        # Session-level preference (StatusWindow is long-lived on the tray).
+        self._detail_mode: StatusDetailMode = DEFAULT_DETAIL_MODE
+        self._about: tk.Widget | None = None
+        self._mid: ttk.Panedwindow | None = None
+        self._report: ttk.Labelframe | None = None
+        self._detail_toggle: ttk.Button | None = None
+        self._expanded_geometry = "620x560"
+        self._compact_geometry = "620x220"
 
     def open(self) -> None:
         if self.root is not None:
@@ -56,8 +74,8 @@ class StatusWindow:
         if self.demo_mode:
             title = "Anti AI Hacker — DEMO MODE"
         root.title(title)
-        root.geometry("620x560")
-        root.minsize(460, 400)
+        root.geometry(self._expanded_geometry)
+        root.minsize(460, 200)
         self.root = root
 
         frame = ttk.Frame(root, padding=10)
@@ -93,6 +111,7 @@ class StatusWindow:
                 justify=tk.LEFT,
             )
             banner.pack(fill=tk.X, pady=(0, 8))
+            self._about = banner
         else:
             about = tk.Label(
                 frame,
@@ -112,6 +131,7 @@ class StatusWindow:
                 justify=tk.LEFT,
             )
             about.pack(fill=tk.X, pady=(0, 8))
+            self._about = about
 
         if self.trial and self.trial.active:
             trial_banner = tk.Label(
@@ -130,6 +150,7 @@ class StatusWindow:
 
         mid = ttk.Panedwindow(frame, orient=tk.HORIZONTAL)
         mid.pack(fill=tk.BOTH, expand=True)
+        self._mid = mid
 
         left = ttk.Labelframe(mid, text="Blocked IPs (synthetic eval)", padding=6)
         right = ttk.Labelframe(mid, text="Recent events (live + eval)", padding=6)
@@ -138,8 +159,16 @@ class StatusWindow:
 
         self.ip_list = tk.Listbox(left, height=12)
         self.ip_list.pack(fill=tk.BOTH, expand=True)
-        self.event_list = tk.Listbox(right, height=12)
-        self.event_list.pack(fill=tk.BOTH, expand=True)
+
+        events_wrap = ttk.Frame(right)
+        events_wrap.pack(fill=tk.BOTH, expand=True)
+        self.event_list = tk.Listbox(events_wrap, height=12)
+        event_scroll = ttk.Scrollbar(
+            events_wrap, orient=tk.VERTICAL, command=self.event_list.yview
+        )
+        self.event_list.configure(yscrollcommand=event_scroll.set)
+        event_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self.event_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.event_list.bind("<<ListboxSelect>>", self._on_event_select)
 
         consent = load_miss_consent()
@@ -160,6 +189,7 @@ class StatusWindow:
             padding=6,
         )
         report.pack(fill=tk.X, pady=(8, 0))
+        self._report = report
         ttk.Label(
             report,
             text=(
@@ -196,12 +226,73 @@ class StatusWindow:
         ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
             side=tk.LEFT, padx=(8, 0)
         )
-        ttk.Button(buttons, text="Close", command=self.close).pack(side=tk.RIGHT)
+        self._detail_toggle = ttk.Button(
+            buttons,
+            text=detail_toggle_label(self._detail_mode),
+            command=self._toggle_detail_mode,
+        )
+        self._detail_toggle.pack(side=tk.LEFT, padx=(8, 0))
 
+        # No Close button on Status — use the window manager chrome to dismiss.
         root.protocol("WM_DELETE_WINDOW", self.close)
+        self._apply_detail_mode(initial=True)
         self._tick()
         root.mainloop()
         self.root = None
+        self._about = None
+        self._mid = None
+        self._report = None
+        self._detail_toggle = None
+
+    def _toggle_detail_mode(self) -> None:
+        self._detail_mode = toggle_detail_mode(self._detail_mode)
+        self._apply_detail_mode()
+        self._render()
+
+    def _apply_detail_mode(self, *, initial: bool = False) -> None:
+        """Show or hide verbose panes; update toggle label and window size."""
+        compact = is_compact_mode(self._detail_mode)
+        if self._detail_toggle is not None:
+            self._detail_toggle.configure(text=detail_toggle_label(self._detail_mode))
+
+        if compact:
+            for widget in (self._about, self._mid, self._report):
+                if widget is None:
+                    continue
+                try:
+                    widget.pack_forget()
+                except tk.TclError:
+                    pass
+        else:
+            self._repack_detailed_panes()
+
+        if self.root is not None and (not initial or compact):
+            try:
+                self.root.geometry(
+                    self._compact_geometry if compact else self._expanded_geometry
+                )
+            except tk.TclError:
+                pass
+
+    def _repack_detailed_panes(self) -> None:
+        """Restore about / mid / report above the action button row."""
+        if self.root is None:
+            return
+        try:
+            outer = self.summary.master
+            children = list(outer.winfo_children())
+        except (AttributeError, tk.TclError):
+            return
+        if not children:
+            return
+        buttons = children[-1]
+
+        if self._about is not None and self._about.winfo_manager() == "":
+            self._about.pack(fill=tk.X, pady=(0, 8), before=self.summary)
+        if self._mid is not None and self._mid.winfo_manager() == "":
+            self._mid.pack(fill=tk.BOTH, expand=True, after=self.summary)
+        if self._report is not None and self._report.winfo_manager() == "":
+            self._report.pack(fill=tk.X, pady=(8, 0), before=buttons)
 
     def _open_help(self) -> None:
         if self.root is None:
@@ -404,51 +495,35 @@ class StatusWindow:
             parent=self.root,
         )
 
+    def _capture_event_scroll(self) -> tuple[float, float]:
+        try:
+            top, bottom = self.event_list.yview()
+            return float(top), float(bottom)
+        except (tk.TclError, TypeError, ValueError, AttributeError):
+            return 0.0, 1.0
+
+    def _restore_event_scroll(self, saved_top: float, saved_bottom: float) -> None:
+        policy = list_scroll_policy(saved_top, saved_bottom)
+        fraction = scroll_moveto_fraction(policy, saved_top)
+        try:
+            self.event_list.yview_moveto(fraction)
+        except tk.TclError:
+            pass
+
     def _render(self) -> None:
         snap = self.store.snapshot()
-        last = (
-            time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(snap.last_eval_at))
-            if snap.last_eval_at
-            else "never"
-        )
-        last_live = (
-            time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(snap.last_live_scan_at))
-            if snap.last_live_scan_at
-            else "never"
-        )
-        pattern_lines = []
-        for name, stats in sorted(snap.by_pattern.items()):
-            if not stats.get("attack_like") and name == "benign":
-                continue
-            pattern_lines.append(
-                f"  {name}: blocked={stats.get('blocked', 0)} "
-                f"slipped={stats.get('slipped', 0)}"
-            )
-        patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
-        live_cats = ", ".join(
-            f"{k}={v}" for k, v in sorted(snap.live_hits_by_category.items())
-        ) or "none"
-        live_state = "ON" if snap.live_enabled else "OFF"
-        mode_line = "Mode: DEMO (live host signals + synthetic lab eval)\n" if self.demo_mode else ""
-        trial_line = ""
-        if self.trial and self.trial.active:
-            trial_line = f"Trial: {self.trial.days_remaining} day(s) remaining\n"
         self.summary.configure(
-            text=(
-                f"{mode_line}"
-                f"{trial_line}"
-                f"Live Threat Monitor: {live_state}   hits: {snap.live_hit_count} "
-                f"({live_cats})   last scan: {last_live}\n"
-                f"Miss/FP/FN reports (local): {snap.miss_report_count}\n"
-                f"Last synthetic eval: {last}\n"
-                f"Classified: {snap.total_classified}   "
-                f"Blocked: {snap.blocked}   "
-                f"Slipped: {snap.slipped}\n"
-                f"Detection: {snap.detection_rate:.1%}   "
-                f"FPR: {snap.false_positive_rate:.1%}\n"
-                f"Per-pattern (synthetic):\n{patterns}"
+            text=format_status_summary(
+                snap,
+                mode=self._detail_mode,
+                demo_mode=self.demo_mode,
+                trial=self.trial,
             )
         )
+
+        if is_compact_mode(self._detail_mode):
+            # Detail panes are hidden; skip list rebuilds until expanded again.
+            return
 
         self.ip_list.delete(0, tk.END)
         for ip in snap.blocked_ips:
@@ -456,6 +531,7 @@ class StatusWindow:
         if not snap.blocked_ips:
             self.ip_list.insert(tk.END, "(none yet)")
 
+        saved_top, saved_bottom = self._capture_event_scroll()
         previous_id = self._selected_event_id
         self._displayed_events = list(snap.recent_events[:40])
         self.event_list.delete(0, tk.END)
@@ -470,4 +546,5 @@ class StatusWindow:
             self.event_list.insert(tk.END, "(no events yet)")
         elif restore_index is not None:
             self.event_list.selection_set(restore_index)
-            self.event_list.see(restore_index)
+            # Do not see()/scroll to selection — that jumps the viewport.
+        self._restore_event_scroll(saved_top, saved_bottom)
