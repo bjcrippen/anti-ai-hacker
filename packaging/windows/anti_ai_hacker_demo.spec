@@ -40,6 +40,7 @@ a = Analysis(
         "anti_ai_hacker.ui.tray_app",
         "anti_ai_hacker.ui.status_window",
         "anti_ai_hacker.ui.build_version",
+        "anti_ai_hacker.ui.theme",
         "anti_ai_hacker.ui.support",
         "anti_ai_hacker.ui.support_dialog",
         "anti_ai_hacker.ui.autostart",

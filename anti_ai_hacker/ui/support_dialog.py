@@ -14,6 +14,12 @@ from anti_ai_hacker.ui.support import (
     open_issues_list,
     open_support_issue,
 )
+from anti_ai_hacker.ui.theme import (
+    COLORS,
+    FONTS,
+    SPACING,
+    apply_window_theme,
+)
 
 
 class SupportDialog:
@@ -45,29 +51,31 @@ class SupportDialog:
         win.title("Get Help")  # type: ignore[union-attr]
         win.geometry("460x360")  # type: ignore[union-attr]
         win.minsize(400, 320)  # type: ignore[union-attr]
+        apply_window_theme(win)
 
-        frame = ttk.Frame(win, padding=14)
+        pad = SPACING["window"]
+        section = SPACING["section"]
+        tight = SPACING["tight"]
+
+        frame = ttk.Frame(win, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
 
-        ttk.Label(
-            frame,
-            text="Get Help",
-            font=("Segoe UI", 12, "bold"),
-        ).pack(anchor=tk.W)
+        ttk.Label(frame, text="Get Help", style="Title.TLabel").pack(anchor=tk.W)
 
         ttk.Label(
             frame,
             text=PUBLIC_POST_NOTICE,
             wraplength=420,
             justify=tk.LEFT,
-        ).pack(anchor=tk.W, pady=(8, 10))
+        ).pack(anchor=tk.W, pady=(section, section))
 
         link = tk.Label(
             frame,
             text="View public posts (opens in your browser)",
-            fg="#0f766e",
+            fg=COLORS["accent"],
+            bg=COLORS["bg"],
             cursor="hand2",
-            font=("Segoe UI", 9, "underline"),
+            font=(*FONTS["body"][:2], "underline"),
         )
         link.pack(anchor=tk.W)
         link.bind("<Button-1>", lambda _e: self._open_issues())
@@ -75,16 +83,15 @@ class SupportDialog:
         ttk.Label(
             frame,
             text=ISSUES_URL,
-            foreground="#64748b",
-            font=("Segoe UI", 8),
+            style="Muted.TLabel",
             wraplength=420,
-        ).pack(anchor=tk.W, pady=(2, 12))
+        ).pack(anchor=tk.W, pady=(2, section + tight))
 
         ttk.Label(
             frame,
             text="What do you want to share?",
-            font=("Segoe UI", 10, "bold"),
-        ).pack(anchor=tk.W, pady=(0, 6))
+            style="Summary.TLabel",
+        ).pack(anchor=tk.W, pady=(0, tight))
 
         for choice in SUPPORT_CHOICES:
             ttk.Button(
@@ -94,7 +101,7 @@ class SupportDialog:
             ).pack(fill=tk.X, pady=3)
 
         ttk.Button(frame, text="Close", command=self.close).pack(
-            anchor=tk.E, pady=(14, 0)
+            anchor=tk.E, pady=(pad, 0)
         )
 
         try:
@@ -163,8 +170,10 @@ class SupportDialog:
         note.title("Submitted in your browser")
         note.geometry("440x260")
         note.minsize(380, 220)
+        apply_window_theme(note)
 
-        frame = ttk.Frame(note, padding=14)
+        section = SPACING["section"]
+        frame = ttk.Frame(note, padding=SPACING["window"])
         frame.pack(fill=tk.BOTH, expand=True)
 
         headline = (
@@ -172,11 +181,7 @@ class SupportDialog:
             if opened
             else "Could not open the browser automatically"
         )
-        ttk.Label(
-            frame,
-            text=headline,
-            font=("Segoe UI", 11, "bold"),
-        ).pack(anchor=tk.W)
+        ttk.Label(frame, text=headline, style="Title.TLabel").pack(anchor=tk.W)
 
         body = AFTER_OPEN_NOTE
         if not opened:
@@ -186,15 +191,16 @@ class SupportDialog:
                 + AFTER_OPEN_NOTE
             )
         ttk.Label(frame, text=body, wraplength=400, justify=tk.LEFT).pack(
-            anchor=tk.W, pady=(8, 10)
+            anchor=tk.W, pady=(section, section)
         )
 
         link = tk.Label(
             frame,
             text="Open list of public posts",
-            fg="#0f766e",
+            fg=COLORS["accent"],
+            bg=COLORS["bg"],
             cursor="hand2",
-            font=("Segoe UI", 9, "underline"),
+            font=(*FONTS["body"][:2], "underline"),
         )
         link.pack(anchor=tk.W)
 
@@ -226,10 +232,9 @@ class SupportDialog:
         ttk.Label(
             frame,
             text=ISSUES_URL,
-            foreground="#64748b",
-            font=("Segoe UI", 8),
+            style="Muted.TLabel",
             wraplength=400,
-        ).pack(anchor=tk.W, pady=(2, 10))
+        ).pack(anchor=tk.W, pady=(2, section))
 
         ttk.Label(
             frame,
@@ -239,9 +244,11 @@ class SupportDialog:
             ),
             wraplength=400,
             justify=tk.LEFT,
-        ).pack(anchor=tk.W, pady=(0, 10))
+        ).pack(anchor=tk.W, pady=(0, section))
 
-        ttk.Button(frame, text="OK", command=note.destroy).pack(anchor=tk.E)
+        ttk.Button(
+            frame, text="OK", style="Accent.TButton", command=note.destroy
+        ).pack(anchor=tk.E)
         note.protocol("WM_DELETE_WINDOW", note.destroy)
 
 

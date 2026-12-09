@@ -1,0 +1,61 @@
+"""Unit tests for shared Status / dialog visual tokens."""
+
+from __future__ import annotations
+
+from anti_ai_hacker.ui import theme
+
+
+def test_theme_colors_match_approved_preview() -> None:
+    assert theme.COLORS["bg"] == "#f1f5f9"
+    assert theme.COLORS["text"] == "#0f172a"
+    assert theme.COLORS["accent"] == "#0f766e"
+    assert theme.COLORS["list_select_bg"] == "#0f766e"
+    assert theme.COLORS["muted"] == "#64748b"
+
+
+def test_theme_spacing_and_brand_font() -> None:
+    assert theme.SPACING["window"] == 12
+    assert theme.SPACING["section"] == 8
+    assert theme.FONTS["brand"] == ("Segoe UI", 14, "bold")
+    assert theme.FONTS["summary"] == ("Segoe UI", 10)
+
+
+def test_style_banner_kinds_set_expected_colors() -> None:
+    class FakeLabel:
+        def __init__(self) -> None:
+            self.kwargs: dict = {}
+
+        def configure(self, **kwargs):  # type: ignore[no-untyped-def]
+            self.kwargs.update(kwargs)
+
+    info = FakeLabel()
+    theme.style_banner(info, kind="info")
+    assert info.kwargs["bg"] == theme.COLORS["banner_bg"]
+    assert info.kwargs["fg"] == theme.COLORS["banner_fg"]
+
+    demo = FakeLabel()
+    theme.style_banner(demo, kind="demo")
+    assert demo.kwargs["bg"] == theme.COLORS["demo_bg"]
+
+    trial = FakeLabel()
+    theme.style_banner(trial, kind="trial")
+    assert trial.kwargs["bg"] == theme.COLORS["trial_bg"]
+
+    danger = FakeLabel()
+    theme.style_banner(danger, kind="danger")
+    assert danger.kwargs["fg"] == theme.COLORS["danger_fg"]
+
+
+def test_style_listbox_sets_selection_contrast() -> None:
+    class FakeList:
+        def __init__(self) -> None:
+            self.kwargs: dict = {}
+
+        def configure(self, **kwargs):  # type: ignore[no-untyped-def]
+            self.kwargs.update(kwargs)
+
+    box = FakeList()
+    theme.style_listbox(box)
+    assert box.kwargs["selectbackground"] == theme.COLORS["list_select_bg"]
+    assert box.kwargs["selectforeground"] == theme.COLORS["list_select_fg"]
+    assert box.kwargs["background"] == theme.COLORS["list_bg"]

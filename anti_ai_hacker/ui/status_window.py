@@ -26,6 +26,12 @@ from anti_ai_hacker.ui.status_view import (
     toggle_detail_mode,
 )
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
+from anti_ai_hacker.ui.theme import (
+    SPACING,
+    apply_window_theme,
+    style_banner,
+    style_listbox,
+)
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
 
 
@@ -77,21 +83,26 @@ class StatusWindow:
         root.geometry(self._expanded_geometry)
         root.minsize(460, 200)
         self.root = root
+        apply_window_theme(root)
 
-        frame = ttk.Frame(root, padding=10)
+        pad = SPACING["window"]
+        section = SPACING["section"]
+        tight = SPACING["tight"]
+        btn_gap = SPACING["button_gap"]
+
+        frame = ttk.Frame(root, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
 
         # Version badge — top-right (demo: vX.Y.Z-demo-windows; packaging: vX.Y.Z).
         header = ttk.Frame(frame)
-        header.pack(fill=tk.X, pady=(0, 6))
-        ttk.Label(header, text="Anti AI Hacker", font=("Segoe UI", 11, "bold")).pack(
+        header.pack(fill=tk.X, pady=(0, section))
+        ttk.Label(header, text="Anti AI Hacker", style="Brand.TLabel").pack(
             side=tk.LEFT, anchor=tk.NW
         )
         ttk.Label(
             header,
             text=display_version(demo_mode=self.demo_mode),
-            foreground="#64748b",
-            font=("Segoe UI", 9),
+            style="Muted.TLabel",
             justify=tk.RIGHT,
         ).pack(side=tk.RIGHT, anchor=tk.NE)
 
@@ -102,15 +113,13 @@ class StatusWindow:
                     "DEMO MODE — Live Threat Monitor watches host signals · "
                     "synthetic eval remains for lab scores"
                 ),
-                bg="#b45309",
-                fg="#fff7ed",
-                font=("Segoe UI", 10, "bold"),
                 padx=8,
-                pady=6,
+                pady=4,
                 wraplength=580,
                 justify=tk.LEFT,
             )
-            banner.pack(fill=tk.X, pady=(0, 8))
+            style_banner(banner, kind="demo")
+            banner.pack(fill=tk.X, pady=(0, section))
             self._about = banner
         else:
             about = tk.Label(
@@ -124,31 +133,29 @@ class StatusWindow:
                     "gates research handoff (deny = local only; product still works). "
                     "Local mirror on this PC is authoritative for updates."
                 ),
-                bg="#0f172a",
-                fg="#e2e8f0",
-                font=("Segoe UI", 9),
                 padx=8,
-                pady=6,
+                pady=4,
                 wraplength=580,
                 justify=tk.LEFT,
             )
-            about.pack(fill=tk.X, pady=(0, 8))
+            style_banner(about, kind="info")
+            about.pack(fill=tk.X, pady=(0, section))
             self._about = about
 
         if self.trial and self.trial.active:
             trial_banner = tk.Label(
                 frame,
                 text=f"Trial: {self.trial.days_remaining} day(s) remaining",
-                bg="#0f766e",
-                fg="#ecfdf5",
-                font=("Segoe UI", 10, "bold"),
                 padx=8,
                 pady=4,
             )
-            trial_banner.pack(fill=tk.X, pady=(0, 8))
+            style_banner(trial_banner, kind="trial")
+            trial_banner.pack(fill=tk.X, pady=(0, section))
 
-        self.summary = ttk.Label(frame, text="Loading…", justify=tk.LEFT)
-        self.summary.pack(anchor=tk.W, pady=(0, 8))
+        self.summary = ttk.Label(
+            frame, text="Loading…", style="Summary.TLabel", justify=tk.LEFT
+        )
+        self.summary.pack(anchor=tk.W, pady=(0, section))
 
         mid = ttk.Panedwindow(frame, orient=tk.HORIZONTAL)
         mid.pack(fill=tk.BOTH, expand=True)
@@ -160,11 +167,13 @@ class StatusWindow:
         mid.add(right, weight=2)
 
         self.ip_list = tk.Listbox(left, height=12)
+        style_listbox(self.ip_list)
         self.ip_list.pack(fill=tk.BOTH, expand=True)
 
         events_wrap = ttk.Frame(right)
         events_wrap.pack(fill=tk.BOTH, expand=True)
         self.event_list = tk.Listbox(events_wrap, height=12)
+        style_listbox(self.event_list)
         event_scroll = ttk.Scrollbar(
             events_wrap, orient=tk.VERTICAL, command=self.event_list.yview
         )
@@ -190,7 +199,7 @@ class StatusWindow:
             text="Report miss / FP / FN (local JSONL; install-time research consent)",
             padding=6,
         )
-        report.pack(fill=tk.X, pady=(8, 0))
+        report.pack(fill=tk.X, pady=(section, 0))
         self._report = report
         ttk.Label(
             report,
@@ -201,19 +210,19 @@ class StatusWindow:
             ),
             wraplength=580,
             justify=tk.LEFT,
-        ).pack(anchor=tk.W, pady=(0, 4))
+        ).pack(anchor=tk.W, pady=(0, tight))
         report_btns = ttk.Frame(report)
         report_btns.pack(fill=tk.X)
         ttk.Button(
             report_btns,
             text="Mark false positive",
             command=lambda: self._label_selected("false_positive"),
-        ).pack(side=tk.LEFT, padx=(0, 4))
+        ).pack(side=tk.LEFT, padx=(0, tight))
         ttk.Button(
             report_btns,
             text="Mark false negative",
             command=lambda: self._label_selected("false_negative"),
-        ).pack(side=tk.LEFT, padx=(0, 4))
+        ).pack(side=tk.LEFT, padx=(0, tight))
         ttk.Button(
             report_btns,
             text="Report miss…",
@@ -221,19 +230,22 @@ class StatusWindow:
         ).pack(side=tk.LEFT)
 
         buttons = ttk.Frame(frame)
-        buttons.pack(fill=tk.X, pady=(8, 0))
-        ttk.Button(buttons, text="Refresh now", command=self._refresh_clicked).pack(
-            side=tk.LEFT
-        )
+        buttons.pack(fill=tk.X, pady=(section, 0))
+        ttk.Button(
+            buttons,
+            text="Refresh now",
+            style="Accent.TButton",
+            command=self._refresh_clicked,
+        ).pack(side=tk.LEFT)
         ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
-            side=tk.LEFT, padx=(8, 0)
+            side=tk.LEFT, padx=(btn_gap, 0)
         )
         self._detail_toggle = ttk.Button(
             buttons,
             text=detail_toggle_label(self._detail_mode),
             command=self._toggle_detail_mode,
         )
-        self._detail_toggle.pack(side=tk.LEFT, padx=(8, 0))
+        self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
 
         # No Close button on Status — use the window manager chrome to dismiss.
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -289,12 +301,13 @@ class StatusWindow:
             return
         buttons = children[-1]
 
+        section = SPACING["section"]
         if self._about is not None and self._about.winfo_manager() == "":
-            self._about.pack(fill=tk.X, pady=(0, 8), before=self.summary)
+            self._about.pack(fill=tk.X, pady=(0, section), before=self.summary)
         if self._mid is not None and self._mid.winfo_manager() == "":
             self._mid.pack(fill=tk.BOTH, expand=True, after=self.summary)
         if self._report is not None and self._report.winfo_manager() == "":
-            self._report.pack(fill=tk.X, pady=(8, 0), before=buttons)
+            self._report.pack(fill=tk.X, pady=(section, 0), before=buttons)
 
     def _open_help(self) -> None:
         if self.root is None:
@@ -308,40 +321,45 @@ class StatusWindow:
         root.geometry("420x200")
         root.minsize(360, 160)
         self.root = root
+        apply_window_theme(root)
 
-        frame = ttk.Frame(root, padding=16)
+        pad = SPACING["window"]
+        section = SPACING["section"]
+        frame = ttk.Frame(root, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
 
         # Version still visible on expired window for support.
         ttk.Label(
             frame,
             text=display_version(demo_mode=self.demo_mode),
-            foreground="#64748b",
-            font=("Segoe UI", 9),
+            style="Muted.TLabel",
         ).pack(anchor=tk.NE)
 
-        tk.Label(
+        expired = tk.Label(
             frame,
             text=EXPIRED_MESSAGE,
-            fg="#7f1d1d",
-            font=("Segoe UI", 12, "bold"),
             wraplength=360,
             justify=tk.CENTER,
-        ).pack(expand=True, pady=12)
+        )
+        style_banner(expired, kind="danger")
+        expired.pack(expand=True, pady=section)
 
         ttk.Label(
             frame,
             text="The tray icon remains visible but non-functional. Use Exit on the tray menu.",
             wraplength=360,
             justify=tk.CENTER,
-        ).pack(pady=(0, 8))
+            style="Muted.TLabel",
+        ).pack(pady=(0, section))
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill=tk.X)
         ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
             side=tk.LEFT
         )
-        ttk.Button(buttons, text="Close", command=self.close).pack(side=tk.RIGHT)
+        ttk.Button(
+            buttons, text="Close", style="Accent.TButton", command=self.close
+        ).pack(side=tk.RIGHT)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.mainloop()
         self.root = None
