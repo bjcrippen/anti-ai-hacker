@@ -246,6 +246,19 @@ def _paste_shrunk_face(
     # Content is still the original face art — not a geometric flat circle.
     mask = Image.new("L", (face_size, face_size), 0)
     ImageDraw.Draw(mask).ellipse([0, 0, face_size - 1, face_size - 1], fill=255)
+    # Mute upper-face circuit nodes so source art never reads as eyes;
+    # the only facial accent is the later narrow visor stroke.
+    px = scaled.load()
+    eye_y0 = max(0, face_size // 5)
+    eye_y1 = max(eye_y0 + 1, face_size // 2)
+    for y in range(eye_y0, eye_y1):
+        for x in range(face_size):
+            r, g, b, a = px[x, y]
+            if a < 200:
+                continue
+            lum = 0.299 * r + 0.587 * g + 0.114 * b
+            if lum > 70:
+                px[x, y] = (int(r * 0.35), int(g * 0.35), int(b * 0.35), a)
     x0 = cx - face_size // 2
     y0 = cy - face_size // 2
     img.paste(scaled, (x0, y0), mask)
