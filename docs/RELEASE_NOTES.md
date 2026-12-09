@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.1.18 — Updater progress pop-up
+
+**Reason for this update:** ship the dedicated updater progress window (#54)
+on top of the 0.1.17 usability/design train so demo installs show download
+and install progress only when a newer release is available.
+
+### Updater progress pop-up
+
+- New `ui/update_progress.py`: Tk progress window gated on `is_newer` /
+  `result.newer` (up-to-date checks never open it).
+- Chunked download reports progress; install path ends with graceful
+  shutdown + relaunch via `apply_update_and_restart`.
+- Tray install uses `install_update_with_progress`.
+- Packaging specs / local-mirror key lists include `update_progress`.
+- Tests: `tests/test_update_progress.py`.
+
+- Packaging DisplayVersion / `__version__`: **0.1.18**.
+
 ## 0.1.17 — Usability train + miss triage + merge gate
 
 **Reason for this update:** ship the post-0.1.15 usability/design stack, miss
