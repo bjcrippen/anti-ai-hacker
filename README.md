@@ -54,7 +54,13 @@ python3 -m anti_ai_hacker --json --proposals-dir ./proposals
 
 # list synthetic scenarios / AI pattern stand-ins
 python3 -m anti_ai_hacker --list-scenarios
+
+# LiveThreatMonitor canary harness (synthetic host-signal fixtures only)
+python3 -m tools.sim_attack
 ```
+
+Developer docs for the live-signature canary harness:
+[`tools/sim_attack/README.md`](tools/sim_attack/README.md).
 
 Optional editable install:
 
