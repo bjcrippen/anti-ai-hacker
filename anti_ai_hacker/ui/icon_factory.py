@@ -77,6 +77,9 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     # Soft amber / soft blue-teal (lower chroma than brand art).
     warm = (125, 125, 125, 255) if grayed else (130, 125, 95, 255)
     cool = (135, 135, 135, 255) if grayed else (55, 130, 140, 255)
+    # Warm stays fill-only (muted). Cool gets a thin brand-style rim so it
+    # still reads at 16/32 without becoming heavy.
+    cool_rim = (180, 180, 180, 255) if grayed else (180, 220, 225, 255)
     draw.ellipse(
         [left_cx - face_r, face_y - face_r, left_cx + face_r, face_y + face_r],
         fill=warm,
@@ -84,6 +87,7 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     draw.ellipse(
         [right_cx - face_r, face_y - face_r, right_cx + face_r, face_y + face_r],
         fill=cool,
+        outline=cool_rim,
     )
     # No center divider — shield teal fill remains continuous between faces.
     return img
