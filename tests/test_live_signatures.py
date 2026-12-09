@@ -25,6 +25,7 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "artex_aof_pack_v1" in sigs.pack_ids
     assert "intel_gap_fill_v1" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_09_9am" in sigs.pack_ids
+    assert "intel_gap_fill_2026_12_09_noon" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 9931 in sigs.ports_ai
     assert 8000 in sigs.ports_ai
@@ -63,15 +64,31 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "reconprobe/" in sigs.user_agent_markers
     assert "authorized-pentest" in sigs.user_agent_markers
     assert "antifox-enrich" in sigs.user_agent_markers
+    assert "antifox-selfupdate" in sigs.user_agent_markers
     assert "artex-judge" in sigs.user_agent_markers
     assert "cyberstrikeai-webshell" in sigs.user_agent_markers
+    assert "antifox" in sigs.process_malicious_agent
+    assert "wisp-agent" in sigs.process_malicious_agent
+    assert "artex_probe_" in sigs.file_prefix_markers
+    assert "artex_esc1_marker" in sigs.file_prefix_markers
+    assert "cl1217.jsp" in sigs.file_name_markers
+    assert "graphics-hook-filter64.dll" in sigs.file_name_markers
+    assert "^pwn.+\\.aspx$" in sigs.file_name_regex_markers
+    assert (
+        "^artex-\\d+\\.\\d+\\.\\d+-(linux|darwin|windows)-(amd64|arm64)\\.zip$"
+        in sigs.file_name_regex_markers
+    )
     assert "artex_write_probe" in sigs.cmdline_canary_markers
     assert ":osprobe_" in sigs.cmdline_canary_markers
+    assert "tomicdd/artex" in sigs.cmdline_canary_markers
+    assert "ghcr.io/antifox-ai/antifox" in sigs.cmdline_canary_markers
     assert ".well-known/mcp.json" in sigs.file_path_substr_markers_inventory
     assert ".cursor/mcp.json" in sigs.file_path_substr_markers_inventory
     assert "/.moltbot" in sigs.file_path_substr_markers_inventory
     assert "ai.openclaw.gateway" in sigs.file_path_substr_markers_inventory
     assert "/opt/artex/" in sigs.file_path_substr_markers
+    assert "/temp/artx/" in sigs.file_path_substr_markers
+    assert "/temp/artex_stage/" in sigs.file_path_substr_markers
     assert "com.apple.systemupdate" in sigs.file_path_substr_markers
 
 
@@ -311,6 +328,74 @@ def test_dec9_9am_openclaw_artex_markers(monkeypatch) -> None:
     quiet = scan_network_indicators(process_commands=["notepad.exe"])
     assert any(f.source == "18793" for f in quiet)  # AI port always flags
     assert not any(f.source == "7444" for f in quiet)  # gated
+
+
+def test_dec9_noon_antifox_artex_probe_markers() -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "AntiFox.exe --console",
+            "curl -A antifox-selfupdate/1.0 http://example.invalid",
+            "docker pull ghcr.io/antifox-ai/antifox:latest",
+            "podman run tomicdd/artex:latest",
+            "docker run congdonglinux/artex",
+            "wisp-agent --listen",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "antifox" in sources
+    assert "antifox-selfupdate" in sources
+    assert "ghcr.io/antifox-ai/antifox" in sources
+    assert "tomicdd/artex" in sources
+    assert "congdonglinux/artex" in sources
+    assert "wisp-agent" in sources
+
+    previous: dict[str, float] = {}
+    probe = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\artex_probe_lab.ps1": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in probe)
+    esc1 = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\artex_esc1_marker01.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in esc1)
+    stage = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\artx\stage.bin": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in stage)
+    artex_stage = diff_file_snapshots(
+        previous, {r"C:\Users\Public\Temp\artex_stage\drop.ps1": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in artex_stage)
+    pwn = diff_file_snapshots(
+        previous, {r"C:\inetpub\wwwroot\upload\pwnshell.aspx": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in pwn)
+    cfg = diff_file_snapshots(
+        previous, {r"C:\inetpub\wwwroot\upload\cfgdrop.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in cfg)
+    jsp = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\cl1217.jsp": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in jsp)
+    hook = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\graphics-hook-filter64.dll": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in hook)
+    release = diff_file_snapshots(
+        previous,
+        {r"C:\Users\Public\artex-2.15.1-windows-amd64.zip": 1.0},
+    )
+    assert any("AI-malware file IOC" in f.detail for f in release)
+    # FP hygiene: bare cfg.txt / notes.aspx must not match pwn/cfg regexes.
+    bare_cfg = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\cfg.txt": 1.0}
+    )
+    assert not any(
+        f.source == "cfg.txt" and "AI-malware file IOC" in f.detail
+        for f in bare_cfg
+    )
 
 
 def test_dynamic_pattern_fixtures_present() -> None:

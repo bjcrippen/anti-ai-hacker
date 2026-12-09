@@ -1,0 +1,110 @@
+{
+  "pack_id": "intel_gap_fill_2026_12_09_noon",
+  "version": 1,
+  "updated": "2026-12-09",
+  "license_notes": "Curated 2026-12-09 12:00 PM America/Los_Angeles daytime research derivatives (ThreatDefence probe-delta / Arctic Wolf AntiFox / Corelight / SDS). Derive host/file/process/UA/cmdline markers only — no NIDS IP/EDL/favicon dumps, no Strix Referer/X-Title or Chinese prompt strings, no Boto3 version alone. SRC-SANS-ISC-AI-SSH SSH usernames + ArtexProbe accounts left implement_later (no account-inventory pack field). Legitimate LLM/consumer AI API hosts stay inventory-only.",
+  "sources": [
+    "SRC-THREATDEFENCE-PROBE-DELTA",
+    "SRC-ARCTICWOLF-ANTIFOX",
+    "SRC-CORELIGHT-ARTEX",
+    "SRC-SDS-ARTEX-HUNT"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "AntiFox",
+    "ARTEX"
+  ],
+  "process_inventory": [],
+  "process_malicious_agent": [
+    "antifox",
+    "wisp-agent"
+  ],
+  "ports_ai": [],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [],
+  "hosts_inventory": [],
+  "hosts_malicious_agent": [],
+  "file_name_markers": [
+    "cl1217.jsp",
+    "f1219a.jsp",
+    "z1219.jsp",
+    "graphics-hook-filter64.dll",
+    "graphics-hook_config.bin"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [
+    "artex_probe_",
+    "artex_esc1_marker"
+  ],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".dll",
+    ".bin",
+    ".sh",
+    ".plist",
+    ".js"
+  ],
+  "file_prefix_regex_markers": [],
+  "file_name_regex_markers": [
+    "^artex_esc1_marker",
+    "^artex-\\d+\\.\\d+\\.\\d+-(linux|darwin|windows)-(amd64|arm64)\\.zip$",
+    "^pwn.+\\.aspx$",
+    "^cfg.+\\.txt$"
+  ],
+  "file_path_substr_markers": [
+    "/temp/artx/",
+    "/temp/artex_stage/"
+  ],
+  "file_path_substr_markers_inventory": [],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "antifox-selfupdate"
+  ],
+  "cmdline_canary_markers": [
+    "ghcr.io/antifox-ai/antifox",
+    "antifox-ai/antifox",
+    "tomicdd/artex",
+    "congdonglinux/artex"
+  ],
+  "intent_id_anchors": [
+    "antifox",
+    "artex_probe",
+    "artex_esc1"
+  ],
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "artex",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "source:SRC-THREATDEFENCE-PROBE-DELTA",
+        "source:SRC-CORELIGHT-ARTEX",
+        "source:SRC-SDS-ARTEX-HUNT"
+      ],
+      "note": "Noon delta: artex_probe_/Temp artx|artex_stage/esc1_marker; Corelight release-zip + short JSP/wisp/graphics-hook; SDS docker tomicdd|congdonglinux/artex. IPs/EDL/Strix headers remain skip_nids. Prefer spa-api-recon/norma over dead enrich misses."
+    },
+    {
+      "marker": "antifox",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:antifox",
+        "source:SRC-ARCTICWOLF-ANTIFOX"
+      ],
+      "note": "AntiFox console process + antifox-selfupdate UA + pwn*.aspx/cfg*.txt staging + ghcr.io/antifox-ai/antifox image canary. Campaign IPs and Boto3/1.43.125 alone stay skip_nids."
+    }
+  ]
+}
