@@ -19,4 +19,7 @@ demo_trial.json
 .env
 .env.*
 *.pem
+# Generated defense-team feed from tools.sim_attack (stable path; regenerate locally)
+tools/sim_attack/feed/latest.json
+tools/sim_attack/feed/latest.jsonl
 # packaging/windows icons (AntiAIHacker.ico, defended-by-ai-icon.png) are tracked

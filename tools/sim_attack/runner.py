@@ -43,6 +43,39 @@ class SimAttackResult:
         }
 
 
+def host_findings_from_commands(
+    commands: list[str],
+    signatures: LiveSignatureSet,
+) -> list[LiveFinding]:
+    """Mirror LiveThreatMonitor host-ref network path without live netstat.
+
+    Keeps the harness deterministic (no real LISTEN scrape) while still
+    exercising malicious/inventory host substring detections.
+    """
+    findings: list[LiveFinding] = []
+    seen_hosts: set[str] = set()
+    for cmd in commands:
+        lowered = cmd.lower()
+        for host in (*signatures.hosts_malicious_agent, *signatures.hosts_inventory):
+            if host not in lowered:
+                continue
+            if host in seen_hosts:
+                break
+            seen_hosts.add(host)
+            severity = signatures.host_severity(host)
+            findings.append(
+                LiveFinding(
+                    category="network",
+                    detail=(
+                        f"process cmdline references {severity} host {host}"
+                    ),
+                    source=host,
+                )
+            )
+            break
+    return findings
+
+
 def run_sim_attack(
     batch: SimAttackBatch | None = None,
     *,
@@ -64,11 +97,15 @@ def run_sim_attack(
     # Baseline empty snapshot so the next poll treats canary paths as "new".
     snapshots = iter([{}, dict(batch.file_snapshot)])
 
+    network_payload = list(batch.network_findings) + host_findings_from_commands(
+        batch.process_commands, sigs
+    )
+
     monitor = LiveThreatMonitor(
         status,
         process_lister=lambda: list(batch.process_commands),
         file_snapshotter=lambda: next(snapshots),
-        network_scanner=lambda: list(batch.network_findings),
+        network_scanner=lambda: list(network_payload),
         enabled_getter=lambda: True,
         signatures=sigs,
     )
@@ -101,8 +138,10 @@ def format_human_report(result: SimAttackResult, batch: SimAttackBatch) -> str:
     lines = [
         "Anti AI Hacker — simulated attack harness",
         "Safety: synthetic canary markers only (no live exploits / C2).",
+        f"Target: {batch.target_product} (tag={batch.target_tag})",
         f"Batch: {result.batch_name}",
         f"Packs: {', '.join(result.pack_ids)}",
+        f"Fixture kinds: {', '.join(batch.fixture_kinds)}",
         f"OK: {result.ok}  live_hit_count={result.live_hit_count}",
         "Hits by category:",
     ]
