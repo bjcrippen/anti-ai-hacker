@@ -1,0 +1,116 @@
+"""Unit tests for Status compact/detailed helpers and scroll policy."""
+
+from __future__ import annotations
+
+from anti_ai_hacker.ui.status_store import StatusEvent, StatusSnapshot
+from anti_ai_hacker.ui.status_view import (
+    TOGGLE_TO_COMPACT_LABEL,
+    TOGGLE_TO_DETAILED_LABEL,
+    detail_toggle_label,
+    format_status_summary,
+    is_compact_mode,
+    list_scroll_policy,
+    normalize_detail_mode,
+    scroll_moveto_fraction,
+    toggle_detail_mode,
+)
+
+
+def _snap(**overrides: object) -> StatusSnapshot:
+    base = StatusSnapshot(
+        running=True,
+        last_eval_at=1_700_000_000.0,
+        total_classified=10,
+        blocked=7,
+        slipped=3,
+        false_positives=1,
+        detection_rate=0.7,
+        false_positive_rate=0.1,
+        blocked_ips=("10.0.0.1", "10.0.0.2"),
+        recent_events=(
+            StatusEvent(1_700_000_001.0, "live_process", "demo hit", event_id="e1"),
+            StatusEvent(1_700_000_002.0, "eval", "cycle done", event_id="e2"),
+        ),
+        by_pattern={
+            "prompt_injection": {"blocked": 5, "slipped": 1, "attack_like": 1},
+            "benign": {"blocked": 0, "slipped": 2, "attack_like": 0},
+        },
+        live_enabled=True,
+        live_hit_count=4,
+        live_hits_by_category={"process": 3, "network": 1},
+        last_live_scan_at=1_700_000_010.0,
+        miss_report_count=2,
+    )
+    if overrides:
+        data = base.__dict__.copy()
+        data.update(overrides)
+        return StatusSnapshot(**data)
+    return base
+
+
+def test_normalize_and_toggle_detail_mode() -> None:
+    assert normalize_detail_mode("detailed") == "detailed"
+    assert normalize_detail_mode("compact") == "compact"
+    assert normalize_detail_mode(True) == "compact"
+    assert normalize_detail_mode("nope") == "detailed"
+    assert is_compact_mode("compact") is True
+    assert is_compact_mode("detailed") is False
+    assert toggle_detail_mode("detailed") == "compact"
+    assert toggle_detail_mode("compact") == "detailed"
+
+
+def test_detail_toggle_labels() -> None:
+    assert detail_toggle_label("detailed") == TOGGLE_TO_COMPACT_LABEL
+    assert detail_toggle_label("compact") == TOGGLE_TO_DETAILED_LABEL
+    assert TOGGLE_TO_COMPACT_LABEL == "Compact view"
+    assert TOGGLE_TO_DETAILED_LABEL == "Detailed view"
+
+
+def test_format_status_summary_compact_omits_patterns() -> None:
+    detailed = format_status_summary(_snap(), mode="detailed")
+    compact = format_status_summary(_snap(), mode="compact")
+    assert "Per-pattern (synthetic):" in detailed
+    assert "prompt_injection" in detailed
+    assert "Per-pattern (synthetic):" not in compact
+    assert "prompt_injection" not in compact
+    assert "hits 4" in compact
+    assert "events 2" in compact
+    assert "blocked IPs 2" in compact
+    assert "Miss/FP/FN reports: 2" in compact
+
+
+def test_format_status_summary_demo_and_empty() -> None:
+    text = format_status_summary(_snap(), mode="detailed", demo_mode=True)
+    assert text.startswith("Mode: DEMO")
+    empty = format_status_summary(
+        _snap(
+            by_pattern={},
+            recent_events=(),
+            blocked_ips=(),
+            last_eval_at=None,
+            last_live_scan_at=None,
+            live_hits_by_category={},
+        ),
+        mode="detailed",
+    )
+    assert "(no pattern data yet)" in empty
+    assert "last scan: never" in empty
+    assert "Last synthetic eval: never" in empty
+
+
+def test_list_scroll_policy_preserve_by_default() -> None:
+    assert list_scroll_policy(0.0, 0.4) == "preserve"
+    assert list_scroll_policy(0.2, 0.6) == "preserve"
+    assert list_scroll_policy(0.5, 0.97) == "preserve"
+    # Fully visible short list → preserve top (not sticky-bottom).
+    assert list_scroll_policy(0.0, 1.0) == "preserve"
+    # Scrolled so the bottom edge is visible → sticky-bottom.
+    assert list_scroll_policy(0.8, 1.0) == "bottom"
+    assert list_scroll_policy(0.9, 0.985) == "bottom"
+
+
+def test_scroll_moveto_fraction() -> None:
+    assert scroll_moveto_fraction("bottom", 0.25) == 1.0
+    assert scroll_moveto_fraction("preserve", 0.33) == 0.33
+    assert scroll_moveto_fraction("preserve", -1.0) == 0.0
+    assert scroll_moveto_fraction("preserve", 2.0) == 1.0
