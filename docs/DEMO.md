@@ -47,6 +47,15 @@ python -m anti_ai_hacker.win_app --demo
 
 Requires a desktop session for the tray (pystray) and Tk status window.
 
+## First-boot Windows Defender exclusion
+
+On the first Windows launch of the frozen Demo EXE (after miss-telemetry
+consent), Anti AI Hacker once adds its install folder and `AntiAIHacker-Demo.exe`
+to Windows Defender `ExclusionPath` / `ExclusionProcess` (UAC elevate helper, or
+a clear skip message if elevation is declined). Flag:
+`%LOCALAPPDATA%\AntiAIHacker\defender_exclusion.json`. Non-Windows / dev runs
+are no-ops.
+
 ## 7-day trial
 
 - First launch writes `first_run_date` to local config (not resettable in the UI).

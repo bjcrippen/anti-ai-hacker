@@ -31,7 +31,7 @@
 param(
     [string]$RepoRoot = "",
     [string]$DistDir = "",
-    [string]$ProductTag = "v0.1.18"
+    [string]$ProductTag = "v0.1.19"
 )
 
 $ErrorActionPreference = "Stop"
@@ -60,6 +60,7 @@ $KeyRepoPaths = @(
     "anti_ai_hacker\defender\detectors.py",
     "anti_ai_hacker\ui\app_updater.py",
     "anti_ai_hacker\ui\update_progress.py",
+    "anti_ai_hacker\ui\defender_exclusion.py",
     "anti_ai_hacker\ui\local_mirror.py",
     "anti_ai_hacker\ui\live_signatures.py",
     "anti_ai_hacker\ui\update_shutdown.py",
@@ -100,7 +101,8 @@ $RuntimeKeys = @(
     "live_monitor.json",
     "bot_toggles.json",
     "app_update_state.json",
-    "miss_consent.json"
+    "miss_consent.json",
+    "defender_exclusion.json"
 )
 foreach ($rel in $RuntimeKeys) {
     if (Test-SecretLookingName $rel) { continue }
@@ -179,7 +181,7 @@ $authority = [ordered]@{
     key_files               = $keyFiles
     updated_epoch           = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     notes                   = "Local machine copy is authoritative. GitHub is cross-checked only; remote changes require match or owner approval before apply."
-    product_version         = "0.1.18"
+    product_version         = "0.1.19"
     mirror_root             = $MirrorRoot
     dist_cache_hint         = "C:\dist"
     github_repo             = "bjcrippen/anti-ai-hacker"

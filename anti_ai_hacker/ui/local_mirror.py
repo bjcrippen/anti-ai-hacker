@@ -63,6 +63,7 @@ REPO_KEY_PATHS: tuple[str, ...] = (
     "anti_ai_hacker/defender/rules.py",
     "anti_ai_hacker/defender/detectors.py",
     "anti_ai_hacker/ui/app_updater.py",
+    "anti_ai_hacker/ui/defender_exclusion.py",
     "anti_ai_hacker/ui/local_mirror.py",
     "anti_ai_hacker/ui/live_signatures.py",
     "anti_ai_hacker/ui/update_shutdown.py",
@@ -78,6 +79,7 @@ RUNTIME_KEY_REL_PATHS: tuple[str, ...] = (
     "bot_toggles.json",
     "app_update_state.json",
     "miss_consent.json",
+    "defender_exclusion.json",
 )
 
 _SECRET_NAME_RE = re.compile(

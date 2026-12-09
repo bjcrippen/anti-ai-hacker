@@ -70,6 +70,7 @@ from anti_ai_hacker.ui.live_settings import (
     is_live_monitor_enabled,
     toggle_live_monitor,
 )
+from anti_ai_hacker.ui.defender_exclusion import ensure_defender_exclusion
 from anti_ai_hacker.ui.miss_consent import ensure_miss_consent_interactive
 from anti_ai_hacker.ui.miss_telemetry import record_miss_telemetry
 from anti_ai_hacker.ui.monitor import EvalMonitor
@@ -174,6 +175,20 @@ class TrayApplication:
             except Exception as exc:  # noqa: BLE001
                 self.store.add_event(
                     "error", f"miss consent check failed (non-blocking): {exc}"
+                )
+
+            # One-time Windows Defender self-exclusion (frozen EXE only).
+            # After miss consent so research consent is never skipped; non-blocking.
+            try:
+                exclusion = ensure_defender_exclusion(notify=True)
+                self.store.add_event(
+                    "info",
+                    f"Windows Defender exclusion: {exclusion.message}",
+                )
+            except Exception as exc:  # noqa: BLE001
+                self.store.add_event(
+                    "error",
+                    f"Windows Defender exclusion check failed (non-blocking): {exc}",
                 )
 
             self.monitor.start()
