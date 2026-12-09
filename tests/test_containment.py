@@ -30,6 +30,7 @@ from anti_ai_hacker.ui.containment_candidates import (
 from anti_ai_hacker.ui.containment_prompt import (
     OfferDecision,
     apply_offer_decision,
+    prompt_containment_offer_tk,
 )
 from anti_ai_hacker.ui.live_monitor import LiveFinding, LiveThreatMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
@@ -521,3 +522,17 @@ def test_missing_file_raises_state_error(qroot: Path, tmp_path: Path) -> None:
             user_confirmed=True,
             delete_confirmed=True,
         )
+
+
+def test_containment_prompt_uses_labeled_chooser_not_yesnocancel() -> None:
+    """Step-1 UI must not map Yes/No/Cancel (No→Delete is unsafe)."""
+    import inspect
+
+    source = inspect.getsource(prompt_containment_offer_tk)
+    assert "askyesnocancel" not in source
+    module_source = inspect.getsource(
+        __import__("anti_ai_hacker.ui.containment_prompt", fromlist=["*"])
+    )
+    assert "Quarantine (recoverable)" in module_source
+    assert "Delete (permanent)" in module_source
+    assert "Ignore / leave in place" in module_source
