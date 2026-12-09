@@ -19,6 +19,8 @@ from anti_ai_hacker.ui.update_shutdown import (
     stop_running_instances,
 )
 from anti_ai_hacker.ui.app_updater import (
+    CHECK_RESULT_TITLE_FAIL,
+    CHECK_RESULT_TITLE_OK,
     AppUpdateScheduler,
     ReleaseAsset,
     UpdateCheckResult,
@@ -28,10 +30,12 @@ from anti_ai_hacker.ui.app_updater import (
     load_update_state,
     parse_version,
     preferred_asset_name,
+    prompt_update_check_result,
     record_update_declined,
     save_update_state,
     user_may_apply_remote,
 )
+from anti_ai_hacker import __version__
 from anti_ai_hacker.ui.local_mirror import record_local_asset
 
 
@@ -203,6 +207,7 @@ def test_manual_check_prompts_even_after_decline(
         ok=True, message="Update available", newer=True, asset=asset
     )
     prompts: list[object] = []
+    check_results: list[UpdateCheckResult] = []
     staged_path = tmp_path / "AntiAIHacker" / "updates" / "AntiAIHacker-Demo.exe"
 
     def on_update_available(result, staged):
@@ -211,6 +216,7 @@ def test_manual_check_prompts_even_after_decline(
     sched = AppUpdateScheduler(
         on_message=lambda *_: None,
         on_update_available=on_update_available,
+        on_check_result=check_results.append,
         flavor="demo",
     )
     monkeypatch.setattr(
@@ -225,6 +231,207 @@ def test_manual_check_prompts_even_after_decline(
     out = sched.check_now(force_prompt=True)
     assert out.newer is True
     assert prompts == [staged_path]
+    # Update-available path uses install prompts, not the check-result dialog.
+    assert check_results == []
+
+
+def test_force_prompt_up_to_date_invokes_visible_check_result(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Manual Check for updates must call the UI callback when already up to date."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    asset = ReleaseAsset(
+        tag="v0.1.12-demo-windows",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/AntiAIHacker-Demo.exe",
+        size=100,
+        digest=None,
+    )
+    up_to_date = UpdateCheckResult(
+        ok=True,
+        newer=False,
+        asset=asset,
+        message=f"Up to date (local v{__version__}, remote {asset.tag}).",
+    )
+    check_results: list[UpdateCheckResult] = []
+
+    sched = AppUpdateScheduler(
+        on_message=lambda *_: None,
+        on_update_available=lambda *_: None,
+        on_check_result=check_results.append,
+        flavor="demo",
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.check_for_update",
+        lambda flavor=None: up_to_date,
+    )
+
+    out = sched.check_now(force_prompt=True)
+    assert out.newer is False
+    assert out.ok is True
+    assert len(check_results) == 1
+    assert check_results[0] is up_to_date
+    assert check_results[0].message.startswith("Up to date (local v")
+
+
+def test_scheduled_up_to_date_skips_visible_check_result(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    up_to_date = UpdateCheckResult(
+        ok=True,
+        newer=False,
+        message=f"Up to date (local v{__version__}, remote v0.1.0).",
+    )
+    check_results: list[UpdateCheckResult] = []
+    sched = AppUpdateScheduler(
+        on_message=lambda *_: None,
+        on_check_result=check_results.append,
+        flavor="demo",
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.check_for_update",
+        lambda flavor=None: up_to_date,
+    )
+    out = sched.check_now(force_prompt=False)
+    assert out.newer is False
+    assert check_results == []
+
+
+def test_force_prompt_failure_and_soft_miss_invoke_check_result(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    cases = [
+        UpdateCheckResult(
+            ok=False,
+            message="GitHub release check failed (403). "
+            "Private repos need ANTI_AI_HACKER_GH_TOKEN.",
+        ),
+        UpdateCheckResult(
+            ok=True,
+            newer=False,
+            message=(
+                "No AntiAIHacker-Demo.exe asset on GitHub releases "
+                "for bjcrippen/anti-ai-hacker."
+            ),
+        ),
+    ]
+    for result in cases:
+        check_results: list[UpdateCheckResult] = []
+        sched = AppUpdateScheduler(
+            on_message=lambda *_: None,
+            on_check_result=check_results.append,
+            flavor="demo",
+        )
+        monkeypatch.setattr(
+            "anti_ai_hacker.ui.app_updater.check_for_update",
+            lambda flavor=None, r=result: r,
+        )
+        out = sched.check_now(force_prompt=True)
+        assert out is result
+        assert check_results == [result]
+
+
+def test_force_prompt_download_failure_invokes_check_result(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    asset = ReleaseAsset(
+        tag="v9.9.9",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/AntiAIHacker-Demo.exe",
+        size=100,
+        digest=None,
+    )
+    newer = UpdateCheckResult(
+        ok=True, message="Update available", newer=True, asset=asset
+    )
+    check_results: list[UpdateCheckResult] = []
+    sched = AppUpdateScheduler(
+        on_message=lambda *_: None,
+        on_update_available=lambda *_: None,
+        on_check_result=check_results.append,
+        flavor="demo",
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.check_for_update",
+        lambda flavor=None: newer,
+    )
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.stage_update",
+        lambda _asset: (_ for _ in ()).throw(ValueError("size mismatch")),
+    )
+    out = sched.check_now(force_prompt=True)
+    assert out.newer is True
+    assert len(check_results) == 1
+    assert check_results[0].ok is False
+    assert check_results[0].message == "Download/verify failed: size mismatch"
+
+
+def test_prompt_update_check_result_uses_visible_messagebox(monkeypatch) -> None:
+    """UI callback showsinfo/showerror with the exact check result strings."""
+    import sys
+    import types
+
+    shown: list[tuple[str, str, str]] = []
+
+    class _FakeRoot:
+        def destroy(self) -> None:
+            return None
+
+    mb_mod = types.ModuleType("tkinter.messagebox")
+
+    def fake_showinfo(title, message, parent=None):
+        shown.append(("info", title, message))
+
+    def fake_showerror(title, message, parent=None):
+        shown.append(("error", title, message))
+
+    mb_mod.showinfo = fake_showinfo  # type: ignore[attr-defined]
+    mb_mod.showerror = fake_showerror  # type: ignore[attr-defined]
+    tk_mod = types.ModuleType("tkinter")
+    tk_mod.TclError = type("TclError", (Exception,), {})  # type: ignore[attr-defined]
+    tk_mod.messagebox = mb_mod  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "tkinter", tk_mod)
+    monkeypatch.setitem(sys.modules, "tkinter.messagebox", mb_mod)
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater._tk_dialog_root",
+        lambda: _FakeRoot(),
+    )
+
+    ok = UpdateCheckResult(
+        ok=True,
+        newer=False,
+        message=f"Up to date (local v{__version__}, remote v0.1.12-demo-windows).",
+    )
+    prompt_update_check_result(ok)
+    fail = UpdateCheckResult(ok=False, message="Update check failed: boom")
+    prompt_update_check_result(fail)
+
+    assert shown == [
+        (
+            "info",
+            CHECK_RESULT_TITLE_OK,
+            f"Up to date (local v{__version__}, remote v0.1.12-demo-windows).",
+        ),
+        ("error", CHECK_RESULT_TITLE_FAIL, "Update check failed: boom"),
+    ]
+
+
+def test_scheduler_default_check_result_callback_is_visible_prompt() -> None:
+    """Default UI callback for force_prompt outcomes is the visible messagebox helper."""
+    sched = AppUpdateScheduler(on_message=lambda *_: None, flavor="demo")
+    assert sched.on_check_result is prompt_update_check_result
+
+
+def test_tray_wires_check_result_to_visible_prompt() -> None:
+    """Tray binds on_check_result to a method that calls prompt_update_check_result."""
+    tray_path = Path(__file__).resolve().parents[1] / "anti_ai_hacker" / "ui" / "tray_app.py"
+    source = tray_path.read_text(encoding="utf-8")
+    assert "on_check_result=self._updater_check_result" in source
+    assert "def _updater_check_result(self, result: UpdateCheckResult) -> None:" in source
+    assert "prompt_update_check_result(result)" in source
 
 
 def test_user_may_apply_remote_blocks_mismatch_without_yes(
