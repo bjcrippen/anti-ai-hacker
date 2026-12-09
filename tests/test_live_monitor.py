@@ -1,4 +1,4 @@
-"""Unit tests for Live Threat Monitor (detection + surface only)."""
+"""Unit tests for Live Threat Monitor (surface hits; confirm-gated containment)."""
 
 from __future__ import annotations
 

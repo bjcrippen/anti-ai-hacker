@@ -181,7 +181,7 @@ def classify_miss_severity(
       - false positive on a high-severity rule (risk of users disabling monitor)
       - explicit user override to major
 
-    Minor (normal daily → 5 PM Pacific build):
+    Minor (normal daily → 2 PM Pacific build):
       - shadow_ai_inventory noise, inventory-only API hosts, gated noisy ports,
         free-form misses without major markers, or user override to minor
     """

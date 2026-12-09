@@ -4,7 +4,9 @@
 
 1. **Live Threat Monitor** (default **ON**) — pragmatic host-signal detection
    (suspicious AI/agent processes, sensitive-dir changes, local AI ports /
-   API-host cmdline markers). Detection + status surface only; no auto-remediation.
+   API-host cmdline markers). Surfaces hits and may offer quarantine/delete for
+   installed payloads after confirm (+ live threat-intel cross-ref when available);
+   never silent remediation.
 2. **Synthetic EvalMonitor** — lab scores from preloaded sample detections and
    in-process synthetic eval rounds (unchanged for demos / metrics).
 

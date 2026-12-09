@@ -1,11 +1,13 @@
 """
-Background LIVE host-signal monitor (detection + surface only).
+Background LIVE host-signal monitor (surface hits; no silent remediation).
 
 Distinct from EvalMonitor's synthetic lab loop. Watches pragmatic signals
 relevant to AI-driven tooling: suspicious process names / agent CLIs,
 mtime changes under a few sensitive directories, named file IOC markers,
 and local LLM / API network indicators. Markers load from offline
-``data/live_signatures`` packs plus a built-in baseline. No auto-remediation.
+``data/live_signatures`` packs plus a built-in baseline. Installed-payload
+hits may enqueue a quarantine/delete offer (with threat-intel cross-ref);
+actions never run without explicit user confirmation.
 """
 
 from __future__ import annotations
