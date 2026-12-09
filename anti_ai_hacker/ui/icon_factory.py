@@ -268,25 +268,23 @@ def _draw_face_visor(
     toward: int,
 ) -> None:
     """
-    Concept B visor: horizontal bar across the eye line, biased toward center
-    so warm/cool faces keep facing each other.
+    Concept B visor only: narrow horizontal bar, biased toward center.
+
+    No eyes / pupils / facial feature dots — visor stroke alone.
     """
-    bias = max(1, face_size // 4) * (1 if toward >= 0 else -1)
+    bias = max(1, face_size // 5) * (1 if toward >= 0 else -1)
     vy = cy - max(1, face_size // 5)
-    half = max(1, face_size // 3)
+    # Narrower than the first A+B pass (was face_size // 3).
+    half = max(1, face_size // 5)
     fx = cx + bias
     if face_size <= 4:
         draw.point([(fx, vy)], fill=fill)  # type: ignore[attr-defined]
         return
-    width = 1 if face_size < 10 else 2
     draw.line(  # type: ignore[attr-defined]
         [(fx - half, vy), (fx + half, vy)],
         fill=fill,
-        width=width,
+        width=1,
     )
-    # Tiny outer node so the bar reads as a tech visor, not a plain stroke.
-    tip = fx + half * (1 if toward >= 0 else -1)
-    draw.point([(tip, vy)], fill=fill)  # type: ignore[attr-defined]
 
 
 def _draw_dai_mark(
@@ -340,9 +338,9 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     Shield/shading from LANCZOS downscale of packaged (or full brand) art
     with caption cropped out. Soft teal aura (A) sits under the shield.
     Faces are shrunk copies of the large-icon warm/cool profiles (facing each
-    other) with muted speckles; each face gets a center-biased visor bar (B) —
-    warm left, cool right. Cool face keeps a teal rim. Crisp ``DAI`` uses
-    Defended-by-AI caption colors (white D, teal AI).
+    other) with muted speckles; each face gets a **narrow** center-biased visor
+    bar only (B) — warm left (pulled back), cool right — **no eyes**. Cool face
+    keeps a teal rim. Crisp ``DAI`` uses Defended-by-AI caption colors.
     """
     from PIL import Image, ImageDraw
 
@@ -357,11 +355,12 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     left_face, right_face = _face_crops_from_source(grayed=grayed)
 
     cx = size // 2
-    # Closer pairing like the large icon; slightly smaller so faces stay cues.
+    # Slightly smaller faces; wider gap — warm (left) pulled back from center.
     face_size = max(4, int(size * 0.34))
     face_y = int(size * 0.38)
-    gap = max(face_size // 2 + 1, size // 5)
-    left_cx = cx - gap
+    gap = max(face_size // 2 + 2, size // 4)
+    left_pull = max(1, size // 16)
+    left_cx = cx - gap - left_pull
     right_cx = cx + gap
 
     rim = None if grayed else _TEAL_RIM
