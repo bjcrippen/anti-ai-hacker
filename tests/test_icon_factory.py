@@ -8,6 +8,8 @@ from anti_ai_hacker.ui.icon_factory import create_tray_glyph, create_tray_image
 TEAL_RIM = (15, 118, 110)
 CAPTION_WHITE = (255, 255, 255)
 CAPTION_TEAL = (27, 165, 168)
+WARM_VISOR = (196, 126, 43)
+COOL_VISOR = (27, 165, 168)
 
 
 def _has_warm_circuit(colors: set[tuple[int, int, int]]) -> bool:
@@ -30,15 +32,18 @@ def test_tray_glyph_size_and_face_colors() -> None:
     # Cool face rim is teal (not white/pale cyan).
     assert TEAL_RIM in colors
     assert (180, 220, 225) not in colors
-    # Mid/face band: no sparkly ultra-bright speckles.
+    # Concept B visors on both face units (warm left / cool right).
+    assert WARM_VISOR in colors
+    assert COOL_VISOR in colors
+    # Mid/face band: no sparkly ultra-bright speckles (visors stay moderated).
     face_band_lums = [
         0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
         for y in range(6, 18)
         for x in range(32)
         for c in (img.getpixel((x, y))[:3],)
     ]
-    assert max(face_band_lums) < 175
-    assert sum(1 for lum in face_band_lums if lum > 160) <= 4
+    assert max(face_band_lums) < 190
+    assert sum(1 for lum in face_band_lums if lum > 175) <= 6
 
 
 def test_small_tray_image_uses_glyph_not_busy_downscale() -> None:

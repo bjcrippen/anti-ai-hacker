@@ -16,6 +16,10 @@ _RIGHT_FACE_FRAC = (295 / 512, 160 / 512, 385 / 512, 265 / 512)
 _CAPTION_WHITE = (255, 255, 255, 255)
 _CAPTION_TEAL = (27, 165, 168, 255)
 _TEAL_RIM = (15, 118, 110, 255)
+# Concept B visor bars (warm left / cool right) — intentional, not face speckles.
+_WARM_VISOR = (196, 126, 43, 255)
+_COOL_VISOR = (27, 165, 168, 255)
+_GLOW_FILL = (40, 200, 205, 90)
 
 
 def _packaged_png() -> Path | None:
@@ -212,6 +216,19 @@ def _prepare_face_patch(face, face_size: int):
     return scaled
 
 
+def _soft_shield_glow(size: int):
+    """Concept A: soft teal aura under the shaded shield."""
+    from PIL import Image, ImageDraw, ImageFilter
+
+    glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    pad = max(1, size // 16)
+    ImageDraw.Draw(glow).ellipse(
+        [pad, pad // 2, size - 1 - pad, int(size * 0.78)],
+        fill=_GLOW_FILL,
+    )
+    return glow.filter(ImageFilter.GaussianBlur(radius=max(1, size // 10)))
+
+
 def _paste_shrunk_face(
     img,
     face,
@@ -239,6 +256,37 @@ def _paste_shrunk_face(
             [cx - r, cy - r, cx + r - 1, cy + r - 1],
             outline=rim,
         )
+
+
+def _draw_face_visor(
+    draw: object,
+    *,
+    cx: int,
+    cy: int,
+    face_size: int,
+    fill: tuple[int, int, int, int],
+    toward: int,
+) -> None:
+    """
+    Concept B visor: horizontal bar across the eye line, biased toward center
+    so warm/cool faces keep facing each other.
+    """
+    bias = max(1, face_size // 4) * (1 if toward >= 0 else -1)
+    vy = cy - max(1, face_size // 5)
+    half = max(1, face_size // 3)
+    fx = cx + bias
+    if face_size <= 4:
+        draw.point([(fx, vy)], fill=fill)  # type: ignore[attr-defined]
+        return
+    width = 1 if face_size < 10 else 2
+    draw.line(  # type: ignore[attr-defined]
+        [(fx - half, vy), (fx + half, vy)],
+        fill=fill,
+        width=width,
+    )
+    # Tiny outer node so the bar reads as a tech visor, not a plain stroke.
+    tip = fx + half * (1 if toward >= 0 else -1)
+    draw.point([(tip, vy)], fill=fill)  # type: ignore[attr-defined]
 
 
 def _draw_dai_mark(
@@ -287,17 +335,25 @@ def _draw_dai_mark(
 
 def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     """
-    16/32 tray: shaded source shield + shrunk original face crops + DAI.
+    16/32 tray: Concept A soft glow + muted original faces + Concept B visors + DAI.
 
     Shield/shading from LANCZOS downscale of packaged (or full brand) art
-    with caption cropped out. Faces are LANCZOS-shrunk copies of the large
-    icon’s warm/cool circuit profiles (facing each other), not geometric
-    circles. Cool face keeps a subtle teal rim. Crisp ``DAI`` uses Defended-by-AI
-    caption colors (white D, teal AI).
+    with caption cropped out. Soft teal aura (A) sits under the shield.
+    Faces are shrunk copies of the large-icon warm/cool profiles (facing each
+    other) with muted speckles; each face gets a center-biased visor bar (B) —
+    warm left, cool right. Cool face keeps a teal rim. Crisp ``DAI`` uses
+    Defended-by-AI caption colors (white D, teal AI).
     """
-    from PIL import ImageDraw
+    from PIL import Image, ImageDraw
 
-    img = _source_icon_scaled(size, grayed=grayed)
+    shield = _source_icon_scaled(size, grayed=grayed)
+    if grayed:
+        img = shield
+    else:
+        under = Image.new("RGBA", (size, size), (24, 28, 32, 255))
+        under = Image.alpha_composite(under, _soft_shield_glow(size))
+        img = Image.alpha_composite(under, shield)
+
     left_face, right_face = _face_crops_from_source(grayed=grayed)
 
     cx = size // 2
@@ -317,6 +373,24 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     )
 
     draw = ImageDraw.Draw(img)
+    warm_visor = (150, 150, 150, 255) if grayed else _WARM_VISOR
+    cool_visor = (160, 160, 160, 255) if grayed else _COOL_VISOR
+    _draw_face_visor(
+        draw,
+        cx=left_cx,
+        cy=face_y,
+        face_size=face_size,
+        fill=warm_visor,
+        toward=1,
+    )
+    _draw_face_visor(
+        draw,
+        cx=right_cx,
+        cy=face_y,
+        face_size=face_size,
+        fill=cool_visor,
+        toward=-1,
+    )
     _draw_dai_mark(draw, size, grayed=grayed)
     return img
 

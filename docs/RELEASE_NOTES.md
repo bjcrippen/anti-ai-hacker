@@ -8,8 +8,9 @@
   (`media/status-theme-preview-target1.png`).
 - Get Help / after-open note + expired-trial Status use the same theme;
   About banner padding tightened so summary metrics scan first.
-- Tray: 16/32 glyph uses shaded source shield, shrunk original facing
-  faces (not flat circles), teal cool rim, and crisp ``DAI`` caption.
+- Tray: 16/32 glyph uses soft teal aura, shaded source shield, muted
+  shrunk original facing faces with warm/cool visor bars, teal cool rim,
+  and crisp ``DAI`` caption.
 
 ## Unreleased — Docs drift CI (usability-tied)
 
