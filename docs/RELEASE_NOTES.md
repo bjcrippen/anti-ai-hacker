@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased — Status visual theme tokens
+
+- Shared `ui/theme.py` (slate/teal tokens, spacing, clam ttk Style).
+- Status window: brand title hierarchy, listbox contrast, accent Refresh,
+  even padding — matches approved preview
+  (`media/status-theme-preview-target1.png`).
+
 ## Unreleased — Docs drift CI (usability-tied)
 
 - Permanent gate: `tools/check_docs_drift.py` + `.github/workflows/docs-drift.yml`.
