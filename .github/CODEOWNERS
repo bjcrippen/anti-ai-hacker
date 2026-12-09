@@ -8,3 +8,12 @@
 .github/workflows/ @bjcrippen
 .github/CODEOWNERS @bjcrippen
 .github/dependabot.yml @bjcrippen
+
+# Dependency manifests — light supply-chain watcher coverage
+/requirements.txt @bjcrippen
+/requirements-*.txt @bjcrippen
+/pyproject.toml @bjcrippen
+package.json @bjcrippen
+package-lock.json @bjcrippen
+pnpm-lock.yaml @bjcrippen
+yarn.lock @bjcrippen

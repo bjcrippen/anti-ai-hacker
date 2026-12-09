@@ -1,6 +1,7 @@
-# Anomaly / rate-limit notes when workflow or CODEOWNERS paths change.
+# Light supply-chain watcher (PR path).
 # Advisory only: comments on the PR; exit 0 so Project auto-merge is not stalled.
-name: Workflow path guard
+# Complements GitHub Helper Bot (chat relay) — this job posts in-repo alerts.
+name: Supply-chain path guard
 
 on:
   pull_request:
@@ -8,6 +9,13 @@ on:
       - ".github/workflows/**"
       - ".github/CODEOWNERS"
       - ".github/dependabot.yml"
+      - "requirements.txt"
+      - "requirements-*.txt"
+      - "pyproject.toml"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pnpm-lock.yaml"
+      - "**/yarn.lock"
 
 permissions:
   contents: read
@@ -17,34 +25,111 @@ jobs:
   note:
     runs-on: ubuntu-latest
     steps:
-      - name: Post workflow-path caution
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Post supply-chain caution
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
           ACTOR: ${{ github.actor }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          MARKER='<!-- workflow-path-guard -->'
+          MARKER='<!-- supply-chain-path-guard -->'
+          # Keep legacy marker so older comments are updated in place.
+          LEGACY_MARKER='<!-- workflow-path-guard -->'
           BODY_FILE="$(mktemp)"
+          FLAGS_FILE="$(mktemp)"
+          FILES_FILE="$(mktemp)"
+
+          git diff --name-only "${BASE_SHA}...${HEAD_SHA}" > "${FILES_FILE}.all" || true
+          # Restrict to supply-chain-ish paths (mirror the on.pull_request.paths globs).
+          grep -E \
+            -e '^\.github/workflows/' \
+            -e '^\.github/CODEOWNERS$' \
+            -e '^\.github/dependabot\.yml$' \
+            -e '^requirements(-[^/]+)?\.txt$' \
+            -e '^pyproject\.toml$' \
+            -e '(^|/)package\.json$' \
+            -e '(^|/)package-lock\.json$' \
+            -e '(^|/)pnpm-lock\.yaml$' \
+            -e '(^|/)yarn\.lock$' \
+            "${FILES_FILE}.all" > "${FILES_FILE}" || true
+
+          : > "${FLAGS_FILE}"
+          while IFS= read -r path || [[ -n "${path}" ]]; do
+            [[ -z "${path}" ]] && continue
+            if [[ "${path}" == .github/workflows/* ]]; then
+              if [[ -f "${path}" ]]; then
+                # Unpinned actions: uses: owner/action@vN without a 40-char SHA
+                if grep -E '^\s*-?\s*uses:\s*[^[:space:]#]+@v?[0-9][^[:space:]#]*' "${path}" \
+                  | grep -Ev '@[0-9a-f]{40}' >/dev/null 2>&1; then
+                  echo "- Unpinned \`uses:\` tag(s) in \`${path}\` (prefer commit SHA pins for high-trust Actions)." >> "${FLAGS_FILE}"
+                fi
+                if grep -E '^\s*(contents|actions|id-token|packages|deployments):\s*write\b' "${path}" >/dev/null 2>&1; then
+                  echo "- Elevated workflow permission \`write\` in \`${path}\` — confirm least privilege." >> "${FLAGS_FILE}"
+                fi
+                if grep -E 'curl.*\|\s*(ba)?sh|wget.*\|\s*(ba)?sh' "${path}" >/dev/null 2>&1; then
+                  echo "- Pipe-to-shell download pattern in \`${path}\` — treat as high risk." >> "${FLAGS_FILE}"
+                fi
+              fi
+            elif [[ "${path}" == ".github/CODEOWNERS" || "${path}" == ".github/dependabot.yml" ]]; then
+              echo "- Ownership / Dependabot map change: \`${path}\`." >> "${FLAGS_FILE}"
+            elif [[ "${path}" == "requirements.txt" \
+                 || "${path}" == requirements-*.txt \
+                 || "${path}" == "pyproject.toml" \
+                 || "${path}" == *"/package.json" || "${path}" == "package.json" \
+                 || "${path}" == *"/package-lock.json" || "${path}" == "package-lock.json" \
+                 || "${path}" == *"/pnpm-lock.yaml" || "${path}" == "pnpm-lock.yaml" \
+                 || "${path}" == *"/yarn.lock" || "${path}" == "yarn.lock" ]]; then
+              echo "- Dependency manifest change: \`${path}\`." >> "${FLAGS_FILE}"
+            fi
+          done < "${FILES_FILE}"
+
           {
             echo "${MARKER}"
-            echo "### Workflow / ownership path change"
+            echo "### Supply-chain path change"
             echo
-            echo "This PR touches \`.github/workflows/**\`, \`CODEOWNERS\`, and/or Dependabot config."
+            echo "This PR touches workflow / ownership / dependency paths watched by the light repo supply-chain watcher."
             echo
             echo "| Check | Guidance |"
             echo "|---|---|"
             echo "| Actor | \`@${ACTOR}\` |"
-            echo "| Why it matters | Workflow YAML can run with \`GITHUB_TOKEN\` / secrets and is a common supply-chain target. |"
+            echo "| Why it matters | Workflow YAML, ownership maps, and dependency manifests are common supply-chain targets. |"
             echo "| Solo-dev auto-merge | Keep **Require review from Code Owners** OFF (or bypass Cursor App + owner) so viability-green PRs still merge. |"
-            echo "| Rate / anomaly | Prefer one workflow-edit PR at a time; unexpected bursts of workflow pushes from a new actor should be treated as suspicious. |"
+            echo "| Rate / anomaly | Prefer one supply-chain PR at a time; unexpected bursts from a new actor should be treated as suspicious. |"
             echo "| Owner action | \`@bjcrippen\` should skim the diff even when Project agents auto-merge product code. |"
+            echo "| Companion | GitHub Helper Bot relays chat; this job is the in-repo advisory. |"
+            echo
+            echo "#### Watched paths in this PR"
+            echo
+            if [[ -s "${FILES_FILE}" ]]; then
+              sed 's/^/- `/' "${FILES_FILE}" | sed 's/$/`/'
+            else
+              echo "_Path filter matched the event, but the triple-dot diff listed no watched files (rename/force-push edge case). Skim the full PR._"
+            fi
+            echo
+            echo "#### Light heuristics"
+            echo
+            if [[ -s "${FLAGS_FILE}" ]]; then
+              # Deduplicate identical flag lines
+              sort -u "${FLAGS_FILE}"
+            else
+              echo "_No extra heuristic flags (still skim the diff)._"
+            fi
             echo
             echo "_Advisory comment only — this job always succeeds and does not gate merge._"
           } > "${BODY_FILE}"
 
-          EXISTING="$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate --jq ".[] | select(.user.login==\"github-actions[bot]\" and (.body|contains(\"${MARKER}\"))) | .id" | head -n1 || true)"
+          EXISTING="$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate --jq \
+            ".[] | select(.user.login==\"github-actions[bot]\" and ((.body|contains(\"${MARKER}\")) or (.body|contains(\"${LEGACY_MARKER}\")))) | .id" \
+            | head -n1 || true)"
           if [[ -n "${EXISTING}" ]]; then
             jq -Rs '{body: .}' < "${BODY_FILE}" | gh api --method PATCH "repos/${REPO}/issues/comments/${EXISTING}" --input -
           else
@@ -52,6 +137,11 @@ jobs:
           fi
 
           {
-            echo "## Workflow path guard"
+            echo "## Supply-chain path guard"
             echo "Posted advisory note on PR #${PR}."
+            if [[ -s "${FILES_FILE}" ]]; then
+              echo
+              echo "Watched files:"
+              sed 's/^/- /' "${FILES_FILE}"
+            fi
           } >> "${GITHUB_STEP_SUMMARY}"
