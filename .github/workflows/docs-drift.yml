@@ -1,0 +1,48 @@
+# Usability-tied docs / disclaimer drift guard.
+# Fails when product docs or user-facing copy drift from shipped features
+# (confirm-gated containment, local mirror, 2 PM Pacific, no optional X).
+# See tools/check_docs_drift.py and Project docs/docs-drift-bot.md.
+name: Docs drift
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "docs/**"
+      - "community-intel-responder/knowledge/README.md"
+      - "community-intel-responder/knowledge/bots.md"
+      - "anti_ai_hacker/ui/live_monitor.py"
+      - "anti_ai_hacker/ui/miss_consent.py"
+      - "anti_ai_hacker/ui/miss_telemetry.py"
+      - "anti_ai_hacker/ui/status_window.py"
+      - "packaging/windows/install.ps1"
+      - "tools/check_docs_drift.py"
+      - "tests/test_docs_drift.py"
+      - ".github/workflows/docs-drift.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python -m pip install -q pytest
+
+      - name: Docs / disclaimer drift
+        run: PYTHONPATH=. python -m tools.check_docs_drift
+
+      - name: Docs drift unit tests
+        run: PYTHONPATH=. python -m pytest tests/test_docs_drift.py -q
