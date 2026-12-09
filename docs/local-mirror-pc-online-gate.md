@@ -52,6 +52,20 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\Sync-LocalMirror.ps1 
 
 3. Never claim mirror sync completed unless Compare on a PC path returned `positive_ok`.
 
+## Line endings (owner PC)
+
+GitHub contents/raw blobs are **LF**. Compare digests the working-tree /
+mirror bytes, so a Windows checkout with `core.autocrlf=true` (CRLF) will
+false-diverge against GitHub even when content matches.
+
+Before Initialize/Compare on the owner PC:
+
+```powershell
+git config core.autocrlf false
+git config core.eol lf
+git checkout --force HEAD   # or reset --hard <tip> then re-Initialize
+```
+
 ## CLI
 
 ```bash
