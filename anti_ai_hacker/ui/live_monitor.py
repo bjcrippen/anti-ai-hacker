@@ -6,8 +6,9 @@ relevant to AI-driven tooling: suspicious process names / agent CLIs,
 mtime changes under a few sensitive directories, named file IOC markers,
 and local LLM / API network indicators. Markers load from offline
 ``data/live_signatures`` packs plus a built-in baseline. Installed-payload
-hits may enqueue a quarantine/delete offer (with threat-intel cross-ref);
-actions never run without explicit user confirmation.
+hits are block-first gated (Allow/Deny access prompt showing what is trying
+to get in) and may enqueue a quarantine/delete offer (with threat-intel
+cross-ref); actions never run without explicit user confirmation.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
+from anti_ai_hacker.ui.access_prompt import AccessGate, default_access_gate
 from anti_ai_hacker.ui.containment_candidates import (
     ContainmentOfferQueue,
     default_containment_queue,
@@ -780,6 +782,7 @@ class LiveThreatMonitor:
         enabled_getter: Callable[[], bool] | None = None,
         signatures: LiveSignatureSet | None = None,
         containment_queue: ContainmentOfferQueue | None = None,
+        access_gate: AccessGate | None = None,
     ) -> None:
         self.store = store
         self.interval_sec = interval_sec
@@ -792,6 +795,9 @@ class LiveThreatMonitor:
             containment_queue
             if containment_queue is not None
             else default_containment_queue()
+        )
+        self._access_gate = (
+            access_gate if access_gate is not None else default_access_gate()
         )
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -812,7 +818,8 @@ class LiveThreatMonitor:
             self.store.add_event(
                 "live_info",
                 "Live Threat Monitor enabled (default ON) — detection surfaces "
-                "hits; installed-payload candidates may offer quarantine/delete "
+                "hits; slips/attempted access are blocked until Allow/Deny; "
+                "installed-payload candidates may offer quarantine/delete "
                 "only after explicit user confirm (never silent); "
                 f"packs={packs}",
             )
@@ -895,6 +902,24 @@ class LiveThreatMonitor:
                 source=finding.source,
             )
             published.append(finding)
+        # Block-first access gate: every published slip/attempt stays blocked
+        # until the user Allow/Deny prompt resolves (deny / no answer = held).
+        try:
+            gated = self._access_gate.register_findings(published)
+            for attempt in gated:
+                self.store.add_event(
+                    "access_blocked",
+                    (
+                        f"Blocked pending Allow/Deny — {attempt.subject} "
+                        f"(id={attempt.attempt_id})"
+                    ),
+                )
+                if attempt.source:
+                    self.store.note_blocked_ip(attempt.source[:64])
+        except Exception as exc:  # noqa: BLE001 — UI resilience
+            self.store.add_event(
+                "error", f"access gate register failed: {exc}"
+            )
         # Installed-payload hits → containment offer queue (prompted; never auto).
         # Live NVD/KEV/advisory xref runs later in run_containment_offer,
         # immediately before the confirmation UI (offline pack fallback).

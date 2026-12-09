@@ -329,3 +329,119 @@ def test_tray_wires_install_through_progress_popup() -> None:
     assert "install_update_with_progress" in source
     assert "apply_update_and_restart(" not in source
     assert "shutdown_hook=self._prepare_install_shutdown" in source
+    assert "run_access_prompt" in source
+    assert "_start_access_prompts" in source
+
+
+def test_download_rejects_digest_mismatch_and_clears_partial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = b"MZ" + (b"\0" * 64)
+    asset = ReleaseAsset(
+        tag="v9.9.9",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/AntiAIHacker-Demo.exe",
+        size=len(payload),
+        digest="sha256:" + ("0" * 64),
+    )
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n: int = -1):
+            if not hasattr(self, "_data"):
+                self._data = payload
+            if not self._data:
+                return b""
+            chunk, self._data = self._data[:n], self._data[n:]
+            return chunk
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.urllib.request.urlopen",
+        lambda *_a, **_k: FakeResp(),
+    )
+    dest = tmp_path / "AntiAIHacker-Demo.exe"
+    with pytest.raises(ValueError, match="sha256"):
+        download_and_verify(asset, dest)
+    assert not dest.exists()
+    assert not dest.with_suffix(dest.suffix + ".partial").exists()
+
+
+def test_download_rejects_non_pe_payload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = b"NOT_A_PE_FILE_CONTENT_XXXX"
+    asset = ReleaseAsset(
+        tag="v9.9.9",
+        name="AntiAIHacker-Demo.exe",
+        url="https://example.invalid/x",
+        size=len(payload),
+        digest=None,
+    )
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n: int = -1):
+            if not hasattr(self, "_data"):
+                self._data = payload
+            if not self._data:
+                return b""
+            chunk, self._data = self._data[:n], self._data[n:]
+            return chunk
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.app_updater.urllib.request.urlopen",
+        lambda *_a, **_k: FakeResp(),
+    )
+    dest = tmp_path / "out.exe"
+    with pytest.raises(ValueError, match="PE"):
+        download_and_verify(asset, dest)
+    assert not dest.exists()
+
+
+def test_verify_staged_update_rejects_partial_and_corrupt(tmp_path: Path) -> None:
+    from anti_ai_hacker.ui.app_updater import verify_staged_update
+
+    missing = tmp_path / "missing.exe"
+    with pytest.raises(ValueError, match="missing"):
+        verify_staged_update(missing)
+
+    partial = tmp_path / "AntiAIHacker-Demo.exe.partial"
+    partial.write_bytes(b"MZ" + b"\0" * 10)
+    with pytest.raises(ValueError, match="partial"):
+        verify_staged_update(partial)
+
+    tiny = tmp_path / "tiny.exe"
+    tiny.write_bytes(b"M")
+    with pytest.raises(ValueError, match="too small"):
+        verify_staged_update(tiny)
+
+    corrupt = tmp_path / "corrupt.exe"
+    corrupt.write_bytes(b"XX" + b"\0" * 20)
+    with pytest.raises(ValueError, match="PE"):
+        verify_staged_update(corrupt)
+
+    good = tmp_path / "good.exe"
+    good.write_bytes(b"MZ" + b"\0" * 20)
+    verify_staged_update(good)  # must not raise
+
+
+def test_apply_update_refuses_corrupt_before_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from anti_ai_hacker.ui import app_updater as au
+
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(b"not-pe-content-here")
+    monkeypatch.setattr(au, "current_exe_path", lambda: tmp_path / "running.exe")
+    with pytest.raises(ValueError, match="PE"):
+        au.apply_update_and_restart(staged, prepare=False)

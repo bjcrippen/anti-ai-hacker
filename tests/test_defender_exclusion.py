@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from anti_ai_hacker.ui import defender_exclusion as de
@@ -174,3 +175,90 @@ def test_resolve_install_targets_non_frozen(monkeypatch) -> None:
 
 def test_ps_single_quote_escapes() -> None:
     assert de._ps_single_quote(r"C:\O'Brien\App") == r"'C:\O''Brien\App'"
+
+
+def test_corrupt_flag_recovers_and_reapplies(tmp_path: Path, monkeypatch) -> None:
+    """Hostile flag mutator: invalid JSON / schema → re-run first-boot path."""
+    install = tmp_path / "Programs" / "AntiAIHackerDemo"
+    install.mkdir(parents=True)
+    exe = install / "AntiAIHacker-Demo.exe"
+    exe.write_bytes(b"mz")
+    appdata = tmp_path / "appdata"
+    monkeypatch.setattr(de, "is_windows", lambda: True)
+    monkeypatch.setattr(de, "app_data_dir", lambda: appdata)
+    monkeypatch.setattr(de, "resolve_install_targets", lambda: (install, exe))
+    monkeypatch.setattr(de, "query_exclusions", lambda: ([], []))
+    monkeypatch.setattr(de, "is_elevated", lambda: True)
+    monkeypatch.setattr(de, "apply_exclusions", lambda *_a, **_k: None)
+
+    flag = appdata / de.FLAG_FILENAME
+    flag.parent.mkdir(parents=True, exist_ok=True)
+    flag.write_text("{broken", encoding="utf-8")
+    assert de.load_exclusion_flag() is None
+    result = de.ensure_defender_exclusion(notify=False)
+    assert result.status == "applied"
+    assert de.load_exclusion_flag()["status"] == "applied"
+
+
+def test_invalid_status_and_wrong_shape_flag_ignored(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(de, "app_data_dir", lambda: tmp_path)
+    flag = tmp_path / de.FLAG_FILENAME
+    flag.write_text(
+        json.dumps({"schema_version": 1, "status": "totally-bogus"}),
+        encoding="utf-8",
+    )
+    assert de.load_exclusion_flag() is None
+    flag.write_text(json.dumps(["not", "a", "dict"]), encoding="utf-8")
+    assert de.load_exclusion_flag() is None
+
+
+def test_failed_status_short_circuits_no_uac_loop(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(de, "is_windows", lambda: True)
+    monkeypatch.setattr(de, "app_data_dir", lambda: tmp_path)
+    de.save_exclusion_flag(
+        "failed",
+        message="prior failure",
+        install_dir=str(tmp_path / "install"),
+        exe_name="AntiAIHacker-Demo.exe",
+    )
+    elevate_calls: list[int] = []
+    monkeypatch.setattr(
+        de,
+        "apply_exclusions_elevated",
+        lambda *_a, **_k: elevate_calls.append(1) or False,
+    )
+    monkeypatch.setattr(
+        de,
+        "resolve_install_targets",
+        lambda: (_ for _ in ()).throw(AssertionError("should short-circuit")),
+    )
+    result = de.ensure_defender_exclusion(notify=True)
+    assert result.status == "failed"
+    assert elevate_calls == []
+
+
+def test_flag_deleted_mid_run_allows_retry(tmp_path: Path, monkeypatch) -> None:
+    install = tmp_path / "Programs" / "AntiAIHacker"
+    install.mkdir(parents=True)
+    exe = install / "AntiAIHacker.exe"
+    exe.write_bytes(b"mz")
+    appdata = tmp_path / "appdata"
+    monkeypatch.setattr(de, "is_windows", lambda: True)
+    monkeypatch.setattr(de, "app_data_dir", lambda: appdata)
+    monkeypatch.setattr(de, "resolve_install_targets", lambda: (install, exe))
+    monkeypatch.setattr(de, "query_exclusions", lambda: ([], []))
+    monkeypatch.setattr(de, "is_elevated", lambda: False)
+    monkeypatch.setattr(de, "apply_exclusions_elevated", lambda *_a, **_k: False)
+    monkeypatch.setattr(de, "_notify_skip", lambda _msg: None)
+
+    first = de.ensure_defender_exclusion(notify=False)
+    assert first.status == "skipped"
+    (appdata / de.FLAG_FILENAME).unlink()
+    assert de.load_exclusion_flag() is None
+    monkeypatch.setattr(de, "apply_exclusions_elevated", lambda *_a, **_k: True)
+    second = de.ensure_defender_exclusion(notify=False)
+    assert second.status == "applied"

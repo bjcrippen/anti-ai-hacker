@@ -24,9 +24,11 @@ both are Yes and only when the remote matches local or the user explicitly
 approves a mismatch; No on either leaves the current build unchanged.
 
 Live Threat Monitor watches real host signals (processes / sensitive dirs /
-local AI ports) separately from the synthetic EvalMonitor. Installed-payload
-hits may enqueue a containment offer (quarantine or delete) that never acts
-without explicit user confirmation.
+local AI ports) separately from the synthetic EvalMonitor. Detected slips /
+attempted access are **blocked first**, then an Allow/Deny prompt shows what
+is trying to get in (deny or no answer keeps the block). Installed-payload
+hits may also enqueue a containment offer (quarantine or delete) that never
+acts without explicit user confirmation.
 
 Expired demo trial menu
 -----------------------
@@ -55,6 +57,11 @@ from anti_ai_hacker.ui.update_progress import install_update_with_progress
 from anti_ai_hacker.ui.demo_data import preload_demo_status
 from anti_ai_hacker.ui.icon_factory import create_tray_image
 from anti_ai_hacker.bots.paths import miss_telemetry_path
+from anti_ai_hacker.ui.access_prompt import (
+    AccessGate,
+    default_access_gate,
+    run_access_prompt,
+)
 from anti_ai_hacker.ui.containment import (
     Action,
     ContainmentError,
@@ -102,10 +109,12 @@ class TrayApplication:
         interval = 60.0 if demo_mode else eval_interval_sec
         self.monitor = EvalMonitor(self.store, interval_sec=interval)
         self.containment_queue: ContainmentOfferQueue = default_containment_queue()
+        self.access_gate: AccessGate = default_access_gate()
         self.live_monitor = LiveThreatMonitor(
             self.store,
             interval_sec=live_interval_sec,
             containment_queue=self.containment_queue,
+            access_gate=self.access_gate,
         )
         self.status_window = StatusWindow(
             self.store,
@@ -131,6 +140,8 @@ class TrayApplication:
         self._shutting_down = False
         self._containment_stop = threading.Event()
         self._containment_thread: threading.Thread | None = None
+        self._access_stop = threading.Event()
+        self._access_thread: threading.Thread | None = None
 
     def run(self) -> None:
         import pystray
@@ -194,6 +205,7 @@ class TrayApplication:
 
             self.monitor.start()
             self.live_monitor.start()
+            self._start_access_prompts()
             self._start_containment_offers()
             self.bot_scheduler.start()
             self.app_updater.start()
@@ -201,6 +213,10 @@ class TrayApplication:
             self.store.add_event(
                 "info",
                 "Research, rules updater, and app update checks running (always on)",
+            )
+            self.store.add_event(
+                "info",
+                "Access gate ready — slips/attempted access blocked until Allow/Deny",
             )
             self.store.add_event(
                 "info",
@@ -258,6 +274,46 @@ class TrayApplication:
     def _updater_check_result(self, result: UpdateCheckResult) -> None:
         """Visible prompt for manual check outcomes (up to date / failure / soft miss)."""
         prompt_update_check_result(result)
+
+    def _start_access_prompts(self) -> None:
+        if self._access_thread and self._access_thread.is_alive():
+            return
+        self._access_stop.clear()
+        self._access_thread = threading.Thread(
+            target=self._access_prompt_loop,
+            name="aah-access-prompts",
+            daemon=True,
+        )
+        self._access_thread.start()
+
+    def _access_prompt_loop(self) -> None:
+        """Drain blocked access attempts one Allow/Deny prompt at a time."""
+        while not self._access_stop.wait(1.5):
+            if self._shutting_down or not self.store.is_running():
+                break
+            attempt = self.access_gate.pop_pending_prompt()
+            if attempt is None:
+                continue
+            try:
+                updated = run_access_prompt(
+                    attempt, gate=self.access_gate, show_result=True
+                )
+                if updated.state == "allowed":
+                    self.store.add_event(
+                        "access_allowed",
+                        f"Allowed — may proceed: {updated.subject} "
+                        f"(id={updated.attempt_id})",
+                    )
+                else:
+                    self.store.add_event(
+                        "access_denied",
+                        f"Denied — remains blocked: {updated.subject} "
+                        f"(id={updated.attempt_id})",
+                    )
+            except Exception as exc:  # noqa: BLE001
+                self.store.add_event(
+                    "error", f"Access prompt failed (attempt stays blocked): {exc}"
+                )
 
     def _start_containment_offers(self) -> None:
         if self._containment_thread and self._containment_thread.is_alive():
@@ -575,9 +631,12 @@ class TrayApplication:
         if not self._pending_restart:
             self.store.add_event("info", "Shutting down…")
         self.store.stop()
+        self._access_stop.set()
         self._containment_stop.set()
         self.monitor.stop()
         self.live_monitor.stop()
+        if self._access_thread and self._access_thread.is_alive():
+            self._access_thread.join(timeout=2.0)
         if self._containment_thread and self._containment_thread.is_alive():
             self._containment_thread.join(timeout=2.0)
         self.bot_scheduler.stop()

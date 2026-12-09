@@ -179,3 +179,33 @@ def test_status_store_live_fields_in_snapshot() -> None:
     assert snap.live_hit_count == 1
     assert snap.live_hits_by_category == {"process": 1}
     assert snap.last_live_scan_at is not None
+
+
+def test_adversarial_status_store_inputs_bounded() -> None:
+    store = StatusStore(max_events=20, max_ips=5)
+    huge = "A" * 50_000
+    nasty = "\x00\x01../" + huge
+    for i in range(40):
+        store.record_live_hit(
+            category="process",
+            detail=nasty,
+            source=f"src-{i}-{huge[:32]}",
+        )
+        store.note_blocked_ip(f"10.0.0.{i}")
+        store.add_event("access_blocked", nasty)
+    snap = store.snapshot()
+    assert len(snap.recent_events) <= 20
+    assert len(snap.blocked_ips) <= 5
+    assert snap.live_hit_count == 40
+
+
+def test_corrupt_live_settings_falls_back_to_default(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    path = live_settings_path()
+    path.write_text("{not-json", encoding="utf-8")
+    assert is_live_monitor_enabled() is DEFAULT_ENABLED
+    path.write_text('{"enabled": "sometimes"}\n', encoding="utf-8")
+    # bool("sometimes") is True — document current recovery (truthy string).
+    assert is_live_monitor_enabled() is True

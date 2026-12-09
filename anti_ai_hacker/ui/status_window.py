@@ -116,6 +116,8 @@ class StatusWindow:
             pass
 
     def _open_main_status(self) -> None:
+        if self._closing:
+            return
         root = tk.Tk()
         title = "Anti AI Hacker — Status"
         if self.demo_mode:
@@ -124,7 +126,6 @@ class StatusWindow:
         root.geometry(self._expanded_geometry)
         root.minsize(460, 200)
         self.root = root
-        self._closing = False
         apply_window_theme(root)
 
         pad = SPACING["window"]
@@ -291,6 +292,12 @@ class StatusWindow:
         # No Close button on Status — use the window manager chrome to dismiss.
         bind_close_protocol(root, self.close)
         self._apply_detail_mode(initial=True)
+        # Abort if Close raced in during widget build (block-first close wins).
+        if self._closing:
+            self.root = None
+            safe_destroy(root, quit_mainloop=True)
+            return
+        self._closing = False
         self._tick()
         root.mainloop()
         self.root = None
@@ -358,12 +365,13 @@ class StatusWindow:
 
     def _open_expired_only(self) -> None:
         """Expired trial: show only the expiry message — no monitoring UI."""
+        if self._closing:
+            return
         root = tk.Tk()
         root.title("Anti AI Hacker — Trial Expired")
         root.geometry("420x200")
         root.minsize(360, 160)
         self.root = root
-        self._closing = False
         apply_window_theme(root)
 
         pad = SPACING["window"]
@@ -404,18 +412,31 @@ class StatusWindow:
             buttons, text="Close", style="Accent.TButton", command=self.close
         ).pack(side=tk.RIGHT)
         bind_close_protocol(root, self.close)
+        if self._closing:
+            self.root = None
+            safe_destroy(root, quit_mainloop=True)
+            return
+        self._closing = False
         root.mainloop()
         self.root = None
         self._closing = False
 
     def close(self) -> None:
         """Always respond to chrome X / Close — never block on heavy work."""
+        # Non-blocking only: open() holds ``_ui_lock`` for the whole mainloop,
+        # so a blocking acquire here would deadlock the Close button. Mark
+        # closing first so mid-open builders abort before mainloop (#70 race).
         self._closing = True
-        root = self.root
-        if root is None:
-            return
-        # Clear before destroy so _tick / refresh cannot resurrect work.
-        self.root = None
+        acquired = self._ui_lock.acquire(blocking=False)
+        try:
+            root = self.root
+            if root is None:
+                return
+            # Clear before destroy so _tick / refresh cannot resurrect work.
+            self.root = None
+        finally:
+            if acquired:
+                self._ui_lock.release()
 
         def _finish() -> None:
             release_grabs(root)

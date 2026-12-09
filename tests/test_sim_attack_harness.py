@@ -111,6 +111,53 @@ def test_defense_feed_documents_target_and_rules(tmp_path: Path) -> None:
     )
 
 
+def test_canary_swarm_floods_status_store_bounded() -> None:
+    """Live sim_attack canary swarm into LTM + StatusStore (V9 cloud slice)."""
+    from anti_ai_hacker.ui.access_prompt import AccessGate
+    from anti_ai_hacker.ui.status_store import StatusStore
+
+    clear_live_signature_cache()
+    store = StatusStore(max_events=50)
+    gate = AccessGate()
+    total_hits = 0
+    for _ in range(5):
+        batch = build_canary_batch(refresh=True)
+        result = run_sim_attack(batch, store=store)
+        assert result.ok, result.as_dict()
+        total_hits += result.live_hit_count
+        gate.register_findings(result.findings)
+    snap = store.snapshot()
+    assert total_hits >= 15
+    assert snap.live_hit_count >= 15
+    # StatusStore bounds event history under swarm pressure.
+    assert len(snap.recent_events) <= 50
+    # Access gate holds attempts blocked until Allow.
+    blocked = gate.blocked_attempts()
+    assert blocked
+    assert all(not a.may_proceed for a in blocked)
+    # Prompt identity remains present under swarm.
+    body = blocked[0].describe_for_user()
+    assert "What is trying to get in" in body
+
+
+def test_adversarial_canary_markers_never_self_match() -> None:
+    clear_live_signature_cache()
+    batch = build_canary_batch(refresh=True)
+    hostile = list(batch.process_commands) + [
+        "AntiAIHacker-Demo.exe --scan",
+        "C:\\Users\\x\\anti_ai_hacker\\tools\\sim_attack",
+        "python -m anti_ai_hacker",
+        "\x00\x01evil" + ("A" * 5000),
+        "../../../etc/passwd",
+        '{"cmd":"aider --model"}',
+    ]
+    from anti_ai_hacker.ui.live_monitor import scan_suspicious_processes
+
+    findings = scan_suspicious_processes(hostile)
+    assert all("antiaihacker" not in f.detail.lower() for f in findings)
+    assert all("anti_ai_hacker" not in f.detail.lower() for f in findings)
+
+
 def test_cli_module_exits_zero(tmp_path: Path) -> None:
     completed = subprocess.run(
         [
