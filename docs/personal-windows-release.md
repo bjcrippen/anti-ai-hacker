@@ -10,8 +10,11 @@ Personal is **not** built in tandem with every demo release.
 ## How to run (on-demand)
 
 1. Actions → **Windows personal private release** → **Run workflow** (`workflow_dispatch`) on the desired ref (usually `main`).
-2. Download the `AntiAIHacker-Personal-windows` artifact from that run (7-day Actions retention).
-3. Do **not** publish personal builds to the public `bjcrippen/anti-ai-hacker` Releases page.
+2. The workflow runs **Personal release smoke** first (`tools.release_smoke --personal`); build is gated on that job.
+3. Download the `AntiAIHacker-Personal-windows` artifact from that run (7-day Actions retention).
+4. Do **not** publish personal builds to the public `bjcrippen/anti-ai-hacker` Releases page.
+
+Optional: Actions → **Release smoke** → Run workflow with `include_personal` to smoke Personal without building the EXE. See `docs/release-smoke.md`.
 
 ## Deferred (do not set up unless owner asks)
 

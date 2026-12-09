@@ -2,6 +2,7 @@ name: Build Windows Demo EXE
 
 # Public demo Windows release only. Personal EXE is on-demand
 # (see build-windows-personal.yml) — not invoked from this workflow.
+# Demo publish is gated on the Release smoke job (tools.release_smoke).
 
 on:
   workflow_dispatch:
@@ -12,13 +13,44 @@ on:
       - "requirements-windows.txt"
       - "pyproject.toml"
       - "docs/RELEASE_NOTES.md"
+      - "tools/release_smoke.py"
+      - "tests/test_release_smoke.py"
       - ".github/workflows/build-windows-exe.yml"
+      - ".github/workflows/release-smoke.yml"
 
 permissions:
   contents: write
 
 jobs:
+  smoke:
+    name: Release smoke (gates publish)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest + Tk
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-tk
+          python -m pip install -q pytest
+
+      - name: Run Demo release smoke
+        run: |
+          PYTHONPATH=. python -m tools.release_smoke --track demo
+          {
+            echo "## Demo publish gate"
+            echo "Release smoke passed — Windows build + GitHub Release publish may proceed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    name: Build + publish Demo EXE
+    needs: smoke
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -69,6 +101,7 @@ jobs:
           }
           $tag = "v$version-demo-windows"
           Write-Host "Resolved demo release tag: $tag (from package version $version)"
+          Write-Host "Release smoke gate: passed (job needs: smoke)"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $docExcerpt = ""
           if (Test-Path "docs/RELEASE_NOTES.md") {
@@ -92,6 +125,7 @@ jobs:
             "- Live Threat Monitor watches real host process/file/port signals (status surface only; no auto-remediation)",
             "- Synthetic sim/eval traffic remains available for the separate lab loop",
             "- No X / Twitter posting",
+            "- Release smoke gate passed before publish",
             "",
             "Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``"
           ) -join "`n"

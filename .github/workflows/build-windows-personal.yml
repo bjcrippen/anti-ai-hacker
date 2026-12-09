@@ -14,7 +14,35 @@ permissions:
   actions: read
 
 jobs:
+  smoke:
+    name: Personal release smoke (on-demand)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest + Tk
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-tk
+          python -m pip install -q pytest
+
+      - name: Run Personal release smoke
+        run: |
+          PYTHONPATH=. python -m tools.release_smoke --personal
+          {
+            echo "## Personal on-demand smoke"
+            echo "Personal track smoke passed — packaging artifact build may proceed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    name: Build Personal EXE artifact
+    needs: smoke
     runs-on: windows-latest
     steps:
       - name: Checkout
