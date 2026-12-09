@@ -1,5 +1,8 @@
 name: Build Windows Demo EXE
 
+# Public demo release + tandem call to the private personal Windows release
+# workflow on the same commit. Personal EXE never lands on this repo's Releases.
+
 on:
   workflow_dispatch:
   push:
@@ -10,9 +13,11 @@ on:
       - "pyproject.toml"
       - "docs/RELEASE_NOTES.md"
       - ".github/workflows/build-windows-exe.yml"
+      - ".github/workflows/build-windows-personal.yml"
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -98,3 +103,10 @@ jobs:
           gh release delete $tag --yes 2>$null
           gh release create $tag $exe --title "Windows Demo EXE $tag" --notes $notes --latest
           Write-Host "Release URL: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+
+  # Same-commit personal build + private release (owner-only repo).
+  personal:
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/build-windows-personal.yml
+    secrets: inherit

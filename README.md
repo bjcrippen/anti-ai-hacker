@@ -121,7 +121,9 @@ pip install -r requirements-windows.txt
 python -m anti_ai_hacker.win_app --demo
 ```
 
-Demo details and trial behavior: [`docs/DEMO.md`](docs/DEMO.md).
+Demo details and trial behavior: [`docs/DEMO.md`](docs/DEMO.md).  
+Personal Windows EXE (owner-only private release, tandem with each demo version):
+[`docs/personal-windows-release.md`](docs/personal-windows-release.md).
 
 ### Live Threat Monitor
 
