@@ -1,22 +1,30 @@
 # Release notes
 
-## Unreleased — Docs drift CI (usability-tied)
+## 0.1.17 — Usability train + miss triage + merge gate
+
+**Reason for this update:** ship the post-0.1.15 usability/design stack, miss
+telemetry triage bot, session-presence merge gate, and supporting CI bots as
+the next public demo (patch jumps 0.1.15 → **0.1.17**; no 0.1.16 tag).
+
+### Docs drift CI (usability-tied)
 
 - Permanent gate: `tools/check_docs_drift.py` + `.github/workflows/docs-drift.yml`.
 - Aligns consent / bots knowledge copy with **2 PM Pacific** and confirm-gated
   containment so the usability docs-drift check stays green.
 
-## Unreleased — Miss Telemetry Triage Bot (export → research queue)
+### Miss Telemetry Triage Bot (export → research queue)
 
 - Miss/FP/FN export → `miss_research_queue.jsonl` via `--triage-miss-telemetry`
   (optional `--miss-inbox`). No silent product merges. Major/minor tracks.
 
-## Unreleased — Disclaimer accuracy (usability)
+### Disclaimer accuracy (usability)
 
 - Align Status / install / consent / demo copy with shipped features: live
   threat-intel cross-ref, quarantine/delete containment (confirm only; never
   silent), local mirror authority, private personal vs public demo builds.
 - Schedule language: minor miss track is **2 PM Pacific** (not stale 5 PM).
+
+- Packaging DisplayVersion / `__version__`: **0.1.17**.
 
 ## 0.1.15 — Visible Check for updates dialogs when Tk root fails
 

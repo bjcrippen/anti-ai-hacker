@@ -1,6 +1,12 @@
 # Release notes
 
-## Unreleased — Project merge gate (session presence + allow-on-undetectable)
+## 0.1.17 — Usability train + miss triage + merge gate
+
+**Reason for this update:** ship the post-0.1.15 usability/design stack, miss
+telemetry triage bot, session-presence merge gate, and supporting CI bots as
+the next public demo (patch jumps 0.1.15 → **0.1.17**; no 0.1.16 tag).
+
+### Project merge gate (session presence + allow-on-undetectable)
 
 - `anti_ai_hacker.bots.pc_online_gate`: Cursor Project session / Desktop /
   owner statement = positive **online**; empty self-hosted workers abstain;
@@ -10,8 +16,9 @@
 - Owner PC sync helper: `packaging/windows/Sync-LocalMirror.ps1` (chat session
   alone cannot sync `%LOCALAPPDATA%\AntiAIHacker\local_mirror\`).
 - Docs: `docs/local-mirror-pc-online-gate.md`; `--probe` on local_mirror CLI.
+- Local-mirror PowerShell hardened for Windows PowerShell 5.1.
 
-## Unreleased — Status visual theme tokens
+### Status visual theme + tray clarity (usability design)
 
 - Shared `ui/theme.py` (slate/teal tokens, spacing, clam ttk Style).
 - Status window: brand title hierarchy, listbox contrast, accent Refresh,
@@ -23,7 +30,7 @@
   shrunk original facing faces with warm/cool visor bars, teal cool rim,
   and crisp ``DAI`` caption.
 
-## Unreleased — Docs drift CI (usability-tied)
+### Docs drift CI (usability-tied)
 
 - Permanent gate: `tools/check_docs_drift.py` + `.github/workflows/docs-drift.yml`.
 - Fails when docs/disclaimers drift from shipped features (confirm-gated
@@ -31,11 +38,10 @@
 - Aligns Status / consent / install / demo / bots copy with those truths so the
   gate starts green.
 
-## Unreleased — Miss Telemetry Triage Bot (export → research queue)
+### Miss Telemetry Triage Bot (export → research queue)
 
-**Reason for this update:** close the export → research-queue gap so consented
-miss/FP/FN rows become durable major/minor research work items — without
-silent product merges.
+**Reason:** close the export → research-queue gap so consented miss/FP/FN rows
+become durable major/minor research work items — without silent product merges.
 
 - New module: `anti_ai_hacker/bots/miss_triage.py` (Miss Telemetry Triage Bot).
 - Durable queue: `%LOCALAPPDATA%\AntiAIHacker\logs\miss_research_queue.jsonl`
@@ -48,18 +54,27 @@ silent product merges.
   for daytime research. **No silent product merges.**
 - Tests: `tests/test_miss_triage.py`.
 
-## Unreleased — Containment labeled action chooser
+### Containment labeled action chooser
 
 - Threat containment step-1 UI uses labeled **Quarantine** / **Delete** /
   **Ignore** buttons instead of Yes/No/Cancel (so No cannot mean Delete).
   Dedicated quarantine/delete confirms unchanged.
 
-## Unreleased — Disclaimer accuracy (usability)
+### Disclaimer accuracy (usability)
 
 - Align Status / install / consent / demo copy with shipped features: live
   threat-intel cross-ref, quarantine/delete containment (confirm only; never
   silent), local mirror authority, private personal vs public demo builds.
 - Schedule language: minor miss track is **2 PM Pacific** (not stale 5 PM).
+
+### Supporting bots / publish gates
+
+- Release smoke bot gates Demo publish.
+- PR dependency vulnerability scan; light supply-chain watcher.
+- Personal Windows EXE on-demand only (not tandem with every demo).
+- Rebuild/update confirm when PC online for updates.
+
+- Packaging DisplayVersion / `__version__`: **0.1.17**.
 
 ## 0.1.15 — Visible Check for updates dialogs when Tk root fails
 
