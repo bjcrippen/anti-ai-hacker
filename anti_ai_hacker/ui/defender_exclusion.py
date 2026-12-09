@@ -163,11 +163,19 @@ def _ps_single_quote(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+# GUI (console=False) builds flash a PowerShell console for every helper
+# unless CREATE_NO_WINDOW is set. That flash-close is normal process exit,
+# not Defender terminating the helper.
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
 def _run_powershell(command: str, *, timeout: float = 60.0) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
             "powershell",
             "-NoProfile",
+            "-WindowStyle",
+            "Hidden",
             "-ExecutionPolicy",
             "Bypass",
             "-Command",
@@ -177,6 +185,7 @@ def _run_powershell(command: str, *, timeout: float = 60.0) -> subprocess.Comple
         text=True,
         timeout=timeout,
         check=False,
+        creationflags=_NO_WINDOW,
     )
 
 
