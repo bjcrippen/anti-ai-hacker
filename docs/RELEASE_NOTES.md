@@ -26,7 +26,9 @@ Fill in the real purpose before merge / demo publish.
 
 - Version pins (`__version__`, DisplayVersion, pyproject, packaging mirrors,
   test asserts).
-- Stacks after / rebases onto #69 (0.1.23) once that tip lands on `main`.
+- **Purpose (TBD)** still — user ask cut off at “a bump for the…”.
+- Rebased onto current `main` tip after #69 merged (includes #70 / #72 / #73 +
+  0.1.23 bump).
 - **Do not** merge or trigger demo publish from this draft until purpose is
   known.
 
