@@ -178,26 +178,38 @@ def _face_crops_from_source(*, grayed: bool = False):
 
 def _prepare_face_patch(face, face_size: int):
     """
-    Contrast-boost then shrink a source face crop for 16/32.
+    Shrink a source face crop for 16/32 without sparkly circuit speckles.
 
-    Sparse circuit glow washes out under LANCZOS at tray sizes; NEAREST keeps
-    warm/cool identity as a true shrunk copy of the large-icon faces.
+    NEAREST keeps warm/cool identity as a true shrunk copy of the large-icon
+    faces; brightness is eased and extreme luminances are soft-capped so
+    single-pixel circuit nodes do not dominate the mid/face area.
     """
     from PIL import Image, ImageEnhance
 
     if face_size < 2:
         face_size = 2
     rgb = face.convert("RGB")
-    rgb = ImageEnhance.Contrast(rgb).enhance(1.35)
-    rgb = ImageEnhance.Color(rgb).enhance(1.25)
+    # No contrast boost — that turned circuit nodes into bright speckles.
+    rgb = ImageEnhance.Brightness(rgb).enhance(0.90)
     rgba = rgb.convert("RGBA")
-    # Prefer NEAREST at tray face sizes so circuit nodes survive.
     resample = (
         Image.Resampling.NEAREST
         if face_size <= 24
         else Image.Resampling.LANCZOS
     )
-    return rgba.resize((face_size, face_size), resample)
+    scaled = rgba.resize((face_size, face_size), resample)
+    px = scaled.load()
+    for y in range(face_size):
+        for x in range(face_size):
+            r, g, b, a = px[x, y]
+            lum = 0.299 * r + 0.587 * g + 0.114 * b
+            if lum > 190:
+                scale = 150.0 / lum
+                px[x, y] = (int(r * scale), int(g * scale), int(b * scale), a)
+            elif lum > 150:
+                scale = 0.78
+                px[x, y] = (int(r * scale), int(g * scale), int(b * scale), a)
+    return scaled
 
 
 def _paste_shrunk_face(
@@ -289,8 +301,8 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     left_face, right_face = _face_crops_from_source(grayed=grayed)
 
     cx = size // 2
-    # Closer pairing like the large icon; faces look toward center.
-    face_size = max(4, int(size * 0.42))
+    # Closer pairing like the large icon; slightly smaller so faces stay cues.
+    face_size = max(4, int(size * 0.34))
     face_y = int(size * 0.38)
     gap = max(face_size // 2 + 1, size // 5)
     left_cx = cx - gap

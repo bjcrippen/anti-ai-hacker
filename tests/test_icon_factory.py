@@ -30,6 +30,15 @@ def test_tray_glyph_size_and_face_colors() -> None:
     # Cool face rim is teal (not white/pale cyan).
     assert TEAL_RIM in colors
     assert (180, 220, 225) not in colors
+    # Mid/face band: no sparkly ultra-bright speckles.
+    face_band_lums = [
+        0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+        for y in range(6, 18)
+        for x in range(32)
+        for c in (img.getpixel((x, y))[:3],)
+    ]
+    assert max(face_band_lums) < 175
+    assert sum(1 for lum in face_band_lums if lum > 160) <= 4
 
 
 def test_small_tray_image_uses_glyph_not_busy_downscale() -> None:
