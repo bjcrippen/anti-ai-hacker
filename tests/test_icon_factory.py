@@ -36,6 +36,11 @@ def test_small_tray_image_uses_glyph_not_busy_downscale() -> None:
     colors16 = {img16.getpixel((x, y))[:3] for x in range(16) for y in range(16)}
     assert WARM_FACE in colors16
     assert COOL_FACE in colors16
+    # Face feature ink (eyes/mouth) present on both sizes.
+    feature = (30, 45, 50)
+    assert feature in colors16
+    colors32 = {img32.getpixel((x, y))[:3] for x in range(32) for y in range(32)}
+    assert feature in colors32
 
 
 def test_grayed_glyph_is_desaturated() -> None:

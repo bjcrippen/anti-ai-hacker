@@ -35,14 +35,50 @@ def _packaged_png() -> Path | None:
     return None
 
 
+def _draw_mini_face_features(
+    draw: object,
+    face_cx: int,
+    face_cy: int,
+    face_r: int,
+    *,
+    feature: tuple[int, int, int, int],
+) -> None:
+    """Simple eyes + small mouth so circles read as faces at 16/32."""
+    eye_y = face_cy - max(1, face_r // 3)
+    eye_dx = max(1, (face_r * 2) // 5)
+    if face_r <= 2:
+        # 16px: single-pixel eyes + mouth tip.
+        draw.point(  # type: ignore[attr-defined]
+            [(face_cx - 1, eye_y), (face_cx + 1, eye_y), (face_cx, face_cy + 1)],
+            fill=feature,
+        )
+        return
+    # 32px: tiny eye dots + short mouth arc.
+    er = max(1, face_r // 5)
+    for ex in (face_cx - eye_dx, face_cx + eye_dx):
+        draw.ellipse(  # type: ignore[attr-defined]
+            [ex - er, eye_y - er, ex + er, eye_y + er],
+            fill=feature,
+        )
+    mouth_y = face_cy + max(1, face_r // 3)
+    mw = max(1, eye_dx)
+    draw.arc(  # type: ignore[attr-defined]
+        [face_cx - mw, mouth_y - er, face_cx + mw, mouth_y + er + 1],
+        start=20,
+        end=160,
+        fill=feature,
+        width=1,
+    )
+
+
 def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     """
-    High-clarity tray glyph for 16/32: shield + two face circles.
+    High-clarity tray glyph for 16/32: shield + two mini faces.
 
-    Keeps warm (left) / cool (right) face cues as smaller, muted circles so
-    the AI-vs-AI pairing stays recognizable at 16/32 without dominating the
-    shield. Omits caption and fine circuit detail. Shield fill matches Status
-    accent ``#0f766e``.
+    Warm (left) / cool (right) muted circles with simple eyes (+ mouth hint)
+    so they read as faces, not plain dots. Cool face keeps a thin rim; warm
+    stays fill-only. No center divider. Shield fill matches Status accent
+    ``#0f766e``.
     """
     from PIL import Image, ImageDraw
 
@@ -68,28 +104,28 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     outline = (200, 200, 200, 255) if grayed else (236, 253, 245, 255)  # #ecfdf5
     draw.polygon(shield, fill=fill, outline=outline)
 
-    # Face nodes — warm left / cool right, muted toward the teal shield so
-    # they cue identity without dominating at 16/32. No bright face outline.
-    face_r = max(2, size // 7)
+    # Slightly larger than a bare dot so eyes fit; still muted vs brand art.
+    face_r = max(2, size // 6)
     face_y = top + int((bottom - top) * 0.42)
     left_cx = cx - max(face_r + 1, size // 4)
     right_cx = cx + max(face_r + 1, size // 4)
-    # Soft amber / soft blue-teal (lower chroma than brand art).
     warm = (125, 125, 125, 255) if grayed else (130, 125, 95, 255)
     cool = (135, 135, 135, 255) if grayed else (55, 130, 140, 255)
-    # Warm stays fill-only (muted). Cool gets a thin brand-style rim so it
-    # still reads at 16/32 without becoming heavy.
     cool_rim = (180, 180, 180, 255) if grayed else (180, 220, 225, 255)
+    feature = (90, 90, 90, 255) if grayed else (30, 45, 50, 255)
+
     draw.ellipse(
         [left_cx - face_r, face_y - face_r, left_cx + face_r, face_y + face_r],
         fill=warm,
     )
+    _draw_mini_face_features(draw, left_cx, face_y, face_r, feature=feature)
+
     draw.ellipse(
         [right_cx - face_r, face_y - face_r, right_cx + face_r, face_y + face_r],
         fill=cool,
         outline=cool_rim,
     )
-    # No center divider — shield teal fill remains continuous between faces.
+    _draw_mini_face_features(draw, right_cx, face_y, face_r, feature=feature)
     return img
 
 
