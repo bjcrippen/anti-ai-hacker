@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.1.24 — TBD (purpose placeholder)
+
+**Reason for this update:** placeholder — user request cut off at “a bump for
+the…”. Inferred next logical bump after bundled **0.1.23** (#69). Fill in the
+real purpose before merge / demo publish.
+
+### Placeholder
+
+- Version pins only for now (`__version__`, DisplayVersion, pyproject,
+  packaging mirrors, test asserts).
+- Stacks after / rebases onto #69 (0.1.23) once that tip lands on `main`.
+- **Do not** merge or trigger demo publish from this draft until purpose is
+  known.
+
+- Packaging DisplayVersion / `__version__`: **0.1.24**.
+
 ## 0.1.23 — Bundled tip demo (designer UI face)
 
 **Reason for this update:** cut one clean public Windows demo EXE from main tip

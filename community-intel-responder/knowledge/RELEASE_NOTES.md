@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.24 — TBD (purpose placeholder)
+
+**Reason for this update:** placeholder after bundled 0.1.23 (#69). User ask
+cut off; fill purpose before merge / demo publish.
+
+- Version pins only; stacks after #69; no demo publish from this draft.
+- Packaging DisplayVersion / `__version__`: **0.1.24**.
+
 ## 0.1.23 — Bundled tip demo (designer UI face)
 
 **Reason for this update:** one clean public demo EXE from tip with designer UI
