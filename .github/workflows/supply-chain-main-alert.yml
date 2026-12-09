@@ -1,0 +1,112 @@
+# Light supply-chain watcher (main path).
+# When watched workflow / ownership / dependency files land on main, append an
+# advisory comment to a rolling supply-chain-audit issue. Never fails the push.
+name: Supply-chain main alert
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - ".github/CODEOWNERS"
+      - ".github/dependabot.yml"
+      - "requirements.txt"
+      - "requirements-*.txt"
+      - "pyproject.toml"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pnpm-lock.yaml"
+      - "**/yarn.lock"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout push
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Log supply-chain paths on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_SHA: ${{ github.sha }}
+          EVENT_ACTOR: ${{ github.actor }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          COMPARE: ${{ github.event.compare }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${EVENT_SHA:0:7}"
+          FILES_FILE="$(mktemp)"
+          BODY_FILE="$(mktemp)"
+
+          if [[ -n "${BEFORE}" && "${BEFORE}" != "0000000000000000000000000000000000000000" ]]; then
+            git diff --name-only "${BEFORE}...${AFTER}" > "${FILES_FILE}.all" || true
+          else
+            git show --name-only --pretty=format: "${EVENT_SHA}" > "${FILES_FILE}.all" || true
+          fi
+
+          grep -E \
+            -e '^\.github/workflows/' \
+            -e '^\.github/CODEOWNERS$' \
+            -e '^\.github/dependabot\.yml$' \
+            -e '^requirements(-[^/]+)?\.txt$' \
+            -e '^pyproject\.toml$' \
+            -e '(^|/)package\.json$' \
+            -e '(^|/)package-lock\.json$' \
+            -e '(^|/)pnpm-lock\.yaml$' \
+            -e '(^|/)yarn\.lock$' \
+            "${FILES_FILE}.all" > "${FILES_FILE}" || true
+
+          {
+            echo "### Supply-chain main alert"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Actor | \`@${EVENT_ACTOR}\` |"
+            echo "| SHA | [\`${SHORT_SHA}\`](https://github.com/${REPO}/commit/${EVENT_SHA}) |"
+            echo "| Compare | ${COMPARE} |"
+            echo "| Workflow run | ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} |"
+            echo
+            echo "#### Watched paths in this push"
+            echo
+            if [[ -s "${FILES_FILE}" ]]; then
+              sed 's/^/- `/' "${FILES_FILE}" | sed 's/$/`/'
+            else
+              echo "_Path filter matched, but no watched filenames were listed (edge case). Skim the compare URL._"
+            fi
+            echo
+            echo "#### Head commit message"
+            echo
+            echo '```'
+            printf '%s\n' "${HEAD_MSG:-"(no head_commit.message)"}"
+            echo '```'
+            echo
+            echo "_Advisory only — does not block merges. Complements the rolling main-audit issue and GitHub Helper Bot._"
+          } > "${BODY_FILE}"
+
+          ISSUE_NUM="$(gh issue list --repo "${REPO}" --label supply-chain-audit --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [[ -z "${ISSUE_NUM}" ]]; then
+            gh label create supply-chain-audit --repo "${REPO}" --color B60205 --description "Rolling supply-chain path audit on main" 2>/dev/null || true
+            ISSUE_URL="$(gh issue create --repo "${REPO}" --title "Supply-chain audit log" --label supply-chain-audit --body "Rolling advisory log when workflow / ownership / dependency paths land on \`main\`. Each matching push appends a comment. Safe to leave open. Complements GitHub Helper Bot.")"
+            ISSUE_NUM="${ISSUE_URL##*/}"
+          fi
+
+          gh issue comment "${ISSUE_NUM}" --repo "${REPO}" --body-file "${BODY_FILE}"
+          echo "Logged supply-chain push ${SHORT_SHA} on issue #${ISSUE_NUM}"
+          {
+            echo "## Supply-chain main alert"
+            echo "Logged to issue #${ISSUE_NUM} for commit \`${SHORT_SHA}\` by @${EVENT_ACTOR}."
+            if [[ -s "${FILES_FILE}" ]]; then
+              echo
+              echo "Watched files:"
+              sed 's/^/- /' "${FILES_FILE}"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
