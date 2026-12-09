@@ -9,11 +9,13 @@ Uses HKCU Run key when available; falls back to a Startup-folder shortcut.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 APP_RUN_VALUE = "AntiAIHacker"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_SHORTCUT_TIMEOUT_SEC = 30
 
 
 def executable_path() -> str:
@@ -96,6 +98,7 @@ def _startup_shortcut_path() -> Path:
 
 def _write_startup_shortcut(command: str) -> None:
     """Best-effort Startup folder shortcut via PowerShell (no pywin32 required)."""
+    _ = command  # Target/args derived from frozen vs. dev below.
     startup = _startup_dir()
     startup.mkdir(parents=True, exist_ok=True)
     shortcut = _startup_shortcut_path()
@@ -114,4 +117,25 @@ def _write_startup_shortcut(command: str) -> None:
         f'$s.WorkingDirectory = "{Path(target).parent}"; '
         f'$s.Save()'
     )
-    os.system(f'powershell -NoProfile -Command "{ps}"')
+    # Never use os.system here: a hung PowerShell left the tray/UI thread
+    # blocked so chrome Close looked dead around Start-on-Login.
+    creationflags = 0
+    if sys.platform == "win32":
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        completed = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True,
+            text=True,
+            timeout=_SHORTCUT_TIMEOUT_SEC,
+            check=False,
+            creationflags=creationflags,
+        )
+    except (OSError, subprocess.SubprocessError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"Failed to write Startup shortcut: {exc}") from exc
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout or "").strip()
+        raise RuntimeError(
+            f"Failed to write Startup shortcut (exit {completed.returncode})"
+            + (f": {detail}" if detail else "")
+        )

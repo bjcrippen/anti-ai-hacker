@@ -20,6 +20,7 @@ from anti_ai_hacker.ui.theme import (
     SPACING,
     apply_window_theme,
 )
+from anti_ai_hacker.ui.window_close import bind_close_protocol, safe_destroy
 
 
 class SupportDialog:
@@ -104,22 +105,17 @@ class SupportDialog:
             anchor=tk.E, pady=(pad, 0)
         )
 
-        try:
-            win.protocol("WM_DELETE_WINDOW", self.close)  # type: ignore[union-attr]
-        except tk.TclError:
-            pass
+        bind_close_protocol(win, self.close)
 
         if self._owns_root:
             win.mainloop()  # type: ignore[union-attr]
 
     def close(self) -> None:
-        if self.root is None:
-            return
-        try:
-            self.root.destroy()
-        except tk.TclError:
-            pass
+        root = self.root
         self.root = None
+        if root is None:
+            return
+        safe_destroy(root, quit_mainloop=self._owns_root)
 
     def _open_issues(self) -> None:
         try:
@@ -247,9 +243,14 @@ class SupportDialog:
         ).pack(anchor=tk.W, pady=(0, section))
 
         ttk.Button(
-            frame, text="OK", style="Accent.TButton", command=note.destroy
+            frame,
+            text="OK",
+            style="Accent.TButton",
+            command=lambda: safe_destroy(note, quit_mainloop=False),
         ).pack(anchor=tk.E)
-        note.protocol("WM_DELETE_WINDOW", note.destroy)
+        bind_close_protocol(
+            note, lambda: safe_destroy(note, quit_mainloop=False)
+        )
 
 
 def open_support_dialog(

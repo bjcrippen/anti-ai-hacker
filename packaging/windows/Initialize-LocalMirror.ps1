@@ -61,6 +61,7 @@ $KeyRepoPaths = @(
     "anti_ai_hacker\ui\app_updater.py",
     "anti_ai_hacker\ui\update_progress.py",
     "anti_ai_hacker\ui\defender_exclusion.py",
+    "anti_ai_hacker\ui\window_close.py",
     "anti_ai_hacker\ui\local_mirror.py",
     "anti_ai_hacker\ui\live_signatures.py",
     "anti_ai_hacker\ui\update_shutdown.py",

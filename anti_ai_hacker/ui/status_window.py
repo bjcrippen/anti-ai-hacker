@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
@@ -33,6 +34,12 @@ from anti_ai_hacker.ui.theme import (
     style_listbox,
 )
 from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus
+from anti_ai_hacker.ui.window_close import (
+    bind_close_protocol,
+    release_grabs,
+    safe_destroy,
+    schedule_safe_destroy,
+)
 
 
 class StatusWindow:
@@ -51,6 +58,8 @@ class StatusWindow:
         self.trial = trial
         self.root: tk.Tk | None = None
         self._poll_ms = 1000
+        self._closing = False
+        self._refresh_busy = False
         self._displayed_events: list[StatusEvent] = []
         self._selected_event_id: str | None = None
         # Session-level preference (StatusWindow is long-lived on the tray).
@@ -83,6 +92,7 @@ class StatusWindow:
         root.geometry(self._expanded_geometry)
         root.minsize(460, 200)
         self.root = root
+        self._closing = False
         apply_window_theme(root)
 
         pad = SPACING["window"]
@@ -248,11 +258,12 @@ class StatusWindow:
         self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
 
         # No Close button on Status — use the window manager chrome to dismiss.
-        root.protocol("WM_DELETE_WINDOW", self.close)
+        bind_close_protocol(root, self.close)
         self._apply_detail_mode(initial=True)
         self._tick()
         root.mainloop()
         self.root = None
+        self._closing = False
         self._about = None
         self._mid = None
         self._report = None
@@ -321,6 +332,7 @@ class StatusWindow:
         root.geometry("420x200")
         root.minsize(360, 160)
         self.root = root
+        self._closing = False
         apply_window_theme(root)
 
         pad = SPACING["window"]
@@ -360,17 +372,32 @@ class StatusWindow:
         ttk.Button(
             buttons, text="Close", style="Accent.TButton", command=self.close
         ).pack(side=tk.RIGHT)
-        root.protocol("WM_DELETE_WINDOW", self.close)
+        bind_close_protocol(root, self.close)
         root.mainloop()
         self.root = None
+        self._closing = False
 
     def close(self) -> None:
-        if self.root is not None:
-            try:
-                self.root.destroy()
-            except tk.TclError:
-                pass
-            self.root = None
+        """Always respond to chrome X / Close — never block on heavy work."""
+        self._closing = True
+        root = self.root
+        if root is None:
+            return
+        # Clear before destroy so _tick / refresh cannot resurrect work.
+        self.root = None
+
+        def _finish() -> None:
+            release_grabs(root)
+            safe_destroy(root, quit_mainloop=True)
+
+        # Marshal onto the Status UI thread when Close comes from tray Exit /
+        # shutdown (cross-thread destroy is a common Windows hang).
+        try:
+            root.after(0, _finish)
+        except tk.TclError:
+            _finish()
+        except Exception:  # noqa: BLE001
+            schedule_safe_destroy(root, quit_mainloop=True)
 
     def _refresh_clicked(self) -> None:
         if self.trial and self.trial.expired:
@@ -380,33 +407,71 @@ class StatusWindow:
                 parent=self.root,
             )
             return
-        try:
-            if self.on_refresh_request:
-                self.on_refresh_request()
-            self._render()
-            snap = self.store.snapshot()
-            messagebox.showinfo(
-                "Refreshed",
-                (
-                    "Status refreshed (synthetic eval ran when available).\n\n"
-                    f"Live hits: {snap.live_hit_count}\n"
-                    f"Classified: {snap.total_classified} · "
-                    f"Blocked: {snap.blocked} · Slipped: {snap.slipped}"
-                ),
-                parent=self.root,
-            )
-        except Exception as exc:  # noqa: BLE001
-            messagebox.showerror(
-                "Refresh failed",
-                str(exc),
-                parent=self.root,
-            )
+        if self._refresh_busy or self._closing or self.root is None:
+            return
+        self._refresh_busy = True
+        # Keep WM_DELETE responsive: never run eval/IO on the Tk thread.
+
+        def _work() -> None:
+            err: Exception | None = None
+            try:
+                if self.on_refresh_request:
+                    self.on_refresh_request()
+            except Exception as exc:  # noqa: BLE001
+                err = exc
+            root = self.root
+            if root is None or self._closing:
+                self._refresh_busy = False
+                return
+
+            def _finish() -> None:
+                self._refresh_busy = False
+                if self.root is None or self._closing:
+                    return
+                if err is not None:
+                    messagebox.showerror(
+                        "Refresh failed",
+                        str(err),
+                        parent=self.root,
+                    )
+                    return
+                try:
+                    self._render()
+                    snap = self.store.snapshot()
+                    messagebox.showinfo(
+                        "Refreshed",
+                        (
+                            "Status refreshed (synthetic eval ran when available).\n\n"
+                            f"Live hits: {snap.live_hit_count}\n"
+                            f"Classified: {snap.total_classified} · "
+                            f"Blocked: {snap.blocked} · Slipped: {snap.slipped}"
+                        ),
+                        parent=self.root,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    messagebox.showerror(
+                        "Refresh failed",
+                        str(exc),
+                        parent=self.root,
+                    )
+
+            try:
+                root.after(0, _finish)
+            except tk.TclError:
+                self._refresh_busy = False
+
+        threading.Thread(
+            target=_work, name="aah-status-refresh", daemon=True
+        ).start()
 
     def _tick(self) -> None:
-        if self.root is None:
+        if self.root is None or self._closing:
             return
-        self._render()
-        self.root.after(self._poll_ms, self._tick)
+        try:
+            self._render()
+            self.root.after(self._poll_ms, self._tick)
+        except tk.TclError:
+            self.root = None
 
     def _on_event_select(self, _event: object = None) -> None:
         if not self.event_list.curselection():

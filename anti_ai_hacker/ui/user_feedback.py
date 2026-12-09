@@ -82,10 +82,9 @@ def show_outcome(
             messagebox.showinfo(title, message, parent=root)
     finally:
         if owns_root and root is not None:
-            try:
-                root.destroy()
-            except Exception:  # noqa: BLE001
-                pass
+            from anti_ai_hacker.ui.window_close import safe_destroy
+
+            safe_destroy(root, quit_mainloop=True)
 
 
 def show_info(title: str, message: str, *, parent=None) -> None:

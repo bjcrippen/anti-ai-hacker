@@ -170,7 +170,6 @@ def ensure_miss_consent_interactive() -> MissConsentStatus:
         )
         return status
     finally:
-        try:
-            root.destroy()
-        except Exception:  # noqa: BLE001
-            pass
+        from anti_ai_hacker.ui.window_close import safe_destroy
+
+        safe_destroy(root, quit_mainloop=True)
