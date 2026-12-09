@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.1.20 — Close freeze + silent update install
+
+**Reason for this update:** ship the Close/dialog freeze fix and hide the
+update-install helper console flash as the next public Windows demo.
+
+- Status/dialog Close marshaled to the UI thread; tray toggles offloaded;
+  updater progress honors WM_DELETE_WINDOW.
+- Update-install helpers use CREATE_NO_WINDOW / Hidden PowerShell (no flash).
+- Packaging DisplayVersion / `__version__`: **0.1.20**.
+
 ## 0.1.19 — First-boot Windows Defender exclusion
 
 **Reason for this update:** add a one-time first-launch Windows Defender

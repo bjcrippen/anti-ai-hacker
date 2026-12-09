@@ -1,5 +1,26 @@
 # Release notes
 
+## 0.1.20 — Close freeze + silent update install
+
+**Reason for this update:** ship the chrome Close / dialog freeze fix (#57)
+and hide the update-install helper console flash (#58) as the next public
+Windows demo.
+
+### Close-button freeze fix
+
+- Status window Close/destroy and dialog teardown marshal onto the UI thread.
+- Start-on-Login / Live toggles and Status refresh no longer block the tray
+  or leave orphan Tk mainloops; PowerShell shortcut writes are timed out.
+- Updater progress pop-up honors WM_DELETE_WINDOW.
+
+### Hide update-install console flash
+
+- `CREATE_NO_WINDOW` (and Hidden PowerShell) for apply_update, tasklist/
+  taskkill, and Defender exclusion helpers so confirm→install no longer
+  flashes a console on normal exit.
+
+- Packaging DisplayVersion / `__version__`: **0.1.20**.
+
 ## 0.1.19 — First-boot Windows Defender exclusion
 
 **Reason for this update:** add a one-time first-launch Windows Defender
