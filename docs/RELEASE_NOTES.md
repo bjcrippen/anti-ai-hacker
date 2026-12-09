@@ -1,5 +1,16 @@
 # Release notes
 
+## Unreleased — Project merge gate (session presence + allow-on-undetectable)
+
+- `anti_ai_hacker.bots.pc_online_gate`: Cursor Project session / Desktop /
+  owner statement = positive **online**; empty self-hosted workers abstain;
+  Cloud `ANTI_AI_HACKER_USER_PC_ONLINE` ignored.
+- Undetectable presence and cloud-unreachable mirror **allow** CI-green
+  merges/builds (fall through); positive mirror `diverged` still blocks.
+- Owner PC sync helper: `packaging/windows/Sync-LocalMirror.ps1` (chat session
+  alone cannot sync `%LOCALAPPDATA%\AntiAIHacker\local_mirror\`).
+- Docs: `docs/local-mirror-pc-online-gate.md`; `--probe` on local_mirror CLI.
+
 ## Unreleased — Status visual theme tokens
 
 - Shared `ui/theme.py` (slate/teal tokens, spacing, clam ttk Style).

@@ -100,12 +100,18 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
 # %LOCALAPPDATA%\AntiAIHacker\local_mirror\
 ```
 
-Owner-machine mirror (Cloud Agents VM ≠ this PC):
+Owner-machine mirror (Cloud Agents VM ≠ this PC; Project chat/voice is
+presence for the merge gate, not a completed sync):
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\Sync-LocalMirror.ps1
+# or stepwise:
 powershell -ExecutionPolicy Bypass -File packaging\windows\Initialize-LocalMirror.ps1
 powershell -ExecutionPolicy Bypass -File packaging\windows\Compare-LocalMirror.ps1
 ```
+
+Project merge-gate probe (cloud-safe; absence allows, never invents sync):
+[`docs/local-mirror-pc-online-gate.md`](docs/local-mirror-pc-online-gate.md).
 
 Tray menu: **Open Status…** · **Run Eval Now** · **Check for updates now** ·
 **Live Threat Monitor** (default **ON**) · **Start on Login** (default OFF,

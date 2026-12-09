@@ -948,6 +948,9 @@ def public_paths_doc() -> dict[str, str]:
         "default_ref": DEFAULT_REF,
         "env_override": "ANTI_AI_HACKER_LOCAL_MIRROR",
         "gate_api": "anti_ai_hacker.ui.local_mirror.authority_allows_remote_apply",
+        "project_merge_gate": "anti_ai_hacker.bots.pc_online_gate.evaluate_project_merge_gate",
+        "probe_api": "anti_ai_hacker.ui.local_mirror.mirror_probe_evidence",
+        "owner_pc_sync": "packaging/windows/Sync-LocalMirror.ps1",
     }
 
 
@@ -968,6 +971,14 @@ def main(argv: list[str] | None = None) -> int:
         "--paths", action="store_true", help="Print documented Windows mirror paths"
     )
     parser.add_argument(
+        "--probe",
+        action="store_true",
+        help=(
+            "Cloud-safe reachability probe (absence abstains; does not sync "
+            "%%LOCALAPPDATA%%)"
+        ),
+    )
+    parser.add_argument(
         "--approve",
         action="store_true",
         help="Record owner approval for pending remote key-file alterations",
@@ -983,6 +994,18 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for key, value in doc.items():
                 print(f"{key}: {value}")
+        return 0
+
+    if args.probe:
+        probe = mirror_probe_evidence()
+        if args.json:
+            print(json.dumps(probe, indent=2))
+        else:
+            print(
+                f"vote={probe.get('vote')} evidence={probe.get('evidence')} "
+                f"reachable={probe.get('reachable')}"
+            )
+            print(probe.get("reason") or "")
         return 0
 
     if args.snapshot:
