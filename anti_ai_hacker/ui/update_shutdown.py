@@ -39,6 +39,10 @@ PRE_UPDATE_STATE_FILENAME = "pre_update_state.json"
 DEFAULT_GRACEFUL_WAIT_SEC = 15.0
 POLL_INTERVAL_SEC = 0.4
 
+# GUI (console=False) builds flash a visible console for every tasklist/taskkill
+# unless CREATE_NO_WINDOW is set. Harmless 0 on non-Windows.
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 def candidate_app_data_dirs() -> list[Path]:
     """AppData roots for demo + personal/standard builds."""
@@ -200,6 +204,7 @@ def list_running_antiaihacker_pids(
                 text=True,
                 timeout=15,
                 check=False,
+                creationflags=_NO_WINDOW,
             )
             if completed.returncode == 0 and completed.stdout:
                 for name, pid in _parse_tasklist_csv(completed.stdout):
@@ -243,6 +248,7 @@ def _pid_alive(pid: int) -> bool:
                 text=True,
                 timeout=10,
                 check=False,
+                creationflags=_NO_WINDOW,
             )
             out = (completed.stdout or "").strip()
             if not out or "No tasks" in out or "INFO:" in out:
@@ -283,6 +289,7 @@ def force_stop_pids(pids: list[int]) -> list[int]:
                     text=True,
                     timeout=15,
                     check=False,
+                    creationflags=_NO_WINDOW,
                 )
             except (OSError, subprocess.SubprocessError):
                 failed.append(pid)

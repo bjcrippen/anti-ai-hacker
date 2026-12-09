@@ -52,6 +52,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -572,7 +573,15 @@ start "" "{target}"
 del "%~f0"
 """
     bat.write_text(script, encoding="utf-8")
-    os.spawnl(os.P_NOWAIT, os.environ.get("COMSPEC", "cmd.exe"), "cmd.exe", "/c", str(bat))
+    # GUI EXE launching ``cmd /c`` without CREATE_NO_WINDOW flashes a console
+    # that closes when the short-lived apply script exits. Hide it — same
+    # pattern as live_monitor / update_shutdown (not a Defender kill).
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.Popen(
+        [os.environ.get("COMSPEC", "cmd.exe"), "/c", str(bat)],
+        close_fds=True,
+        creationflags=creationflags,
+    )
     return prepare_result
 
 
