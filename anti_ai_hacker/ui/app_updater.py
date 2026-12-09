@@ -56,6 +56,7 @@ from anti_ai_hacker.ui.local_mirror import (
     record_local_file,
 )
 from anti_ai_hacker.ui.update_shutdown import prepare_for_update_install
+from anti_ai_hacker.ui.user_feedback import show_error, show_info, tk_dialog_root
 
 GITHUB_REPO = "bjcrippen/anti-ai-hacker"
 API_RELEASES = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
@@ -411,40 +412,8 @@ del "%~f0"
     return prepare_result
 
 
-def _tk_dialog_root():
-    """
-    Create a transient Tk parent that can actually surface messageboxes.
-
-    Withdrawn roots alone often leave dialogs behind other windows (or invisible)
-    when invoked from tray/background threads. Deiconify + lift + topmost forces
-    the dialog onto the screen before we withdraw the tiny parent again.
-    """
-    import tkinter as tk
-
-    root = tk.Tk()
-    root.title("Anti AI Hacker")
-    root.geometry("1x1+50+50")
-    try:
-        root.attributes("-topmost", True)
-    except tk.TclError:
-        pass
-    try:
-        root.deiconify()
-        root.lift()
-        root.focus_force()
-    except tk.TclError:
-        pass
-    try:
-        root.update_idletasks()
-        root.update()
-    except tk.TclError:
-        pass
-    try:
-        root.withdraw()
-    except tk.TclError:
-        pass
-    return root
-
+# Back-compat alias for tests / callers that imported the private helper.
+_tk_dialog_root = tk_dialog_root
 
 CHECK_RESULT_TITLE_OK = "Anti AI Hacker — Check for updates"
 CHECK_RESULT_TITLE_FAIL = "Anti AI Hacker — Update check failed"
@@ -456,25 +425,10 @@ def prompt_update_check_result(result: UpdateCheckResult) -> None:
     not the update-available Yes/No flow (up to date, no asset, check failed,
     download/verify failed).
     """
-    try:
-        from tkinter import messagebox
-    except Exception:  # noqa: BLE001
-        return
-    root = _tk_dialog_root()
-    try:
-        if result.ok:
-            messagebox.showinfo(
-                CHECK_RESULT_TITLE_OK, result.message, parent=root
-            )
-        else:
-            messagebox.showerror(
-                CHECK_RESULT_TITLE_FAIL, result.message, parent=root
-            )
-    finally:
-        try:
-            root.destroy()
-        except Exception:  # noqa: BLE001
-            pass
+    if result.ok:
+        show_info(CHECK_RESULT_TITLE_OK, result.message)
+    else:
+        show_error(CHECK_RESULT_TITLE_FAIL, result.message)
 
 
 class AppUpdateScheduler:

@@ -145,8 +145,29 @@ def ensure_miss_consent_interactive() -> MissConsentStatus:
             parent=root,
         )
         if approved:
-            return save_miss_consent("approved")
-        return save_miss_consent("denied")
+            status = save_miss_consent("approved")
+            messagebox.showinfo(
+                "Consent saved",
+                (
+                    "Research handoff approved.\n"
+                    "Future miss/FP/FN reports are research-eligible.\n"
+                    f"Saved: {status.path}"
+                ),
+                parent=root,
+            )
+            return status
+        status = save_miss_consent("denied")
+        messagebox.showinfo(
+            "Consent saved",
+            (
+                "Research handoff denied.\n"
+                "Reports stay on this machine only (local log).\n"
+                "Install and product use are unchanged.\n"
+                f"Saved: {status.path}"
+            ),
+            parent=root,
+        )
+        return status
     finally:
         try:
             root.destroy()

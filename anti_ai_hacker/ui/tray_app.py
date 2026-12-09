@@ -83,6 +83,7 @@ from anti_ai_hacker.ui.update_shutdown import (
     snapshot_status_store,
     save_pre_update_state,
 )
+from anti_ai_hacker.ui.user_feedback import show_error, show_info
 
 
 class TrayApplication:
@@ -317,25 +318,27 @@ class TrayApplication:
                         if decision and decision.matches_local
                         else "explicit approval (local mirror did not match)"
                     )
-                    self.store.add_event(
-                        "info", f"Installing update ({note}) — restarting…"
-                    )
+                    msg = f"Installing update ({note}) — restarting…"
+                    self.store.add_event("info", msg)
+                    # May not linger if process exits immediately; still attempt.
+                    show_info("Anti AI Hacker — Installing update", msg)
                 except Exception as exc:  # noqa: BLE001
-                    self.store.add_event("error", f"Install failed: {exc}")
+                    fail = f"Install failed: {exc}"
+                    self.store.add_event("error", fail)
+                    show_error("Anti AI Hacker — Install failed", fail)
             else:
                 tag = result.asset.tag if result.asset else ""
                 if tag:
                     record_update_declined(tag)
                 detail = ""
                 if decision is not None and not decision.allowed:
-                    detail = f" Authority: {decision.reason}"
-                self.store.add_event(
-                    "info",
-                    (
-                        f"Update declined ({tag or 'unknown'}) — "
-                        f"current build unchanged.{detail}"
-                    ),
+                    detail = f"\n\nAuthority: {decision.reason}"
+                msg = (
+                    f"Update declined ({tag or 'unknown'}) — "
+                    f"current build unchanged.{detail}"
                 )
+                self.store.add_event("info", msg.replace("\n\n", " "))
+                show_info("Anti AI Hacker — Update declined", msg)
 
         threading.Thread(target=_ask, name="aah-update-prompt", daemon=True).start()
 
@@ -383,6 +386,10 @@ class TrayApplication:
             from tkinter import messagebox, simpledialog
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"miss report UI unavailable: {exc}")
+            show_error(
+                "Anti AI Hacker — Report failed",
+                f"Miss report UI unavailable: {exc}",
+            )
             return
 
         root = tk.Tk()
@@ -440,6 +447,7 @@ class TrayApplication:
             )
         except Exception as exc:  # noqa: BLE001
             self.store.add_event("error", f"miss report failed: {exc}")
+            show_error("Anti AI Hacker — Report failed", str(exc), parent=root)
         finally:
             try:
                 root.destroy()
@@ -452,17 +460,18 @@ class TrayApplication:
         try:
             enabled = toggle_live_monitor()
             self.live_monitor.set_enabled(enabled)
-            self.store.add_event(
-                "info",
-                (
-                    "Live Threat Monitor enabled "
-                    "(offers containment only with user confirm)"
-                    if enabled
-                    else "Live Threat Monitor disabled"
-                ),
+            msg = (
+                "Live Threat Monitor enabled "
+                "(offers containment only with user confirm)."
+                if enabled
+                else "Live Threat Monitor disabled."
             )
+            self.store.add_event("info", msg)
+            show_info("Anti AI Hacker — Live Threat Monitor", msg)
         except Exception as exc:  # noqa: BLE001
-            self.store.add_event("error", f"live monitor toggle failed: {exc}")
+            fail = f"live monitor toggle failed: {exc}"
+            self.store.add_event("error", fail)
+            show_error("Anti AI Hacker — Live Threat Monitor", fail)
 
     def _on_check_updates(self, _icon: Any = None, _item: Any = None) -> None:
         if self.expired:
@@ -478,18 +487,22 @@ class TrayApplication:
             return
         try:
             if not autostart.is_windows():
-                self.store.add_event(
-                    "info",
-                    "Start on Login is only available on Windows builds.",
-                )
+                msg = "Start on Login is only available on Windows builds."
+                self.store.add_event("info", msg)
+                show_info("Anti AI Hacker — Start on Login", msg)
                 return
             enabled = autostart.toggle()
-            self.store.add_event(
-                "info",
-                "Start on Login enabled" if enabled else "Start on Login disabled",
+            msg = (
+                "Start on Login enabled."
+                if enabled
+                else "Start on Login disabled."
             )
+            self.store.add_event("info", msg)
+            show_info("Anti AI Hacker — Start on Login", msg)
         except Exception as exc:  # noqa: BLE001
-            self.store.add_event("error", f"autostart toggle failed: {exc}")
+            fail = f"autostart toggle failed: {exc}"
+            self.store.add_event("error", fail)
+            show_error("Anti AI Hacker — Start on Login", fail)
 
     def _on_exit(self, icon: Any = None, _item: Any = None) -> None:
         self.shutdown()
@@ -501,8 +514,21 @@ class TrayApplication:
     def _safe_eval(self) -> None:
         try:
             self.monitor.run_once()
+            snap = self.store.snapshot()
+            msg = (
+                "Synthetic eval finished.\n\n"
+                f"Classified: {snap.total_classified}\n"
+                f"Blocked: {snap.blocked}\n"
+                f"Slipped: {snap.slipped}\n"
+                f"Detection: {snap.detection_rate:.1%}\n"
+                f"FPR: {snap.false_positive_rate:.1%}"
+            )
+            self.store.add_event("info", "Manual eval completed")
+            show_info("Anti AI Hacker — Eval complete", msg)
         except Exception as exc:  # noqa: BLE001
-            self.store.add_event("error", f"eval failed: {exc}")
+            fail = f"eval failed: {exc}"
+            self.store.add_event("error", fail)
+            show_error("Anti AI Hacker — Eval failed", fail)
 
     def shutdown(self) -> None:
         if not self._pending_restart:

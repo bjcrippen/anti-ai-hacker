@@ -354,10 +354,33 @@ class StatusWindow:
 
     def _refresh_clicked(self) -> None:
         if self.trial and self.trial.expired:
+            messagebox.showinfo(
+                "Trial expired",
+                "Trial has expired — refresh is unavailable.",
+                parent=self.root,
+            )
             return
-        if self.on_refresh_request:
-            self.on_refresh_request()
-        self._render()
+        try:
+            if self.on_refresh_request:
+                self.on_refresh_request()
+            self._render()
+            snap = self.store.snapshot()
+            messagebox.showinfo(
+                "Refreshed",
+                (
+                    "Status refreshed (synthetic eval ran when available).\n\n"
+                    f"Live hits: {snap.live_hit_count}\n"
+                    f"Classified: {snap.total_classified} · "
+                    f"Blocked: {snap.blocked} · Slipped: {snap.slipped}"
+                ),
+                parent=self.root,
+            )
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror(
+                "Refresh failed",
+                str(exc),
+                parent=self.root,
+            )
 
     def _tick(self) -> None:
         if self.root is None:
