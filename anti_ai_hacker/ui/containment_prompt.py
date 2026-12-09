@@ -90,10 +90,75 @@ def describe_delete_confirm(candidate: ContainmentCandidate) -> str:
     )
 
 
+def _choose_containment_action_tk(
+    candidate: ContainmentCandidate,
+    parent: object,
+) -> Choice:
+    """
+    Labeled Quarantine / Delete / Ignore chooser (not Yes/No/Cancel).
+
+    Closing the window or pressing Escape is Ignore. Avoids mapping No→Delete.
+    """
+    import tkinter as tk
+    from tkinter import ttk
+
+    choice: dict[str, Choice] = {"value": "ignore"}
+    dialog = tk.Toplevel(parent)  # type: ignore[arg-type]
+    dialog.title("Anti AI Hacker — Threat containment")
+    dialog.attributes("-topmost", True)
+    dialog.resizable(True, True)
+    dialog.transient(parent)  # type: ignore[arg-type]
+
+    frame = ttk.Frame(dialog, padding=12)
+    frame.pack(fill=tk.BOTH, expand=True)
+
+    text = tk.Text(frame, width=72, height=14, wrap=tk.WORD)
+    text.insert(
+        "1.0",
+        candidate.describe_for_user()
+        + "\n\nChoose an action. Delete requires a separate confirmation next. "
+        "Closing this window leaves the file in place.",
+    )
+    text.configure(state=tk.DISABLED)
+    text.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
+
+    buttons = ttk.Frame(frame)
+    buttons.pack(fill=tk.X)
+
+    def pick(value: Choice) -> None:
+        choice["value"] = value
+        dialog.destroy()
+
+    ttk.Button(
+        buttons,
+        text="Quarantine (recoverable)",
+        command=lambda: pick("quarantine"),
+    ).pack(side=tk.LEFT, padx=(0, 6))
+    ttk.Button(
+        buttons,
+        text="Delete (permanent)…",
+        command=lambda: pick("delete"),
+    ).pack(side=tk.LEFT, padx=(0, 6))
+    ttk.Button(
+        buttons,
+        text="Ignore / leave in place",
+        command=lambda: pick("ignore"),
+    ).pack(side=tk.RIGHT)
+
+    dialog.protocol("WM_DELETE_WINDOW", lambda: pick("ignore"))
+    dialog.bind("<Escape>", lambda _event: pick("ignore"))
+    dialog.update_idletasks()
+    dialog.grab_set()
+    dialog.focus_force()
+    dialog.wait_window()
+    return choice["value"]
+
+
 def prompt_containment_offer_tk(candidate: ContainmentCandidate) -> OfferDecision:
     """
     Tk multi-step permission UI.
 
+    Step 1 uses labeled Quarantine / Delete / Ignore buttons (not Yes/No/Cancel).
     Returns an OfferDecision; quarantine/delete confirms are False unless the
     user accepted the matching dedicated dialog.
     """
@@ -107,20 +172,10 @@ def prompt_containment_offer_tk(candidate: ContainmentCandidate) -> OfferDecisio
     root.withdraw()
     root.attributes("-topmost", True)
     try:
-        # Step 1: explain + choose action. askyesnocancel:
-        # Yes → quarantine path, No → delete path, Cancel → ignore.
-        # We then run the dedicated confirm for the chosen action.
-        choice_raw = messagebox.askyesnocancel(
-            "Anti AI Hacker — Threat containment",
-            candidate.describe_for_user()
-            + "\n\nYes — Quarantine (recoverable)\n"
-            "No — Delete (permanent; extra confirm next)\n"
-            "Cancel — Ignore / leave in place",
-            parent=root,
-        )
-        if choice_raw is None:
+        selected = _choose_containment_action_tk(candidate, root)
+        if selected == "ignore":
             return OfferDecision(choice="ignore")
-        if choice_raw is True:
+        if selected == "quarantine":
             ok = messagebox.askyesno(
                 "Anti AI Hacker — Confirm quarantine",
                 describe_quarantine_confirm(candidate),
@@ -130,7 +185,6 @@ def prompt_containment_offer_tk(candidate: ContainmentCandidate) -> OfferDecisio
                 choice="quarantine",
                 quarantine_confirmed=bool(ok),
             )
-        # choice_raw is False → user selected Delete path
         ok = messagebox.askyesno(
             "Anti AI Hacker — Confirm permanent delete",
             describe_delete_confirm(candidate),
@@ -141,7 +195,6 @@ def prompt_containment_offer_tk(candidate: ContainmentCandidate) -> OfferDecisio
             # Delete requires the dedicated delete confirm only — we do NOT
             # treat quarantine confirm as sufficient for delete.
             delete_confirmed=bool(ok),
-            # user_confirmed for delete_path means they chose the delete action.
             quarantine_confirmed=False,
         )
     finally:
