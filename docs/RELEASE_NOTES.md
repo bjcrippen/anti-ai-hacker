@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.1.21 — Designer UI confirmation demo
+
+**Reason for this update:** publish a fresh Windows demo EXE from main tip so
+installs clearly carry the designer UI train (Status theme, themed Get Help /
+expired-trial dialogs, tray Concept A+B + DAI).
+
+### Designer UI on tip
+
+- Status theme tokens (`ui/theme.py`) + themed Get Help / after-open /
+  expired-trial Status (#44 / #45).
+- Tray 16/32 glyph: soft teal aura, shaded shield, muted facing faces with
+  warm/cool visors, teal cool rim, crisp ``DAI`` (#47).
+- Packaging datas already include brand/tray PNG+ICO; demo/personal specs
+  hiddenimport ``theme``, ``icon_factory``, ``support_dialog``, and
+  ``status_view``.
+
+- Packaging DisplayVersion / `__version__`: **0.1.21**.
+
 ## 0.1.20 — Close freeze + silent update install
 
 **Reason for this update:** ship the chrome Close / dialog freeze fix (#57)

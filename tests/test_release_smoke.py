@@ -38,7 +38,7 @@ def test_demo_version_pin_matches_public_tag(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.delenv("ANTI_AI_HACKER_PERSONAL", raising=False)
     monkeypatch.delenv("ANTI_AI_HACKER_DEMO", raising=False)
     assert display_version(demo_mode=True) == f"v{__version__}-demo-windows"
-    assert __version__ == "0.1.20"
+    assert __version__ == "0.1.21"
 
 
 def test_tray_menu_has_release_smoke_surfaces() -> None:
