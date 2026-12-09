@@ -109,5 +109,31 @@
     "artexverify",
     "selfupdate"
   ],
-  "intent_id_pattern": "i\\d{2,}"
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "artex",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "prefer:cve_kev_when_known"
+      ],
+      "note": "Research tagging prefers cve:/kev:/advisory: ids when confirmed; empty formal ids until live xref or research attaches them. Feeds containment offline fallback via marker match."
+    },
+    {
+      "marker": "gh0st",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:gh0st",
+        "prefer:cve_kev_when_known"
+      ],
+      "note": "Carbonato/gh0st install paths — attach CVE/KEV when NVD/KEV confirm."
+    }
+  ]
 }

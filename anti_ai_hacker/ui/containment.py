@@ -23,9 +23,12 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from anti_ai_hacker.bots.paths import quarantine_dir
+
+if TYPE_CHECKING:
+    from anti_ai_hacker.ui.threat_intel_xref import ThreatIntelXrefResult
 
 SCHEMA_VERSION = 1
 MANIFEST_FILENAME = "manifest.json"
@@ -67,9 +70,14 @@ class ContainmentCandidate:
     severity: str = "malicious_agent"
     detected_at: str = ""
     offer_status: str = "pending"  # pending | offered | acted | dismissed
+    # Populated by threat_intel_xref before the containment offer UI.
+    intel_xref: "ThreatIntelXrefResult | None" = None
 
     def describe_for_user(self) -> str:
         """Clear human-readable offer text (what was found + option effects)."""
+        intel_block = ""
+        if self.intel_xref is not None:
+            intel_block = "\n\n" + self.intel_xref.format_for_ui()
         return (
             f"Installed threat candidate detected.\n\n"
             f"Threat id: {self.threat_id}\n"
@@ -77,7 +85,8 @@ class ContainmentCandidate:
             f"Severity: {self.severity}\n"
             f"Signal: {self.finding_category} / {self.source or '(none)'}\n\n"
             f"{self.description}\n\n"
-            f"Detail: {self.finding_detail}\n\n"
+            f"Detail: {self.finding_detail}"
+            f"{intel_block}\n\n"
             "Options:\n"
             "• Quarantine — move the file to an isolated recoverable folder "
             "under AntiAIHacker\\quarantine and record a manifest "

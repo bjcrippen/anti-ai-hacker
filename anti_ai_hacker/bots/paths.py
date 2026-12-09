@@ -109,6 +109,22 @@ def quarantine_dir() -> Path:
     return path
 
 
+def threat_intel_cache_dir() -> Path:
+    """
+    Cache for public NVD/KEV/advisory JSON used by containment live xref.
+
+    Not under ``local_mirror/`` — never writes authority/config. Override:
+    ``ANTI_AI_HACKER_THREAT_INTEL_CACHE``.
+    """
+    override = os.environ.get("ANTI_AI_HACKER_THREAT_INTEL_CACHE", "").strip()
+    if override:
+        path = Path(override)
+    else:
+        path = app_data_dir() / "threat_intel_cache"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def package_dynamic_patterns_dir() -> Path:
     """Repo-shipped dynamic patterns (checked into source for demos/tests)."""
     return Path(__file__).resolve().parents[1] / "data" / "dynamic_patterns"

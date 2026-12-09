@@ -894,6 +894,8 @@ class LiveThreatMonitor:
             )
             published.append(finding)
         # Installed-payload hits → containment offer queue (prompted; never auto).
+        # Live NVD/KEV/advisory xref runs later in run_containment_offer,
+        # immediately before the confirmation UI (offline pack fallback).
         try:
             offered = self._containment_queue.enqueue_from_findings(
                 published, signatures=sigs
@@ -902,7 +904,8 @@ class LiveThreatMonitor:
                 self.store.add_event(
                     "containment_offer",
                     (
-                        f"Containment candidate queued (awaiting user permission): "
+                        f"Containment candidate queued (live intel xref + "
+                        f"user permission next): "
                         f"{candidate.threat_id} @ {candidate.path}"
                     ),
                 )
