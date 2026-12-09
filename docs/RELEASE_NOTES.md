@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.1.22 — Daily 2 PM prior-queue signature pack
+
+**Reason for this update:** land remaining high-value Dec 8–9 prior-queue
+host/file/process/UA/port markers into LiveThreatMonitor offline packs and
+ship the America/Los_Angeles 2:00 PM Pacific daily demo version bump.
+
+### Live signature gap fill (2 PM)
+
+- New pack `anti_ai_hacker/data/live_signatures/intel_gap_fill_2026_12_09_2pm.json`.
+- PentestCode paths/process/UA; `/opt/gh0st/` + HermesWebUI:8878 + CARBONATO
+  canaries; `rentry.co/openclaw`; `artx5v`; Café `service:artex` +
+  `/api/auth/status`; campaign domains (`xcai.pro`/…); `artex-egress-probe` /
+  `artex_mcp_` / `X-Artex-Auth`; HexStrike:8888 + RedAmon + ARTEX MITM:8788.
+- Deferred: bare `/api/health`, SSH username dictionary / ArtexProbe accounts
+  (no account-inventory field), skip_nids IP/EDL, bare hermes / Docker 2375.
+
+- Packaging DisplayVersion / `__version__`: **0.1.22**.
+
 ## 0.1.21 — Designer UI confirmation demo
 
 **Reason for this update:** publish a fresh Windows demo EXE from main tip so

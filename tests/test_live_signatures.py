@@ -26,12 +26,16 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "intel_gap_fill_v1" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_09_9am" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_09_noon" in sigs.pack_ids
+    assert "intel_gap_fill_2026_12_09_2pm" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 9931 in sigs.ports_ai
     assert 8000 in sigs.ports_ai
     assert 18789 in sigs.ports_ai
     assert 18793 in sigs.ports_ai
     assert 8787 in sigs.ports_malicious_require_process
+    assert 8788 in sigs.ports_malicious_require_process
+    assert 8878 in sigs.ports_malicious_require_process
+    assert 8888 in sigs.ports_malicious_require_process
     assert 5435 in sigs.ports_malicious_require_process
     assert 7444 in sigs.ports_malicious_require_process
     assert "vllm" in sigs.process_inventory
@@ -41,9 +45,14 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "artex" in sigs.process_malicious_agent
     assert "cairn" in sigs.process_malicious_agent
     assert "rogue-mcp" in sigs.process_malicious_agent
+    assert "pentestcode" in sigs.process_malicious_agent
+    assert "redamon" in sigs.process_malicious_agent
+    assert "hermeswebui" in sigs.process_malicious_agent
     assert "c2.lazyown.org" in sigs.hosts_malicious_agent
     assert "glot.io" in sigs.hosts_malicious_agent
     assert "socifiapp" in sigs.hosts_malicious_agent
+    assert "xcai.pro" in sigs.hosts_malicious_agent
+    assert "nginxmysql.com" in sigs.hosts_malicious_agent
     assert "api.openai.com" in sigs.hosts_inventory
     assert "clawd.bot" in sigs.hosts_inventory
     assert "otter.ai" in sigs.hosts_inventory
@@ -52,9 +61,12 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "api.deepseek.com" not in sigs.hosts_malicious_agent
     assert "clawd.bot" not in sigs.hosts_malicious_agent
     assert "api2.cursor.sh" not in sigs.hosts_malicious_agent
+    assert "rentry.co" not in sigs.hosts_malicious_agent
     assert "thinking_robot_log.txt" in sigs.file_name_markers
     assert "rogue-mcp.js" in sigs.file_name_markers
+    assert "hexstrike.log" in sigs.file_name_markers
     assert "artx_" in sigs.file_prefix_markers
+    assert "artex_mcp_" in sigs.file_prefix_markers
     assert "zz" not in sigs.file_prefix_markers  # bare zz removed (FP hygiene)
     assert "zz\\d" in sigs.file_prefix_regex_markers
     assert "^artex[_-]i\\d+" in sigs.file_name_regex_markers
@@ -67,6 +79,9 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "antifox-selfupdate" in sigs.user_agent_markers
     assert "artex-judge" in sigs.user_agent_markers
     assert "cyberstrikeai-webshell" in sigs.user_agent_markers
+    assert "artex-egress-probe" in sigs.user_agent_markers
+    assert "hexstrike-http-framework" in sigs.user_agent_markers
+    assert "redamon-aisurfacerecon" in sigs.user_agent_markers
     assert "antifox" in sigs.process_malicious_agent
     assert "wisp-agent" in sigs.process_malicious_agent
     assert "artex_probe_" in sigs.file_prefix_markers
@@ -82,6 +97,8 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert ":osprobe_" in sigs.cmdline_canary_markers
     assert "tomicdd/artex" in sigs.cmdline_canary_markers
     assert "ghcr.io/antifox-ai/antifox" in sigs.cmdline_canary_markers
+    assert "rentry.co/openclaw" in sigs.cmdline_canary_markers
+    assert "\"service\":\"artex\"" in sigs.cmdline_canary_markers
     assert ".well-known/mcp.json" in sigs.file_path_substr_markers_inventory
     assert ".cursor/mcp.json" in sigs.file_path_substr_markers_inventory
     assert "/.moltbot" in sigs.file_path_substr_markers_inventory
@@ -90,6 +107,9 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "/temp/artx/" in sigs.file_path_substr_markers
     assert "/temp/artex_stage/" in sigs.file_path_substr_markers
     assert "com.apple.systemupdate" in sigs.file_path_substr_markers
+    assert "/opt/gh0st/" in sigs.file_path_substr_markers
+    assert "/.pentestcode/" in sigs.file_path_substr_markers
+    assert "programdata/artx5v" in sigs.file_path_substr_markers
 
 
 def test_scan_uses_pack_process_and_combo() -> None:
@@ -328,6 +348,101 @@ def test_dec9_9am_openclaw_artex_markers(monkeypatch) -> None:
     quiet = scan_network_indicators(process_commands=["notepad.exe"])
     assert any(f.source == "18793" for f in quiet)  # AI port always flags
     assert not any(f.source == "7444" for f in quiet)  # gated
+
+
+def test_dec9_2pm_prior_queue_residual_markers(monkeypatch) -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "pentestcode serve --run",
+            "curl -A 'pentestcode/1.0' http://example.invalid",
+            "pip install s0ld13rr/pentestcode",
+            "curl https://rentry.co/openclaw-code",
+            "curl -A artex-egress-probe/1.0 http://xcai.pro/",
+            "curl -H 'X-Artex-Auth: basic' -H 'Authorization: Bearer artex_mcp_abc' http://x",
+            'python -c \'print("{\\"service\\":\\"artex\\"}")\'',
+            "curl http://127.0.0.1:8787/api/auth/status",
+            "hexstrike_server.py --listen 8888",
+            "curl -A 'HexStrike-HTTP-Framework/1.0' http://x",
+            "curl -A 'Mozilla/5.0 (Compatible Exploit)' http://x",
+            "RedAmon.exe --recon",
+            "curl -A RedAmon-AISurfaceRecon/1.0 http://x",
+            "export CARBONATO_API_KEY=x GH0ST_C2=y",
+            "HermesWebUI --port 8878",
+            "docker pull ruoji6/artex:latest",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "pentestcode" in sources
+    assert "rentry.co/openclaw" in sources
+    assert "artex-egress-probe" in sources
+    assert "x-artex-auth" in sources or "artex_mcp_" in sources
+    assert "\"service\":\"artex\"" in sources or "/api/auth/status" in sources
+    assert "hexstrike" in sources or "hexstrike_server" in sources
+    assert "hexstrike-http-framework" in sources
+    assert "mozilla/5.0 (compatible exploit)" in sources
+    assert "redamon" in sources
+    assert "redamon-aisurfacerecon" in sources
+    assert "carbonato_api_key" in sources or "gh0st_c2" in sources
+    assert "hermeswebui" in sources
+    assert "ruoji6/artex" in sources
+
+    previous: dict[str, float] = {}
+    gh0st = diff_file_snapshots(
+        previous, {"/opt/gh0st/entry.sh": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in gh0st)
+    pentest = diff_file_snapshots(
+        previous, {str(Path.home() / ".pentestcode" / "state.json"): 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in pentest)
+    artx5v = diff_file_snapshots(
+        previous, {r"C:\ProgramData\artx5v\stage.bin": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in artx5v)
+    hexlog = diff_file_snapshots(
+        previous, {r"C:\Users\Public\hexstrike.log": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in hexlog)
+    shot = diff_file_snapshots(
+        previous, {"/tmp/hexstrike_screenshot_01.png": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in shot)
+    mcp_tok = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\artex_mcp_session.key": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in mcp_tok)
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = (
+                "TCP    0.0.0.0:8788    0.0.0.0:0    LISTENING\n"
+                "TCP    0.0.0.0:8878    0.0.0.0:0    LISTENING\n"
+                "TCP    0.0.0.0:8888    0.0.0.0:0    LISTENING\n"
+            )
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    quiet = scan_network_indicators(process_commands=["notepad.exe"])
+    assert not any(f.source in {"8788", "8878", "8888"} for f in quiet)
+    hit = scan_network_indicators(
+        process_commands=[
+            "artex-agent.exe --proxy :8788",
+            "HermesWebUI --port 8878",
+            "hexstrike_server.py --port 8888",
+            "curl -A artex-egress-probe/1.0 http://xcai.pro/",
+            "curl http://nginxmysql.com/",
+        ]
+    )
+    assert any(f.source == "8788" for f in hit)
+    assert any(f.source == "8878" for f in hit)
+    assert any(f.source == "8888" for f in hit)
+    assert any(f.source == "xcai.pro" for f in hit)
+    assert any(f.source == "nginxmysql.com" for f in hit)
 
 
 def test_dec9_noon_antifox_artex_probe_markers() -> None:

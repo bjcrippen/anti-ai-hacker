@@ -1,0 +1,208 @@
+{
+  "pack_id": "intel_gap_fill_2026_12_09_2pm",
+  "version": 1,
+  "updated": "2026-12-09",
+  "license_notes": "Curated 2026-12-09 2:00 PM America/Los_Angeles daily build — prior-queue residual markers not landed in #61/#63. Host/file/process/UA/cmdline/port co-signals only. Skip: campaign/EDL IPs, bare /api/health (FP), bare rentry.co, bare hermes process, Docker 2375 alone, RedAmon 3000/4444, bare wc/el txt, SSH username dictionary (SRC-SANS-ISC-AI-SSH / ArtexProbe accounts need account-inventory module). Legitimate LLM APIs stay inventory-only.",
+  "sources": [
+    "SRC-THREATDEFENCE-PENTESTCODE",
+    "SRC-THREADLINQS-CARBONATO",
+    "SRC-THREATDOWN-CARBONATO",
+    "SRC-HUNTIO-HERMES",
+    "SRC-UNIT42-OPENCLAW",
+    "SRC-CAFE-ARTEX",
+    "SRC-VECTRA-ARTEX",
+    "SRC-SECURONIX-ARTEX",
+    "SRC-SGITF-ARTEX",
+    "SRC-SDS-ARTEX-HUNT",
+    "SRC-THREATLANDSCAPE-AOF",
+    "SRC-ANDPALMIER-AOF14"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "ARTEX",
+    "CARBONATO",
+    "HexStrike",
+    "RedAmon",
+    "PentestCode"
+  ],
+  "process_inventory": [],
+  "process_malicious_agent": [
+    "pentestcode",
+    "hermeswebui",
+    "redamon",
+    "hexstrike_server"
+  ],
+  "ports_ai": [],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [8788, 8878, 8888, 8090],
+  "hosts_inventory": [],
+  "hosts_malicious_agent": [
+    "xcai.pro",
+    "direct.xcai.pro",
+    "nginxmysql.com",
+    "sqlserver-sqlite.com",
+    "ddduuuppp.com",
+    "carbonato-proxy-drab.vercel.app",
+    "carbonato-proxy-zeta.vercel.app",
+    "carbonato-proxy-zeta-2.vercel.app"
+  ],
+  "file_name_markers": [
+    "hexstrike.log",
+    "auto-persist-host.sh"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [
+    "hexstrike_screenshot_",
+    "artex_mcp_"
+  ],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".png",
+    ".log",
+    ".sh",
+    ".js",
+    ".json",
+    ".pem",
+    ".key"
+  ],
+  "file_prefix_regex_markers": [],
+  "file_name_regex_markers": [],
+  "file_path_substr_markers": [
+    "/.pentestcode/",
+    "/pctsttag/",
+    "/pctstcmd/",
+    "/tmp/pc.conf",
+    "/opt/gh0st/",
+    "/.hermes/loot/",
+    "/hermes-results/",
+    ".docker-network-monitor",
+    "programdata/artx5v",
+    "/artx5v/",
+    "data/traffic/_ca/"
+  ],
+  "file_path_substr_markers_inventory": [],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "pentestcode",
+    "hermeswebui",
+    "artex-egress-probe",
+    "x-artex-auth",
+    "hexstrike-http-framework",
+    "hexstrike-browseragent",
+    "mozilla/5.0 (compatible exploit)",
+    "redamon-aisurfacerecon",
+    "redamon-jsrecon",
+    "redamon/"
+  ],
+  "cmdline_canary_markers": [
+    "s0ld13rr/pentestcode",
+    "pentestcode-bin",
+    "rentry.co/openclaw",
+    "\"service\":\"artex\"",
+    "/api/auth/status",
+    "artex_mcp_",
+    "x-artex-auth",
+    "carbonato_api_key",
+    "gh0st_c2",
+    "rdmn_mcp_",
+    "ruoji6/artex"
+  ],
+  "intent_id_anchors": [
+    "pentestcode",
+    "gh0st",
+    "carbonato",
+    "redamon",
+    "hexstrike"
+  ],
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "pentestcode",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:pentestcode",
+        "source:SRC-THREATDEFENCE-PENTESTCODE"
+      ],
+      "note": "PentestCode process/UA + ~/.pentestcode /pctsttag|/pctstcmd /tmp/pc.conf + s0ld13rr install canaries."
+    },
+    {
+      "marker": "gh0st",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:gh0st",
+        "family:carbonato",
+        "source:SRC-THREADLINQS-CARBONATO",
+        "source:SRC-THREATDOWN-CARBONATO",
+        "source:SRC-HUNTIO-HERMES"
+      ],
+      "note": "/opt/gh0st + hermes loot/results + HermesWebUI:8878 + CARBONATO_API_KEY/GH0ST_C2 canaries + carbonato-proxy vercel hosts. Bare hermes process and Docker 2375 alone stay deferred."
+    },
+    {
+      "marker": "artex",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "source:SRC-CAFE-ARTEX",
+        "source:SRC-VECTRA-ARTEX",
+        "source:SRC-SECURONIX-ARTEX",
+        "source:SRC-SGITF-ARTEX",
+        "source:SRC-SDS-ARTEX-HUNT"
+      ],
+      "note": "artx5v ProgramData; Café service:artex + /api/auth/status (bare /api/health deferred FP); artex-egress-probe UA; artex_mcp_/X-Artex-Auth; campaign domains xcai.pro/nginxmysql/sqlserver-sqlite/ddduuuppp; MITM :8788; ruoji6/artex image."
+    },
+    {
+      "marker": "hexstrike",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:hexstrike",
+        "source:SRC-THREATLANDSCAPE-AOF",
+        "source:SRC-ANDPALMIER-AOF14"
+      ],
+      "note": "HexStrike:8888 gated port + Framework/BrowserAgent UAs + Compatible Exploit UA + hexstrike.log/screenshot_ prefix + hexstrike_server process."
+    },
+    {
+      "marker": "redamon",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:redamon",
+        "source:SRC-THREATLANDSCAPE-AOF",
+        "source:SRC-ANDPALMIER-AOF14"
+      ],
+      "note": "RedAmon process/UA/rdmn_mcp_ + :8090 gated. Noisy 3000/4444 ports left unpacked."
+    },
+    {
+      "marker": "openclaw",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:openclaw",
+        "source:SRC-UNIT42-OPENCLAW"
+      ],
+      "note": "rentry.co/openclaw path canary only — bare rentry.co host not packed (FP)."
+    }
+  ]
+}
