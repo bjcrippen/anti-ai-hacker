@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.1.18 — Updater progress pop-up
+
+**Reason for this update:** ship the dedicated updater progress window so
+demo installs show download/install progress only when a newer release is
+available.
+
+- `ui/update_progress.py` gated on newer-release checks; tray install uses
+  progress + graceful relaunch.
+- Packaging DisplayVersion / `__version__`: **0.1.18**.
+
 ## 0.1.17 — Usability train + miss triage + merge gate
 
 **Reason for this update:** ship the post-0.1.15 usability/design stack, miss
