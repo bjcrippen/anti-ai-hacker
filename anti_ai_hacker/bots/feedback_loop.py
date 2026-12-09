@@ -102,18 +102,46 @@ def evaluate_local_mirror_gate(
 
     Uses EXE ``authority_allows_remote_apply`` when asset identity is provided;
     always consults ``authority.json`` pending compare flags.
+
+    Positive evidence only: missing ``last_compare``, ``match_count == 0``,
+    or inconclusive/uninitialized evidence does **not** count as a pass.
+    Absences block auto-ship (need confirmation) without inventing a diverge.
     """
     doc = load_authority()
     pending = doc.get("pending_remote_approval")
     last_compare = doc.get("last_compare") if isinstance(doc.get("last_compare"), dict) else {}
-    compare_ok = bool(last_compare.get("ok")) if last_compare else True
     pending_paths: list[str] = []
     if isinstance(pending, dict) and pending.get("paths"):
         pending_paths = [str(p) for p in pending.get("paths") or []]
 
+    evidence = str(last_compare.get("evidence") or "")
+    match_count = int(last_compare.get("match_count") or 0)
+    compare_ok_flag = bool(last_compare.get("ok")) if last_compare else False
+    # Legacy last_compare without evidence: require ok + match_count > 0.
+    positive_compare = bool(last_compare) and (
+        evidence == "positive_ok"
+        or (not evidence and compare_ok_flag and match_count > 0)
+    )
+    diverged_compare = bool(pending_paths) or (
+        bool(last_compare)
+        and (
+            evidence == "diverged"
+            or (
+                not positive_compare
+                and compare_ok_flag is False
+                and int(last_compare.get("unauthorized_count") or 0) > 0
+            )
+        )
+    )
+    missing_or_inconclusive = (not last_compare) or (
+        not positive_compare and not diverged_compare
+    )
+
     asset_decision: dict[str, Any] | None = None
     asset_allowed = True
+    asset_checked = False
     if remote_tag and remote_name:
+        asset_checked = True
         decision = authority_allows_remote_apply(
             remote_tag=remote_tag,
             remote_name=remote_name,
@@ -131,14 +159,24 @@ def evaluate_local_mirror_gate(
             "local_tag": decision.local_tag,
         }
 
-    blocked_by_compare = bool(pending_paths) or (
-        bool(last_compare) and not compare_ok and not user_approved_remote
+    blocked_by_compare = diverged_compare and not user_approved_remote
+    # Auto-ship needs positive compare evidence unless an EXE asset positively
+    # matched (matches_local) or the owner approved. Missing compare abstains
+    # as "not allowed" for auto-ship — it is not a diverge invention.
+    compare_allows_ship = positive_compare or user_approved_remote
+    if asset_checked and asset_decision and asset_decision.get("matches_local"):
+        compare_allows_ship = True
+    allowed = asset_allowed and not blocked_by_compare and (
+        compare_allows_ship or (asset_checked and asset_allowed and user_approved_remote)
     )
-    allowed = asset_allowed and not blocked_by_compare
     if user_approved_remote and asset_allowed:
         # Explicit owner approval clears compare hold for this ship decision.
         allowed = True
         blocked_by_compare = False
+    elif not user_approved_remote and missing_or_inconclusive and not (
+        asset_checked and asset_decision and asset_decision.get("matches_local")
+    ):
+        allowed = False
 
     reason_parts: list[str] = []
     if asset_decision and not asset_decision["allowed"]:
@@ -149,17 +187,31 @@ def evaluate_local_mirror_gate(
             f"({len(pending_paths)} pending path(s)); local wins — surface to "
             "owner before ship."
         )
+    if missing_or_inconclusive and not allowed and not blocked_by_compare:
+        reason_parts.append(
+            "No positive local-mirror compare evidence yet (missing or "
+            "inconclusive last_compare) — abstain from auto-ship until "
+            "Compare-LocalMirror succeeds on the owner PC or owner approves."
+        )
     if allowed and asset_decision and asset_decision.get("matches_local"):
         reason_parts.append("Local authority matches remote asset.")
+    if allowed and positive_compare and not reason_parts:
+        reason_parts.append("Positive local-mirror compare evidence.")
     if allowed and not reason_parts:
-        reason_parts.append("No local-mirror blockers.")
+        reason_parts.append("Local-mirror gate cleared with positive evidence.")
 
     return {
         "allowed": allowed,
         "needs_user_confirmation": not allowed,
         "blocked_by_compare": blocked_by_compare,
+        "compare_evidence": evidence
+        or (
+            "positive_ok"
+            if positive_compare
+            else ("diverged" if diverged_compare else "missing_or_inconclusive")
+        ),
         "pending_remote_paths": pending_paths,
-        "last_compare_ok": compare_ok if last_compare else None,
+        "last_compare_ok": compare_ok_flag if last_compare else None,
         "asset": asset_decision,
         "reason": " ".join(reason_parts),
         "user_approved_remote": user_approved_remote,

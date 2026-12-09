@@ -65,7 +65,7 @@ def test_version_mismatch_triggers_sync_plan(
     assert event.severity == "major"
     assert event.research_eligible is True
 
-    # Empty local mirror (no pending compare) → ship plan allowed.
+    # Empty/missing compare evidence → no auto-ship (abstain; needs confirmation).
     summary = process_pending_feedback(
         repo_root=Path(__file__).resolve().parents[1],
         apply_version_sync=False,
@@ -73,7 +73,10 @@ def test_version_mismatch_triggers_sync_plan(
     )
     assert summary["count"] == 1
     action = summary["actions"][0]
-    assert action["action"] in {"version_sync_fix", "needs_user_confirmation"}
+    assert action["action"] == "needs_user_confirmation"
+    assert action["auto_ship"] is False
+    assert action["needs_user_confirmation"] is True
+    assert action["local_mirror_gate"]["allowed"] is False
     assert "version_sync" in action["details"]
     assert pending_miss_telemetry() == []
 
@@ -118,6 +121,7 @@ def test_local_mirror_gate_blocks_without_approval(
         "ref": "main",
         "match_count": 0,
         "unauthorized_count": 1,
+        "evidence": "diverged",
         "message": "differ",
     }
     lm.save_authority(doc)
@@ -125,6 +129,7 @@ def test_local_mirror_gate_blocks_without_approval(
     gate = evaluate_local_mirror_gate(user_approved_remote=False)
     assert gate["allowed"] is False
     assert gate["needs_user_confirmation"] is True
+    assert gate["blocked_by_compare"] is True
 
     gate_ok = evaluate_local_mirror_gate(user_approved_remote=True)
     assert gate_ok["allowed"] is True
@@ -138,6 +143,37 @@ def test_local_mirror_gate_blocks_without_approval(
     assert summary["needs_user_confirmation_count"] == 1
     assert summary["actions"][0]["action"] == "needs_user_confirmation"
     assert summary["actions"][0]["auto_ship"] is False
+
+
+def test_local_mirror_gate_missing_compare_abstains(
+    tmp_path: Path, monkeypatch
+) -> None:
+    _isolate(tmp_path, monkeypatch)
+    gate = evaluate_local_mirror_gate(user_approved_remote=False)
+    assert gate["allowed"] is False
+    assert gate["needs_user_confirmation"] is True
+    assert gate["blocked_by_compare"] is False
+    assert gate["compare_evidence"] == "missing_or_inconclusive"
+
+
+def test_local_mirror_gate_positive_compare_allows(
+    tmp_path: Path, monkeypatch
+) -> None:
+    _isolate(tmp_path, monkeypatch)
+    doc = lm.load_authority()
+    doc["last_compare"] = {
+        "at": "2026-12-08T00:00:00Z",
+        "ok": True,
+        "ref": "main",
+        "match_count": 12,
+        "unauthorized_count": 0,
+        "evidence": "positive_ok",
+        "message": "matches",
+    }
+    lm.save_authority(doc)
+    gate = evaluate_local_mirror_gate(user_approved_remote=False)
+    assert gate["allowed"] is True
+    assert gate["compare_evidence"] == "positive_ok"
 
 
 def test_ingest_export_bundle_respects_consent(tmp_path: Path, monkeypatch) -> None:

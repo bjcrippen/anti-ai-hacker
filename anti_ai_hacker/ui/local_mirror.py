@@ -122,7 +122,9 @@ class CompareReport:
     entries: list[CompareEntry] = field(default_factory=list)
     unauthorized_remote_alterations: list[str] = field(default_factory=list)
     local_only: list[str] = field(default_factory=list)
+    fetch_errors: list[str] = field(default_factory=list)
     match_count: int = 0
+    evidence: str = "inconclusive"  # positive_ok | diverged | inconclusive | uninitialized
     message: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -132,10 +134,12 @@ class CompareReport:
             "mirror_root": self.mirror_root,
             "checked_at": self.checked_at,
             "match_count": self.match_count,
+            "evidence": self.evidence,
             "unauthorized_remote_alterations": list(
                 self.unauthorized_remote_alterations
             ),
             "local_only": list(self.local_only),
+            "fetch_errors": list(self.fetch_errors),
             "message": self.message,
             "entries": [asdict(e) for e in self.entries],
         }
@@ -334,8 +338,9 @@ def authority_allows_remote_apply(
     """
     Gate any remote (GitHub) apply against the local authority mirror.
 
-    - **Match** (same tag; digest when both sides have one) → allowed without
-      override flag (caller still must prompt — no silent install).
+    - **Match** (same tag; digest/size require positive evidence on both sides)
+      → allowed without override flag (caller still must prompt — no silent
+      install). Missing digest/size on one side is **not** a match.
     - **Mismatch / no local record** → allowed only when ``user_approved=True``.
     - Never silently trusts GitHub ``main`` or releases.
 
@@ -372,16 +377,21 @@ def authority_allows_remote_apply(
     local_tag = str(local.get("tag") or "").strip()
     local_dig = _normalize_digest(str(local.get("digest") or ""))
     tag_match = bool(local_tag) and local_tag == remote_tag
+    # Positive evidence only: absence on one side is not a digest/size match.
     digest_match = True
     if local_dig and remote_dig:
         digest_match = local_dig == remote_dig
     elif local_dig and not remote_dig:
+        digest_match = False
+    elif remote_dig and not local_dig:
         digest_match = False
 
     size_match = True
     local_size = int(local.get("size") or 0)
     if local_size and remote_size:
         size_match = local_size == int(remote_size)
+    elif remote_size and not local_size:
+        size_match = False
 
     matches = bool(tag_match and digest_match and size_match)
     if matches:
@@ -400,7 +410,12 @@ def authority_allows_remote_apply(
     if not tag_match:
         parts.append(f"tag local={local_tag or '(none)'} remote={remote_tag or '(none)'}")
     if not digest_match:
-        parts.append("digest mismatch or remote digest missing")
+        if local_dig and remote_dig:
+            parts.append("digest mismatch")
+        elif local_dig and not remote_dig:
+            parts.append("remote digest missing while local recorded one")
+        else:
+            parts.append("local digest missing while remote provided one")
     if not size_match:
         parts.append(f"size local={local_size} remote={remote_size}")
     reason = (
@@ -638,6 +653,7 @@ def compare_local_vs_github(
     entries: list[CompareEntry] = []
     unauthorized: list[str] = []
     local_only: list[str] = []
+    fetch_errors: list[str] = []
     matches = 0
     remote_map = dict(remote_digests or {})
 
@@ -658,15 +674,16 @@ def compare_local_vs_github(
             try:
                 remote_sha = fetch_github_file_sha256(rel_n, ref=ref)
             except Exception as exc:  # noqa: BLE001
+                # Network/API failure is inconclusive — never invent a diverge.
                 entries.append(
                     CompareEntry(
                         rel_path=rel_n,
-                        status="differ",
+                        status="fetch_error",
                         local_sha256=local_sha,
                         detail=f"remote fetch failed: {type(exc).__name__}",
                     )
                 )
-                unauthorized.append(rel_n)
+                fetch_errors.append(rel_n)
                 continue
 
         if local_sha and remote_sha and local_sha == remote_sha:
@@ -711,37 +728,63 @@ def compare_local_vs_github(
                 )
             )
         else:
+            # Both absent — abstain for this path; never invent match or diverge.
             entries.append(
                 CompareEntry(
                     rel_path=rel_n,
-                    status="local_only",
+                    status="absent",
                     detail="not present in local mirror or remote",
                 )
             )
 
     true_divergences = [e.rel_path for e in entries if e.status == "differ"]
     remote_only = [e.rel_path for e in entries if e.status == "remote_only"]
-    ok = not unauthorized
-    if not local_map and not any(e.status == "match" for e in entries):
+    # Positive evidence required: ok only with ≥1 digest match and no diverge /
+    # remote_only / fetch errors. Empty mirror or network blips are not "OK".
+    if not local_map and matches == 0:
+        evidence = "uninitialized"
+        ok = False
         message = (
             "Local mirror key-files empty — run Initialize-LocalMirror.ps1 "
             "(or python -m anti_ai_hacker.ui.local_mirror --snapshot) on the "
             "owner's Windows PC before trusting GitHub."
         )
+    elif fetch_errors and not unauthorized:
+        evidence = "inconclusive"
         ok = False
-    elif ok:
-        message = f"Local mirror matches GitHub {ref} for tracked key paths."
-    elif true_divergences:
         message = (
-            f"Unauthorized remote alterations vs local mirror "
-            f"({len(true_divergences)} path(s) differ). Local wins — do not "
-            f"apply GitHub changes without owner approval."
+            f"Mirror compare inconclusive: remote fetch failed for "
+            f"{len(fetch_errors)} path(s). Retry on the owner PC — do not "
+            f"treat this as match or unauthorized diverge."
+        )
+    elif unauthorized:
+        evidence = "diverged"
+        ok = False
+        if true_divergences:
+            message = (
+                f"Unauthorized remote alterations vs local mirror "
+                f"({len(true_divergences)} path(s) differ). Local wins — do not "
+                f"apply GitHub changes without owner approval."
+            )
+        else:
+            message = (
+                f"GitHub has {len(remote_only)} tracked path(s) not present in the "
+                f"local mirror. Local wins — seed the mirror from the owner "
+                f"checkout or approve before trusting remote."
+            )
+    elif matches > 0:
+        evidence = "positive_ok"
+        ok = True
+        message = (
+            f"Local mirror matches GitHub {ref} for tracked key paths "
+            f"({matches} positive digest match(es))."
         )
     else:
+        evidence = "inconclusive"
+        ok = False
         message = (
-            f"GitHub has {len(remote_only)} tracked path(s) not present in the "
-            f"local mirror. Local wins — seed the mirror from the owner "
-            f"checkout or approve before trusting remote."
+            "Mirror compare produced no positive digest matches. Absences are "
+            "not a pass — re-run Initialize-LocalMirror.ps1 on the owner PC."
         )
 
     report = CompareReport(
@@ -752,7 +795,9 @@ def compare_local_vs_github(
         entries=entries,
         unauthorized_remote_alterations=unauthorized,
         local_only=local_only,
+        fetch_errors=fetch_errors,
         match_count=matches,
+        evidence=evidence,
         message=message,
     )
     doc = load_authority()
@@ -762,16 +807,97 @@ def compare_local_vs_github(
         "ref": ref,
         "match_count": report.match_count,
         "unauthorized_count": len(unauthorized),
+        "fetch_error_count": len(fetch_errors),
+        "evidence": evidence,
         "message": report.message,
     }
+    # Only real divergences become pending approval — never fetch_error paths.
     if unauthorized:
         doc["pending_remote_approval"] = {
             "ref": ref,
             "paths": unauthorized,
             "detected_at": report.checked_at,
         }
+    elif evidence in {"positive_ok", "inconclusive", "uninitialized"}:
+        # Clear stale pending only after a conclusive positive match.
+        if evidence == "positive_ok":
+            doc["pending_remote_approval"] = None
     save_authority(doc)
     return report
+
+
+def mirror_probe_evidence() -> dict[str, Any]:
+    """
+    Cloud/agent-safe probe of local-mirror reachability.
+
+    Absences abstain: missing mirror path on a Cloud Agent VM is neither a
+    pass nor a fail for merge/demo gates. Positive OK requires a readable
+    ``authority.json`` with ``last_compare.evidence == positive_ok`` (and
+    ``ok`` + ``match_count > 0``).
+    """
+    override = (
+        os.environ.get("ANTI_AI_HACKER_LOCAL_MIRROR", "").strip()
+        or os.environ.get("ANTI_AI_HACKER_MIRROR_ROOT", "").strip()
+    )
+    if override:
+        mroot = Path(override)
+    else:
+        local = os.environ.get("LOCALAPPDATA", "").strip()
+        if not local:
+            return {
+                "reachable": False,
+                "evidence": "unavailable",
+                "vote": "abstain",
+                "reason": (
+                    "No LOCALAPPDATA / ANTI_AI_HACKER_LOCAL_MIRROR on this host "
+                    "(typical Cloud Agent). Mirror path absence abstains — "
+                    "not a pass or fail."
+                ),
+            }
+        mroot = Path(local) / "AntiAIHacker" / MIRROR_DIRNAME
+    auth = mroot / AUTHORITY_FILENAME
+    if not auth.is_file():
+        return {
+            "reachable": False,
+            "evidence": "unavailable",
+            "vote": "abstain",
+            "mirror_root": str(mroot),
+            "reason": (
+                f"authority.json missing under {mroot}. Absence abstains; "
+                "run Initialize-LocalMirror.ps1 on the owner Windows PC."
+            ),
+        }
+    doc = load_authority()
+    last = doc.get("last_compare") if isinstance(doc.get("last_compare"), dict) else {}
+    evidence = str(last.get("evidence") or "")
+    match_count = int(last.get("match_count") or 0)
+    ok = bool(last.get("ok"))
+    if evidence == "positive_ok" and ok and match_count > 0:
+        vote = "pass"
+    elif evidence == "diverged" or (
+        last and ok is False and int(last.get("unauthorized_count") or 0) > 0
+    ):
+        vote = "fail"
+        if not evidence:
+            evidence = "diverged"
+    elif not last:
+        vote = "abstain"
+        evidence = "missing_compare"
+    else:
+        vote = "abstain"
+        if not evidence:
+            evidence = "inconclusive"
+    return {
+        "reachable": True,
+        "evidence": evidence,
+        "vote": vote,
+        "mirror_root": str(mroot),
+        "match_count": match_count,
+        "last_compare_ok": ok if last else None,
+        "reason": last.get("message")
+        if last
+        else "authority.json present but no last_compare — abstain until Compare runs on PC.",
+    }
 
 
 def record_user_approval(
