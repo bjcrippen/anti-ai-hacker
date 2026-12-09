@@ -7,6 +7,7 @@ from anti_ai_hacker.ui.icon_factory import create_tray_glyph, create_tray_image
 
 WARM_FACE = (130, 125, 95)
 COOL_FACE = (55, 130, 140)
+TEAL_RIM = (15, 118, 110)
 
 
 def test_tray_glyph_size_and_face_colors() -> None:
@@ -18,10 +19,9 @@ def test_tray_glyph_size_and_face_colors() -> None:
     }
     assert WARM_FACE in colors
     assert COOL_FACE in colors
-    # Shield teal still present; faces must not use the loud brand oranges.
-    assert (15, 118, 110) in colors
-    assert (210, 140, 60) not in colors
-    assert (70, 160, 190) not in colors
+    # Cool face rim is teal (not white/pale cyan).
+    assert TEAL_RIM in colors
+    assert (180, 220, 225) not in colors
 
 
 def test_small_tray_image_uses_glyph_not_busy_downscale() -> None:
