@@ -135,13 +135,12 @@ class StatusWindow:
             about = tk.Label(
                 frame,
                 text=(
-                    "Live Threat Monitor (default ON) surfaces process / file / "
-                    "network AI-tooling signals and may cross-ref live threat intel. "
-                    "Installed-payload hits can offer quarantine or delete — never "
-                    "without your confirm. Synthetic eval is separate (lab scores). "
-                    "Miss/FP/FN reports are user-labeled. Install-time consent "
-                    "gates research handoff (deny = local only; product still works). "
-                    "Local mirror on this PC is authoritative for updates."
+                    "Live Threat Monitor (default ON) watches process, file, and "
+                    "network AI-tooling signals; may cross-ref live threat intel. "
+                    "Quarantine or delete only after your confirm. Synthetic eval "
+                    "is separate (lab scores). Miss/FP/FN are user-labeled; install "
+                    "consent gates research (deny = local only). Local mirror on "
+                    "this PC is authoritative for updates."
                 ),
                 padx=8,
                 pady=4,
