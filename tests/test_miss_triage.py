@@ -131,7 +131,7 @@ def test_export_bundle_and_inbox_paths(tmp_path: Path, monkeypatch) -> None:
                 "notes": "",
                 "category": "process",
                 "event_kind": "live_process",
-                "app_version": "0.1.21",
+                "app_version": "0.1.22",
                 "severity_reasons": ["offensive_framework_or_malware_family"],
             },
             {
@@ -169,7 +169,7 @@ def test_export_bundle_and_inbox_paths(tmp_path: Path, monkeypatch) -> None:
                 "notes": "",
                 "category": "",
                 "event_kind": "",
-                "app_version": "0.1.21",
+                "app_version": "0.1.22",
                 "severity_reasons": ["default_minor"],
             }
         )

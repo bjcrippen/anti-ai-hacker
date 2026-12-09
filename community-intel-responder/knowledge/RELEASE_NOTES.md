@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.1.22 — Daily 2 PM prior-queue signature pack
+
+**Reason for this update:** encode remaining Dec 8–9 prior-queue LiveThreatMonitor
+markers and bump the America/Los_Angeles 2:00 PM Pacific daily demo version.
+
+- New pack `intel_gap_fill_2026_12_09_2pm.json` (PentestCode/GH0ST/HermesWebUI,
+  OpenClaw rentry lure, artx5v/Café/Securonix domains, HexStrike/RedAmon/8788).
+- Packaging DisplayVersion / `__version__`: **0.1.22**.
+
 ## 0.1.21 — Designer UI confirmation demo
 
 **Reason for this update:** publish a fresh Windows demo EXE from tip with the
