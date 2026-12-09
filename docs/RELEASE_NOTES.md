@@ -1,15 +1,31 @@
 # Release notes
 
-## 0.1.24 — TBD (purpose placeholder)
+## 0.1.24 — TBD (purpose placeholder) + visual package stage
 
 **Reason for this update:** placeholder — user request cut off at “a bump for
-the…”. Inferred next logical bump after bundled **0.1.23** (#69). Fill in the
-real purpose before merge / demo publish.
+the…”. Inferred next logical bump after bundled **0.1.23** (#69). This draft
+also **stages/carries** the full designer visual package already on `main`.
+Fill in the real purpose before merge / demo publish.
 
-### Placeholder
+### Visual package (already on tip; verified on this bump branch)
 
-- Version pins only for now (`__version__`, DisplayVersion, pyproject,
-  packaging mirrors, test asserts).
+- Status theme tokens in `anti_ai_hacker/ui/theme.py` (#44).
+- Refined preview tray via `anti_ai_hacker/ui/icon_factory.py`
+  `create_tray_glyph`: Concept A soft teal glow + muted faces + Concept B
+  warm/cool visors + crisp ``DAI`` (**no eyes**).
+- Demo packaging datas (present on tip; no packaging fix needed):
+  `packaging/windows/defended-by-ai-icon.png`,
+  `packaging/windows/tray-icon.png`,
+  `packaging/windows/AntiAIHacker.ico`
+  in `packaging/windows/anti_ai_hacker_demo.spec`, with hiddenimports
+  `anti_ai_hacker.ui.theme`, `anti_ai_hacker.ui.icon_factory`,
+  `anti_ai_hacker.ui.status_view`, `anti_ai_hacker.ui.support_dialog`
+  (same theme/icon_factory pins on personal + non-demo specs).
+
+### Placeholder / stack
+
+- Version pins (`__version__`, DisplayVersion, pyproject, packaging mirrors,
+  test asserts).
 - Stacks after / rebases onto #69 (0.1.23) once that tip lands on `main`.
 - **Do not** merge or trigger demo publish from this draft until purpose is
   known.
