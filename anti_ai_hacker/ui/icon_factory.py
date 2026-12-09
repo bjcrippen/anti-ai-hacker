@@ -35,9 +35,52 @@ def _packaged_png() -> Path | None:
     return None
 
 
+def create_tray_glyph(size: int = 32, *, grayed: bool = False):
+    """
+    High-clarity teal shield for small tray sizes (16/32).
+
+    Omits caption, dual nodes, and fine circuit detail that smear when
+    downscaled. Fill matches Status theme accent ``#0f766e``.
+    """
+    from PIL import Image, ImageDraw
+
+    # Transparent bg reads cleanly on light and dark taskbars.
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    margin = max(1, size // 10)
+    cx = size // 2
+    top = margin
+    bottom = size - margin
+    left = margin
+    right = size - margin
+    mid_y = top + int((bottom - top) * 0.28)
+    shield = [
+        (cx, top),
+        (right, mid_y),
+        (right - max(1, size // 16), int(top + (bottom - top) * 0.62)),
+        (cx, bottom),
+        (left + max(1, size // 16), int(top + (bottom - top) * 0.62)),
+        (left, mid_y),
+    ]
+    fill = (110, 120, 125, 255) if grayed else (15, 118, 110, 255)  # #0f766e
+    outline = (200, 200, 200, 255) if grayed else (236, 253, 245, 255)  # #ecfdf5
+    draw.polygon(shield, fill=fill, outline=outline)
+    # Single vertical barrier — readable at 16px.
+    line_w = max(1, size // 12)
+    draw.line(
+        [(cx, top + max(2, size // 8)), (cx, bottom - max(2, size // 8))],
+        fill=outline,
+        width=line_w,
+    )
+    return img
+
+
 def create_brand_image(size: int = 512, *, grayed: bool = False):
     """AI-vs-AI shield scene with 'Defended by AI' caption (procedural fallback)."""
     from PIL import Image, ImageDraw, ImageFont
+
+    if size <= 32:
+        return create_tray_glyph(size, grayed=grayed)
 
     img = Image.new("RGBA", (size, size), (24, 28, 32, 255))
     draw = ImageDraw.Draw(img)
@@ -57,7 +100,7 @@ def create_brand_image(size: int = 512, *, grayed: bool = False):
         (left + sw * 0.08, top + sh * 0.55),
         (left, top + sh * 0.18),
     ]
-    fill = (110, 120, 125, 255) if grayed else (18, 110, 110, 255)
+    fill = (110, 120, 125, 255) if grayed else (15, 118, 110, 255)
     outline = (180, 180, 180, 255) if grayed else (220, 235, 230, 255)
     draw.polygon(shield, fill=fill, outline=outline)
     # Circuit dots
@@ -76,7 +119,7 @@ def create_brand_image(size: int = 512, *, grayed: bool = False):
     # Barrier line
     draw.line([(cx, cy - sh // 4), (cx, cy + sh // 5)], fill=outline, width=max(2, size // 90))
 
-    # Caption
+    # Caption (large sizes only)
     caption = "Defended by AI"
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", max(12, size // 14))
@@ -92,6 +135,10 @@ def create_brand_image(size: int = 512, *, grayed: bool = False):
 def create_tray_image(size: int = 64, *, grayed: bool = False):
     """Return a PIL Image suitable for pystray."""
     from PIL import Image
+
+    # Small tray sizes: simplified glyph beats downscaled artwork.
+    if size <= 32:
+        return create_tray_glyph(size, grayed=grayed)
 
     packaged = _packaged_png()
     if packaged is not None and not grayed:

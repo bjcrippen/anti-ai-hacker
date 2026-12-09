@@ -8,6 +8,7 @@
   (`media/status-theme-preview-target1.png`).
 - Get Help / after-open note + expired-trial Status use the same theme;
   About banner padding tightened so summary metrics scan first.
+- Tray: simplified teal shield glyph at 16/32 px for taskbar clarity.
 
 ## Unreleased — Docs drift CI (usability-tied)
 
