@@ -227,3 +227,111 @@ def test_real_shutdown_signal_written_on_evict(tmp_path: Path, monkeypatch) -> N
     )
     assert result.ok
     assert result.action == "evicted_older"
+
+
+def test_corrupt_single_instance_json_reclaimed(tmp_path: Path) -> None:
+    """Hostile/corrupt lock state must not brick newest-wins acquire."""
+    path = si.state_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not-json@@@", encoding="utf-8")
+    assert si.read_holder(path) is None
+    result = si.ensure_single_instance(version="0.1.23", base_dir=tmp_path)
+    assert result.ok
+    assert result.action == "acquired"
+    holder = si.read_holder(path)
+    assert holder is not None
+    assert holder.version == "0.1.23"
+
+
+def test_truncated_and_empty_holder_fields_ignored(tmp_path: Path) -> None:
+    path = si.state_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"pid": 0, "version": ""}\n', encoding="utf-8")
+    assert si.read_holder(path) is None
+    path.write_text('{"pid": "nope", "version": "0.1.1"}\n', encoding="utf-8")
+    assert si.read_holder(path) is None
+
+
+def test_version_thrash_newest_wins_stress(tmp_path: Path) -> None:
+    """Alternate older/newer acquire outcomes under rapid succession."""
+    alive: dict[int, bool] = {}
+    current_holder = {"pid": 0, "version": ""}
+
+    def shutdown(**_kwargs):
+        pid = current_holder["pid"]
+        if pid:
+            alive[pid] = False
+        return []
+
+    def wait(pids, _timeout):
+        return [p for p in pids if alive.get(p, False)]
+
+    def force(pids):
+        for p in pids:
+            alive[p] = False
+        return []
+
+    # Seed older live holder.
+    older = 900001
+    alive[older] = True
+    current_holder.update(pid=older, version="0.1.20")
+    si.write_holder(si.HolderState(pid=older, version="0.1.20"), si.state_path(tmp_path))
+
+    for i, version in enumerate(("0.1.21", "0.1.22", "0.1.23")):
+        # Pretend we are a new process each cycle by releasing prior hold.
+        si.release_single_instance()
+        # Re-seed prior winner as live older tray when testing next bump.
+        if i > 0:
+            prior_ver = ("0.1.21", "0.1.22", "0.1.23")[i - 1]
+            prior_pid = 900001 + i
+            alive[prior_pid] = True
+            current_holder.update(pid=prior_pid, version=prior_ver)
+            si.write_holder(
+                si.HolderState(pid=prior_pid, version=prior_ver),
+                si.state_path(tmp_path),
+            )
+        result = si.ensure_single_instance(
+            version=version,
+            base_dir=tmp_path,
+            graceful_wait_sec=0.05,
+            pid_alive_fn=lambda pid: alive.get(pid, pid == os.getpid()),
+            request_shutdown_fn=shutdown,
+            wait_fn=wait,
+            force_fn=force,
+        )
+        assert result.ok, result
+        assert result.action == "evicted_older"
+        holder = si.read_holder(si.state_path(tmp_path))
+        assert holder is not None
+        assert holder.version == version
+        assert holder.pid == os.getpid()
+
+
+def test_same_version_rapid_relaunch_stays_blocked(tmp_path: Path) -> None:
+    fake = 933333
+    si.write_holder(si.HolderState(pid=fake, version="0.1.23"), si.state_path(tmp_path))
+    for _ in range(8):
+        result = si.ensure_single_instance(
+            version="0.1.23",
+            base_dir=tmp_path,
+            pid_alive_fn=lambda pid: pid == fake,
+        )
+        assert not result.ok
+        assert result.action == "blocked"
+
+
+def test_evict_failed_when_older_survives_force(tmp_path: Path) -> None:
+    older = 944444
+    si.write_holder(si.HolderState(pid=older, version="0.1.10"), si.state_path(tmp_path))
+    alive = {older: True}
+    result = si.ensure_single_instance(
+        version="0.1.23",
+        base_dir=tmp_path,
+        graceful_wait_sec=0.01,
+        pid_alive_fn=lambda pid: alive.get(pid, False),
+        request_shutdown_fn=lambda **_k: [],
+        wait_fn=lambda pids, _t: list(pids),
+        force_fn=lambda pids: list(pids),  # reports forced but PID still alive
+    )
+    assert not result.ok
+    assert result.action == "evict_failed"

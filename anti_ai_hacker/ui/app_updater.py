@@ -505,6 +505,13 @@ def download_and_verify(
     if magic != b"MZ":
         tmp.unlink(missing_ok=True)
         raise ValueError("downloaded file is not a Windows PE executable")
+    # Drop any stale sibling partial left by a prior interrupted download.
+    try:
+        for stale in dest.parent.glob(dest.name + "*.partial"):
+            if stale != tmp:
+                stale.unlink(missing_ok=True)
+    except OSError:
+        pass
     tmp.replace(dest)
     if on_progress is not None:
         on_progress(
@@ -535,6 +542,30 @@ def stage_update(
     return download_and_verify(asset, dest, on_progress=on_progress)
 
 
+def verify_staged_update(staged: Path) -> None:
+    """
+    Reject corrupt / partial / non-PE update artifacts before install.
+
+    ``download_and_verify`` already checks size/digest/MZ on download; this
+    re-check guards tampering or leftover ``*.partial`` files that a caller
+    might pass into ``apply_update_and_restart``.
+    """
+    if not staged.is_file():
+        raise ValueError(f"staged update missing: {staged}")
+    # Never install a still-downloading partial suffix.
+    if staged.suffix.lower() == ".partial" or staged.name.endswith(".partial"):
+        raise ValueError(f"refusing partial update artifact: {staged.name}")
+    size = staged.stat().st_size
+    if size < 2:
+        raise ValueError(f"staged update too small ({size} bytes): {staged}")
+    with staged.open("rb") as handle:
+        magic = handle.read(2)
+    if magic != b"MZ":
+        raise ValueError(
+            f"staged update is not a Windows PE executable (bad header): {staged}"
+        )
+
+
 def apply_update_and_restart(
     staged: Path,
     *,
@@ -551,6 +582,8 @@ def apply_update_and_restart(
     target = current_exe_path()
     if target is None:
         raise RuntimeError("apply_update_and_restart only works for frozen builds")
+
+    verify_staged_update(staged)
 
     prepare_result: dict[str, Any] = {}
     if prepare:

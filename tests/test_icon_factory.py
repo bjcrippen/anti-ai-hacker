@@ -89,3 +89,31 @@ def test_grayed_glyph_is_desaturated() -> None:
         )
     )
     assert color_img.getpixel(warm_xy)[:3] != gray_img.getpixel(warm_xy)[:3]
+
+
+def test_tray_glyph_falls_back_when_packaged_assets_missing(monkeypatch) -> None:
+    """Degraded host: missing theme/tray PNG still yields 16/32 invariants."""
+    import anti_ai_hacker.ui.icon_factory as icons
+
+    monkeypatch.setattr(icons, "_packaged_png", lambda: None)
+    img16 = create_tray_image(16)
+    img32 = create_tray_image(32)
+    assert img16.size == (16, 16)
+    assert img32.size == (32, 32)
+    assert any(img16.getpixel((x, y))[3] > 0 for x in range(16) for y in range(16))
+    colors32 = {img32.getpixel((x, y))[:3] for x in range(32) for y in range(32)}
+    assert _has_warm_circuit(colors32) or TEAL_RIM in colors32
+    assert _has_cool_circuit(colors32) or TEAL_RIM in colors32
+
+
+def test_tray_glyph_rejects_eye_like_white_blobs() -> None:
+    """Concept A+B invariant: no eye reappearance in face band."""
+    img = create_tray_glyph(32, grayed=False)
+    # Ultra-bright near-white clusters in mid face would look like eyes.
+    bright = [
+        (x, y)
+        for y in range(8, 18)
+        for x in range(32)
+        if sum(img.getpixel((x, y))[:3]) > 740
+    ]
+    assert len(bright) <= 4

@@ -115,6 +115,74 @@ def test_status_open_lifts_existing_root(monkeypatch) -> None:
     root.focus_force.assert_called_once()
 
 
+def test_status_close_during_open_busy_sets_closing_flag() -> None:
+    """Illegal transition: Close while open() holds the serialize lock."""
+    win = StatusWindow(StatusStore())
+    assert win._ui_lock.acquire(blocking=False)
+    try:
+        root = MagicMock()
+        scheduled: list = []
+        root.after.side_effect = lambda _ms, fn: scheduled.append(fn)
+        win.root = root
+        win.close()
+        assert win._closing is True
+        assert win.root is None
+        assert scheduled
+        scheduled[0]()
+        root.destroy.assert_called_once()
+    finally:
+        win._ui_lock.release()
+
+
+def test_status_open_aborts_when_closing_flag_set(monkeypatch) -> None:
+    """Close-first race: open must not mainloop after concurrent close."""
+    import anti_ai_hacker.ui.status_window as sw
+
+    win = StatusWindow(StatusStore())
+    win._closing = True
+    created: list = []
+
+    class FakeTk:
+        def __init__(self):
+            created.append(self)
+            raise AssertionError("must not create Tk when closing")
+
+    monkeypatch.setattr(sw.tk, "Tk", FakeTk)
+    win.open()
+    assert created == []
+    assert win.root is None
+
+
+def test_parallel_status_open_storm_lifts_not_dual_tk(monkeypatch) -> None:
+    """V6/V3 red-team: rapid dual open must not spawn a second Tk root."""
+    import anti_ai_hacker.ui.status_window as sw
+    import threading
+
+    win = StatusWindow(StatusStore())
+    root = MagicMock()
+    win.root = root
+    lifts: list[str] = []
+    root.lift.side_effect = lambda: lifts.append("lift")
+    root.focus_force.side_effect = lambda: lifts.append("focus")
+    root.after.side_effect = lambda _ms, fn: fn()
+    monkeypatch.setattr(
+        sw.tk,
+        "Tk",
+        lambda: (_ for _ in ()).throw(AssertionError("no second Tk")),
+    )
+
+    def opener() -> None:
+        win.open()
+
+    threads = [threading.Thread(target=opener) for _ in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=2.0)
+    assert lifts
+    assert win.root is root
+
+
 def test_status_tick_stops_when_closing() -> None:
     win = StatusWindow(StatusStore())
     root = MagicMock()

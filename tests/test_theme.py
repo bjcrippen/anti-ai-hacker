@@ -59,3 +59,34 @@ def test_style_listbox_sets_selection_contrast() -> None:
     assert box.kwargs["selectbackground"] == theme.COLORS["list_select_bg"]
     assert box.kwargs["selectforeground"] == theme.COLORS["list_select_fg"]
     assert box.kwargs["background"] == theme.COLORS["list_bg"]
+
+
+def test_theme_token_invariants_no_purple_bias() -> None:
+    """Regression: approved teal/slate tokens stay stable (V10 cloud slice)."""
+    required = {
+        "bg",
+        "surface",
+        "text",
+        "muted",
+        "accent",
+        "list_select_bg",
+        "banner_bg",
+        "demo_bg",
+        "trial_bg",
+        "danger_fg",
+    }
+    assert required <= set(theme.COLORS)
+    # Accent stays defense teal — not purple-on-white cluster.
+    assert theme.COLORS["accent"].lower() == "#0f766e"
+    assert theme.COLORS["list_select_bg"].lower() == "#0f766e"
+    for key, value in theme.COLORS.items():
+        assert value.startswith("#") and len(value) == 7, key
+        lowered = value.lower()
+        assert "7c3aed" not in lowered  # common purple
+        assert "8b5cf6" not in lowered
+
+
+def test_theme_font_keys_cover_status_chrome() -> None:
+    for key in ("brand", "title", "body", "summary", "banner", "list", "muted"):
+        assert key in theme.FONTS
+        assert theme.FONTS[key][0] == "Segoe UI"
