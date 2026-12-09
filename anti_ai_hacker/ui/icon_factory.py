@@ -85,14 +85,7 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
         [right_cx - face_r, face_y - face_r, right_cx + face_r, face_y + face_r],
         fill=cool,
     )
-
-    # Vertical barrier between faces.
-    line_w = max(1, size // 12)
-    draw.line(
-        [(cx, top + max(2, size // 8)), (cx, bottom - max(2, size // 8))],
-        fill=outline,
-        width=line_w,
-    )
+    # No center divider — shield teal fill remains continuous between faces.
     return img
 
 
