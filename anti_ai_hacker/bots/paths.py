@@ -47,6 +47,17 @@ def feedback_actions_path() -> Path:
     return logs_dir() / "feedback_actions.jsonl"
 
 
+def miss_research_queue_path() -> Path:
+    """
+    Durable research queue written by the miss-telemetry triage bot.
+
+    Export / inbox → triage → this JSONL (major/minor tracks). Daytime
+    research and coding agents consume ``status: queued`` rows. Never a
+    silent product merge by itself.
+    """
+    return logs_dir() / "miss_research_queue.jsonl"
+
+
 def toggles_path() -> Path:
     path = app_data_dir() / "bot_toggles.json"
     path.parent.mkdir(parents=True, exist_ok=True)

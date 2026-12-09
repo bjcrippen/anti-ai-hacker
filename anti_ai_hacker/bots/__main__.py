@@ -9,6 +9,7 @@ from pathlib import Path
 
 from anti_ai_hacker.bots.paths import (
     feedback_actions_path,
+    miss_research_queue_path,
     miss_telemetry_path,
     quarantine_dir,
     research_log_path,
@@ -81,6 +82,22 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--triage-miss-telemetry",
+        action="store_true",
+        help=(
+            "Miss Telemetry Triage Bot: route pending miss/FP/FN into "
+            "miss_research_queue.jsonl (no product merges)"
+        ),
+    )
+    parser.add_argument(
+        "--miss-inbox",
+        metavar="PATH",
+        help=(
+            "With --triage-miss-telemetry: ingest Project/cloud inbox JSONL "
+            "or export bundle (e.g. internal/miss-telemetry/inbox.jsonl)"
+        ),
+    )
+    parser.add_argument(
         "--analyze-miss-telemetry",
         action="store_true",
         help=(
@@ -116,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
                     "research_log": str(research_log_path()),
                     "update_log": str(update_log_path()),
                     "miss_telemetry": str(miss_telemetry_path()),
+                    "miss_research_queue": str(miss_research_queue_path()),
                     "feedback_actions": str(feedback_actions_path()),
                     "miss_consent": str(miss_consent_path()),
                     "miss_research_consented": consent.research_eligible,
@@ -130,6 +148,31 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.export_miss_telemetry:
         print(json.dumps(export_pending_json(), indent=2))
+        return 0
+    if args.triage_miss_telemetry:
+        from anti_ai_hacker.bots.miss_triage import (
+            triage_export_bundle,
+            triage_inbox,
+            triage_pending_telemetry,
+        )
+
+        if args.miss_inbox:
+            inbox = Path(args.miss_inbox)
+            # Prefer export-bundle shape when the inbox file is a full JSON export.
+            try:
+                raw = inbox.read_text(encoding="utf-8").strip()
+                parsed = json.loads(raw) if raw.startswith("{") else None
+            except (OSError, json.JSONDecodeError):
+                parsed = None
+            if isinstance(parsed, dict) and "events" in parsed:
+                print(json.dumps(triage_export_bundle(parsed), indent=2))
+            else:
+                print(json.dumps(triage_inbox(inbox), indent=2))
+        elif args.ingest_export:
+            bundle = json.loads(Path(args.ingest_export).read_text(encoding="utf-8"))
+            print(json.dumps(triage_export_bundle(bundle), indent=2))
+        else:
+            print(json.dumps(triage_pending_telemetry(), indent=2))
         return 0
     if args.ingest_export or args.process_feedback:
         from anti_ai_hacker.bots.feedback_loop import (
@@ -180,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.once:
         # Feedback ingest rides with the daily cycle when consented rows exist.
         from anti_ai_hacker.bots.feedback_loop import process_pending_feedback
+        from anti_ai_hacker.bots.miss_triage import triage_pending_telemetry
 
         print(
             json.dumps(
@@ -190,6 +234,8 @@ def main(argv: list[str] | None = None) -> int:
                 indent=2,
             )
         )
+        # Idempotent export → research-queue pass for miss/FP/FN.
+        print(json.dumps(triage_pending_telemetry(), indent=2))
     if args.loop:
         scheduler = BotScheduler(interval_sec=max(60.0, args.interval_hours * 3600))
         print("Starting bot loop; Ctrl+C to stop")

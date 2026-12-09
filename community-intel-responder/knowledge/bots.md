@@ -30,6 +30,7 @@ and no optional X / Twitter posting.
 - Rows include `research_eligible`, `severity` (`major`|`minor`), and `build_track` (`immediate_out_of_cycle`|`daily_5pm`). The `daily_5pm` token is legacy naming; the schedule is **2 PM Pacific**. Labels also cover `error` and `version_mismatch` (same consent gate; no app network upload).
 - `--export-miss-telemetry` exports only research-eligible pending rows.
 - `--process-feedback` ingests those rows for version-sync / error proposals / miss research; local-mirror mismatch requires owner confirmation before ship.
+- **Miss Telemetry Triage Bot:** `--triage-miss-telemetry` (+ optional `--miss-inbox`) routes miss/FP/FN into `miss_research_queue.jsonl` (major/minor). No silent product merges.
 - `--analyze-miss-telemetry` runs optional xAI API analysis on those approved pending rows (advisory; viability still required before build/auto-merge).
 - **Community Intel Responder role:** answer questions about this loop; never merge product PRs. **GitHub Helper Bot** relays activity only.
 
@@ -38,6 +39,7 @@ python -m anti_ai_hacker.bots --research-once
 python -m anti_ai_hacker.bots --print-paths
 python -m anti_ai_hacker.bots --export-miss-telemetry
 python -m anti_ai_hacker.bots --process-feedback
+python -m anti_ai_hacker.bots --triage-miss-telemetry
 python -m anti_ai_hacker.bots --analyze-miss-telemetry
 ```
 

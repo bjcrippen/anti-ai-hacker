@@ -432,6 +432,14 @@ def process_feedback_row(
             details=details,
         )
     elif kind == "miss_research":
+        # Durable export → research-queue handoff (triage bot).
+        from anti_ai_hacker.bots.miss_triage import enqueue_miss_row
+
+        triage = enqueue_miss_row(
+            row,
+            notes_dir=(proposals_dir or (root / "proposals" / "miss-research")),
+            write_note=not blocked,
+        )
         details["handoff"] = {
             "build_track": build_track,
             "pipeline": (
@@ -440,6 +448,7 @@ def process_feedback_row(
                 else "daily_2pm_pacific"
             ),
             "auto_merge_on_viability": True,
+            "triage": triage,
         }
         if blocked:
             message = (
@@ -449,13 +458,21 @@ def process_feedback_row(
             )
             action_kind = "needs_user_confirmation"
             auto_ship = False
-        else:
+        elif triage.get("enqueued"):
             message = (
-                f"Miss telemetry queued for research → {build_track} build "
-                "(auto-merge after viability)."
+                f"Miss telemetry triaged into research queue → {build_track} "
+                f"({triage.get('pipeline')}; auto-merge after viability). "
+                "No silent product merge."
             )
             action_kind = "miss_research"
             auto_ship = True
+        else:
+            message = (
+                f"Miss telemetry triage skipped ({triage.get('reason')}). "
+                f"Track={build_track}."
+            )
+            action_kind = "miss_research"
+            auto_ship = False
         action = FeedbackAction(
             ts=_utc_now(),
             event_id=event_id,
@@ -551,6 +568,10 @@ def process_pending_feedback(
                 "Q&A disclosure only — no product merges or code changes"
             ),
             "feedback_loop": "ingest + classify + version sync / fix proposals",
+            "miss_telemetry_triage": (
+                "export/inbox → miss_research_queue.jsonl (major/minor); "
+                "no silent product merges"
+            ),
         },
     }
 

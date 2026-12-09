@@ -31,6 +31,23 @@
 - Aligns Status / consent / install / demo / bots copy with those truths so the
   gate starts green.
 
+## Unreleased — Miss Telemetry Triage Bot (export → research queue)
+
+**Reason for this update:** close the export → research-queue gap so consented
+miss/FP/FN rows become durable major/minor research work items — without
+silent product merges.
+
+- New module: `anti_ai_hacker/bots/miss_triage.py` (Miss Telemetry Triage Bot).
+- Durable queue: `%LOCALAPPDATA%\AntiAIHacker\logs\miss_research_queue.jsonl`
+  (Linux/macOS: `~/.anti_ai_hacker/logs/miss_research_queue.jsonl`).
+- CLI: `--triage-miss-telemetry` and `--miss-inbox PATH` (Project
+  `internal/miss-telemetry/inbox.jsonl` / export bundle).
+- Wired into `--process-feedback` miss_research actions, `--once`, and the
+  bot scheduler (idempotent enqueue).
+- Research note stubs under `proposals/miss-research/`; `implement_later` tags
+  for daytime research. **No silent product merges.**
+- Tests: `tests/test_miss_triage.py`.
+
 ## Unreleased — Containment labeled action chooser
 
 - Threat containment step-1 UI uses labeled **Quarantine** / **Delete** /
