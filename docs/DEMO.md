@@ -95,6 +95,14 @@ presence, and if the PC is online it requires user confirmation again. There is
 **no** silent trust of GitHub `main`/releases. Fuller mirror/backup tooling is
 owned by the Local mirror authority work (AAHP-45).
 
+**Project / Cloud Agent merge gate** (separate from this tray path): Cursor
+Project session (voice/Desktop/chat) counts as **online** presence;
+undetectable presence and cloud-unreachable mirror **allow** merges (fall
+through) rather than holding builds. See
+[`docs/local-mirror-pc-online-gate.md`](local-mirror-pc-online-gate.md). Session
+presence is **not** a completed `%LOCALAPPDATA%\AntiAIHacker\local_mirror\`
+sync — run `packaging\windows\Sync-LocalMirror.ps1` on the owner PC.
+
 ## Safety
 
 Synthetic eval fixtures remain non-functional lab inputs (no real exploit
