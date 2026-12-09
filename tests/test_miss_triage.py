@@ -17,6 +17,7 @@ from anti_ai_hacker.bots.miss_triage import (
     triage_inbox,
     triage_pending_telemetry,
 )
+from anti_ai_hacker.ui import local_mirror as lm
 from anti_ai_hacker.ui.miss_consent import save_miss_consent
 from anti_ai_hacker.ui.miss_telemetry import record_miss_telemetry
 
@@ -24,6 +25,21 @@ from anti_ai_hacker.ui.miss_telemetry import record_miss_telemetry
 def _isolate(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "lad"))
     monkeypatch.setenv("ANTI_AI_HACKER_LOCAL_MIRROR", str(tmp_path / "mirror"))
+
+
+def _seed_positive_mirror_compare() -> None:
+    """Main requires positive last_compare evidence before auto-ship."""
+    doc = lm.load_authority()
+    doc["last_compare"] = {
+        "at": "2026-12-08T00:00:00Z",
+        "ok": True,
+        "ref": "main",
+        "match_count": 12,
+        "unauthorized_count": 0,
+        "evidence": "positive_ok",
+        "message": "matches",
+    }
+    lm.save_authority(doc)
 
 
 def test_pipeline_and_implement_later_tags() -> None:
@@ -170,6 +186,7 @@ def test_feedback_loop_wires_research_queue(
     tmp_path: Path, monkeypatch
 ) -> None:
     _isolate(tmp_path, monkeypatch)
+    _seed_positive_mirror_compare()
     save_miss_consent("approved")
     event = record_miss_telemetry(
         label="miss",
