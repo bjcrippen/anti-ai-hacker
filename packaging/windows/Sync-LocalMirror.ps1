@@ -54,7 +54,7 @@ try {
     Write-Host ""
 
     if (-not $env:LOCALAPPDATA) {
-        Write-Error "LOCALAPPDATA unset — this script must run on the owner Windows PC."
+        Write-Error "LOCALAPPDATA unset - this script must run on the owner Windows PC."
         exit 3
     }
 
@@ -92,7 +92,8 @@ try {
     Write-Host ">> Compare-LocalMirror.ps1"
     & powershell -ExecutionPolicy Bypass -File $compare
     $compareExit = $LASTEXITCODE
-    Write-Host "Compare exit: $compareExit (0=positive_ok, 2=diverged, 3=inconclusive)"
+    # Brace-delimit variable: bare "$compareExit (" is a PowerShell parse error.
+    Write-Host "Compare exit: ${compareExit} (0=positive_ok, 2=diverged, 3=inconclusive)"
     exit $compareExit
 }
 finally {

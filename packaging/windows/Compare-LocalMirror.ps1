@@ -9,12 +9,20 @@
   Local wins: differences are flagged as unauthorized remote alterations.
   Exit codes:
     0 = match (or approval recorded)
-    2 = remote differs / untrusted — do not apply without owner approval
+    2 = remote differs / untrusted - do not apply without owner approval
     3 = mirror / authority.json missing
     1 = other error
 
   Never prints secrets or token values. If GH_TOKEN / ANTI_AI_HACKER_GH_TOKEN
   is set, it is sent only as an Authorization header (not logged).
+
+  Line endings: GitHub raw/contents blobs are LF. Digests must be computed on
+  LF bytes. On the owner PC checkout use ``git config core.autocrlf false``
+  (and preferably ``core.eol lf``) before Initialize/Compare; ``autocrlf=true``
+  rewrites working-tree files to CRLF and produces false diverge vs GitHub.
+
+  Script text uses ASCII hyphens only (no UTF-8 em-dashes) so Windows
+  PowerShell 5.1 can parse the file without a UTF-8 BOM.
 
 .PARAMETER Ref
   GitHub ref (default: main).
@@ -77,7 +85,9 @@ if ($token) {
 }
 
 function Get-RemoteSha256([string]$RelPath) {
-    $url = "https://api.github.com/repos/$Repo/contents/$RelPath?ref=$Ref"
+    # ${RelPath} required: bare $RelPath?ref= is parsed as variable $RelPath?ref
+    # under Windows PowerShell and collapses the ?ref= query string.
+    $url = "https://api.github.com/repos/$Repo/contents/${RelPath}?ref=$Ref"
     try {
         $resp = Invoke-RestMethod -Uri $url -Headers $headers -Method Get
     } catch {
@@ -125,7 +135,7 @@ foreach ($rel in $track) {
     try {
         $remoteSha = Get-RemoteSha256 $rel
     } catch {
-        # Network/API failure is inconclusive — never invent unauthorized diverge.
+        # Network/API failure is inconclusive - never invent unauthorized diverge.
         $fetchErrors.Add($rel) | Out-Null
         Write-Host "  [fetch_error] $rel"
         continue
@@ -149,21 +159,21 @@ foreach ($rel in $track) {
         Write-Host "  [remote_only] $rel"
         continue
     }
-    # Both absent — abstain; never invent match or diverge.
+    # Both absent - abstain; never invent match or diverge.
     $absent.Add($rel) | Out-Null
     Write-Host "  [absent] $rel"
 }
 
-# Positive evidence required: OK only with ≥1 digest match and no diverge/fetch errors.
+# Positive evidence required: OK only with >=1 digest match and no diverge/fetch errors.
 $evidence = "inconclusive"
 $ok = $false
 $message = ""
 if ($localMap.Count -eq 0 -and $matches -eq 0) {
     $evidence = "uninitialized"
-    $message = "Local mirror key-files empty — run Initialize-LocalMirror.ps1 on this Windows PC first."
+    $message = "Local mirror key-files empty - run Initialize-LocalMirror.ps1 on this Windows PC first."
 } elseif ($fetchErrors.Count -gt 0 -and $unauthorized.Count -eq 0) {
     $evidence = "inconclusive"
-    $message = "Mirror compare inconclusive: remote fetch failed for $($fetchErrors.Count) path(s). Retry — not a match or diverge."
+    $message = "Mirror compare inconclusive: remote fetch failed for $($fetchErrors.Count) path(s). Retry - not a match or diverge."
 } elseif ($unauthorized.Count -gt 0) {
     $evidence = "diverged"
     $message = "Unauthorized remote alterations vs local mirror ($($unauthorized.Count) path(s)). Local wins."
@@ -217,17 +227,17 @@ if ($Approve) {
 
 Write-Host "Matches: $($matches)  Unauthorized: $($unauthorized.Count)  Local-only: $($localOnly.Count)  Fetch-errors: $($fetchErrors.Count)  Absent: $($absent.Count)  evidence=$evidence"
 if ($Approve) {
-    Write-Host "OK — owner approval recorded."
+    Write-Host "OK - owner approval recorded."
     exit 0
 }
 if ($unauthorized.Count -gt 0) {
-    Write-Host "LOCAL WINS — do not apply GitHub changes unless they match or you approve (-Approve)."
+    Write-Host "LOCAL WINS - do not apply GitHub changes unless they match or you approve (-Approve)."
     Write-Host "Update gate: authority_allows_remote_apply (EXE assets) still requires match or explicit Yes."
     exit 2
 }
 if (-not $ok) {
-    Write-Host "INCONCLUSIVE / uninitialized — absences and fetch errors are not a pass. Re-run Initialize then Compare on this PC."
+    Write-Host "INCONCLUSIVE / uninitialized - absences and fetch errors are not a pass. Re-run Initialize then Compare on this PC."
     exit 3
 }
-Write-Host "OK — positive local-mirror digest matches agree with remote."
+Write-Host "OK - positive local-mirror digest matches agree with remote."
 exit 0
