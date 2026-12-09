@@ -9,7 +9,7 @@ Proposals from the CLI improvement loop are **never auto-applied** by the CLI it
 ```
 simulate (synthetic) → evaluate → propose improvements → repeat
                 +
-Live Threat Monitor (host signals → status UI; detection only)
+Live Threat Monitor (host signals → status UI; confirm-gated containment)
 ```
 
 | Module | Role |

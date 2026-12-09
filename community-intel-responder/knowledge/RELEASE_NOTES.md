@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased — Disclaimer accuracy (usability)
+
+- Align Status / install / consent / demo copy with shipped features: live
+  threat-intel cross-ref, quarantine/delete containment (confirm only; never
+  silent), local mirror authority, private personal vs public demo builds.
+- Schedule language: minor miss track is **2 PM Pacific** (not stale 5 PM).
+
 ## 0.1.15 — Visible Check for updates dialogs when Tk root fails
 
 **Reason for this update:** Manual **Check for updates** (and other shared
@@ -161,7 +168,7 @@ proposals — with install-time consent and local-mirror authority before ship.
   - mtime / new-path changes under a few sensitive directories (`.ssh`, `.aws`, …)
   - local AI-tooling listen ports and process cmdlines that reference common LLM API hosts
 - Hits appear in the status store / Status window as `live_*` events with per-category counts — **distinct** from the synthetic **EvalMonitor** lab loop.
-- **Detection + surface only** — no auto-quarantine or kill.
+- **Detection + surface only** — no auto-quarantine or kill *(as of 0.1.8; permission-gated quarantine/delete landed in 0.1.12; live threat-intel cross-ref before offer in 0.1.14)*.
 - Demo builds keep synthetic eval (and preloaded demo scores) for lab metrics; copy no longer claims “synthetic-only / no host monitoring” for the tray path.
 - Packaging DisplayVersion / `__version__`: **0.1.8**.
 

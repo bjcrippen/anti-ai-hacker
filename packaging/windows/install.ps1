@@ -129,7 +129,7 @@ $ConsentPath = Join-Path $AppData "miss_consent.json"
 Write-Host ""
 Write-Host "=== Miss telemetry research consent (one-time) ==="
 Write-Host "Miss / FP / FN reports may be sent to the research bot for analysis"
-Write-Host "and detection fixes (major = out-of-cycle build; minor = 5 PM Pacific)."
+Write-Host "and detection fixes (major = out-of-cycle build; minor = 2 PM Pacific)."
 Write-Host "Approve = automatic research handoff for future reports."
 Write-Host "Deny = keep reports on this PC only (local log; never send)."
 Write-Host "Denying does NOT block install or using Anti AI Hacker."
@@ -172,12 +172,12 @@ if (Test-Path $InitMirror) {
 Write-Host ""
 Write-Host "Done. Installed: $DestExe"
 Write-Host "Note: Start on Login remains OFF until enabled from the tray menu."
-Write-Host "Live Threat Monitor defaults ON (tray toggle); detection only — no auto-remediation."
+Write-Host "Live Threat Monitor defaults ON (tray toggle). Installed-payload hits may offer quarantine/delete after confirm; never silent remediation. Local mirror on this PC is authoritative for updates."
 if ($Demo) {
-    Write-Host "This is the DEMO build: Live Threat Monitor + synthetic eval for lab scores."
+    Write-Host "This is the DEMO build: Live Threat Monitor + synthetic eval for lab scores (public tagged release)."
 }
 if ($Personal) {
-    Write-Host "This is the personal machine-locked build."
+    Write-Host "This is the private personal machine-locked build (not on the public releases page)."
 }
 
 if ($Launch) {

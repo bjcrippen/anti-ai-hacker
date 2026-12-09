@@ -117,10 +117,12 @@ class StatusWindow:
                 frame,
                 text=(
                     "Live Threat Monitor (default ON) surfaces process / file / "
-                    "network AI-tooling signals — detection only, no auto-remediation. "
-                    "Synthetic eval is separate (lab scores). "
+                    "network AI-tooling signals and may cross-ref live threat intel. "
+                    "Installed-payload hits can offer quarantine or delete — never "
+                    "without your confirm. Synthetic eval is separate (lab scores). "
                     "Miss/FP/FN reports are user-labeled. Install-time consent "
-                    "gates research handoff (deny = local only; product still works)."
+                    "gates research handoff (deny = local only; product still works). "
+                    "Local mirror on this PC is authoritative for updates."
                 ),
                 bg="#0f172a",
                 fg="#e2e8f0",

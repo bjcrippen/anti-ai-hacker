@@ -27,7 +27,7 @@ and no optional X / Twitter posting.
 - **Install-time consent** (`miss_consent.json`): Approve → research-eligible automatically (no per-miss prompts). **Deny → local log only; does not block install or product use.**
 - **Log:** `%LOCALAPPDATA%\AntiAIHacker\logs\miss_telemetry.jsonl`  
   (Linux/macOS: `~/.anti_ai_hacker/logs/miss_telemetry.jsonl`)
-- Rows include `research_eligible`, `severity` (`major`|`minor`), and `build_track` (`immediate_out_of_cycle`|`daily_5pm`). Labels also cover `error` and `version_mismatch` (same consent gate; no app network upload).
+- Rows include `research_eligible`, `severity` (`major`|`minor`), and `build_track` (`immediate_out_of_cycle`|`daily_5pm`). The `daily_5pm` token is legacy naming; the schedule is **2 PM Pacific**. Labels also cover `error` and `version_mismatch` (same consent gate; no app network upload).
 - `--export-miss-telemetry` exports only research-eligible pending rows.
 - `--process-feedback` ingests those rows for version-sync / error proposals / miss research; local-mirror mismatch requires owner confirmation before ship.
 - `--analyze-miss-telemetry` runs optional xAI API analysis on those approved pending rows (advisory; viability still required before build/auto-merge).
