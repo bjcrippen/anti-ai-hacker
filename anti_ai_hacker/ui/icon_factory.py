@@ -37,10 +37,11 @@ def _packaged_png() -> Path | None:
 
 def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     """
-    High-clarity teal shield for small tray sizes (16/32).
+    High-clarity tray glyph for 16/32: shield + two face circles.
 
-    Omits caption, dual nodes, and fine circuit detail that smear when
-    downscaled. Fill matches Status theme accent ``#0f766e``.
+    Keeps warm (left) / cool (right) face identity as solid colored circles
+    so the AI-vs-AI pairing stays recognizable at small scale. Omits caption
+    and fine circuit detail. Shield fill matches Status accent ``#0f766e``.
     """
     from PIL import Image, ImageDraw
 
@@ -65,7 +66,27 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     fill = (110, 120, 125, 255) if grayed else (15, 118, 110, 255)  # #0f766e
     outline = (200, 200, 200, 255) if grayed else (236, 253, 245, 255)  # #ecfdf5
     draw.polygon(shield, fill=fill, outline=outline)
-    # Single vertical barrier — readable at 16px.
+
+    # Face nodes — warm left / cool right (same pairing as brand art).
+    # Radius stays large enough that color reads at 16px.
+    face_r = max(2, size // 5)
+    face_y = top + int((bottom - top) * 0.42)
+    left_cx = cx - max(face_r + 1, size // 4)
+    right_cx = cx + max(face_r + 1, size // 4)
+    warm = (140, 140, 140, 255) if grayed else (210, 140, 60, 255)
+    cool = (150, 150, 150, 255) if grayed else (70, 160, 190, 255)
+    draw.ellipse(
+        [left_cx - face_r, face_y - face_r, left_cx + face_r, face_y + face_r],
+        fill=warm,
+        outline=outline,
+    )
+    draw.ellipse(
+        [right_cx - face_r, face_y - face_r, right_cx + face_r, face_y + face_r],
+        fill=cool,
+        outline=outline,
+    )
+
+    # Vertical barrier between faces.
     line_w = max(1, size // 12)
     draw.line(
         [(cx, top + max(2, size // 8)), (cx, bottom - max(2, size // 8))],
