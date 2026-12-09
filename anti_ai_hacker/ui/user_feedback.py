@@ -97,3 +97,43 @@ def show_error(title: str, message: str, *, parent=None) -> None:
 
 def show_warning(title: str, message: str, *, parent=None) -> None:
     show_outcome(title, message, kind="warning", parent=parent)
+
+
+def ask_yes_no(
+    title: str,
+    message: str,
+    *,
+    parent=None,
+    default_no: bool = True,
+) -> bool:
+    """
+    Blocking Yes/No prompt for tray / background threads.
+
+    ``default_no=True`` (the default) makes Enter / keyboard activate **No**,
+    so tray Enter storms after Status Close cannot accidentally confirm Exit.
+    """
+    try:
+        from tkinter import messagebox
+    except Exception:  # noqa: BLE001
+        return False
+
+    owns_root = parent is None
+    root = parent
+    if owns_root:
+        try:
+            root = tk_dialog_root()
+        except Exception:  # noqa: BLE001
+            root = None
+            owns_root = False
+    try:
+        default = messagebox.NO if default_no else messagebox.YES
+        return bool(
+            messagebox.askyesno(title, message, parent=root, default=default)
+        )
+    except Exception:  # noqa: BLE001
+        return False
+    finally:
+        if owns_root and root is not None:
+            from anti_ai_hacker.ui.window_close import safe_destroy
+
+            safe_destroy(root, quit_mainloop=True)

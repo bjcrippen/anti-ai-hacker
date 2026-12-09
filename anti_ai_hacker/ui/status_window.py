@@ -433,6 +433,9 @@ class StatusWindow:
         try:
             root = self.root
             if root is None:
+                # Idempotent close with no live window — clear the flag so a
+                # later Open Status is not permanently blocked.
+                self._closing = False
                 return
             # Clear before destroy so _tick / refresh cannot resurrect work.
             self.root = None

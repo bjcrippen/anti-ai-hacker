@@ -10,7 +10,8 @@ Active menu
 - Check for updates now
 - Live Threat Monitor (default ON)
 - Start on Login (default OFF)
-- Exit
+- Exit (confirms; keyboard Enter defaults to No so Close-under-tray-load
+  cannot silently quit)
 
 Research + rules auto-update bots, and GitHub exe update checks, run in the
 background whenever the tray is active (no enable toggles). **Check for updates
@@ -92,7 +93,7 @@ from anti_ai_hacker.ui.update_shutdown import (
     snapshot_status_store,
     save_pre_update_state,
 )
-from anti_ai_hacker.ui.user_feedback import show_error, show_info
+from anti_ai_hacker.ui.user_feedback import ask_yes_no, show_error, show_info
 
 
 class TrayApplication:
@@ -138,6 +139,10 @@ class TrayApplication:
         self._icon: Any = None
         self._pending_restart = False
         self._shutting_down = False
+        # Interactive Exit must confirm (default No) so Win+B / Apps+Enter
+        # storms during Status Close cannot silently quit the tray process.
+        self._exit_force = False
+        self._exit_prompt_busy = False
         self._containment_stop = threading.Event()
         self._containment_thread: threading.Thread | None = None
         self._access_stop = threading.Event()
@@ -423,6 +428,8 @@ class TrayApplication:
             save_pre_update_state(snapshot_status_store(self.store))
         except Exception:  # noqa: BLE001
             pass
+        # Forced: skip interactive Exit confirm (updater / newer-instance).
+        self._exit_force = True
         self._on_exit(self._icon)
 
     def _on_open_status(self, _icon: Any = None, _item: Any = None) -> None:
@@ -597,6 +604,55 @@ class TrayApplication:
             show_error("Anti AI Hacker — Start on Login", fail)
 
     def _on_exit(self, icon: Any = None, _item: Any = None) -> None:
+        """
+        Quit the tray.
+
+        Interactive menu Exit asks for confirmation with **No** as the default
+        so concurrent tray Enter / Apps+Enter load (PC red-team Close-under-load)
+        cancels instead of killing the process. External shutdown and update
+        paths set ``_exit_force`` to skip the prompt.
+        """
+        if self._shutting_down:
+            return
+        if self._exit_force:
+            self._perform_exit(icon)
+            return
+        if self._exit_prompt_busy:
+            return
+        self._exit_prompt_busy = True
+        # Keep the pystray message pump free — same pattern as Live / Login.
+        threading.Thread(
+            target=self._exit_confirm_worker,
+            args=(icon,),
+            name="aah-exit-confirm",
+            daemon=True,
+        ).start()
+
+    def _exit_confirm_worker(self, icon: Any = None) -> None:
+        try:
+            confirmed = ask_yes_no(
+                "Anti AI Hacker — Exit",
+                "Exit Anti AI Hacker and stop the tray?\n\n"
+                "Choose No (default) to keep protection running.",
+                default_no=True,
+            )
+            if not confirmed:
+                self.store.add_event(
+                    "info",
+                    "Exit cancelled — tray still running "
+                    "(Enter/keyboard defaults to No)",
+                )
+                return
+            self._perform_exit(icon)
+        except Exception as exc:  # noqa: BLE001
+            # Fail closed for accidental quit: keep process up on prompt errors.
+            self.store.add_event("error", f"Exit confirm failed (tray kept up): {exc}")
+        finally:
+            self._exit_prompt_busy = False
+
+    def _perform_exit(self, icon: Any = None) -> None:
+        if self._shutting_down:
+            return
         # Close Status first so its mainloop exits before we join workers.
         try:
             self.status_window.close()
@@ -604,9 +660,15 @@ class TrayApplication:
             pass
         self.shutdown()
         if icon is not None:
-            icon.stop()
+            try:
+                icon.stop()
+            except Exception:  # noqa: BLE001
+                pass
         elif self._icon is not None:
-            self._icon.stop()
+            try:
+                self._icon.stop()
+            except Exception:  # noqa: BLE001
+                pass
 
     def _safe_eval(self) -> None:
         try:
