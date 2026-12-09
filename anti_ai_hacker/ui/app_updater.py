@@ -206,18 +206,64 @@ def fetch_newest_asset(flavor: str | None = None) -> ReleaseAsset | None:
     return best
 
 
+def _record_updater_error(detail: str, *, source: str = "app_updater") -> None:
+    """Local error telemetry only — respects install consent; no network send."""
+    try:
+        from anti_ai_hacker.ui.miss_telemetry import record_error_telemetry
+
+        record_error_telemetry(
+            detail=detail,
+            source=source,
+            event_kind="updater_error",
+            category="error",
+            extras={"component": "app_updater"},
+        )
+    except Exception:  # noqa: BLE001 — telemetry must never break updates
+        pass
+
+
+def _record_authority_mismatch(asset: ReleaseAsset, decision: AuthorityDecision) -> None:
+    """Local version-mismatch row when GitHub asset ≠ local mirror authority."""
+    try:
+        from anti_ai_hacker.ui.miss_telemetry import record_version_mismatch
+
+        record_version_mismatch(
+            detail=(
+                f"Local mirror vs GitHub asset mismatch for {asset.name}@{asset.tag}: "
+                f"{decision.reason}"
+            ),
+            expected=decision.local_tag or f"v{__version__}",
+            actual=asset.tag,
+            source="local_mirror_authority",
+            notes="Surfaced for owner confirmation before remote apply.",
+            extras={
+                "remote_tag": asset.tag,
+                "remote_name": asset.name,
+                "remote_digest": asset.digest,
+                "remote_size": asset.size,
+                "matches_local": decision.matches_local,
+                "requires_explicit_approval": decision.requires_explicit_approval,
+            },
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def check_for_update(flavor: str | None = None) -> UpdateCheckResult:
     flavor = flavor or build_flavor()
     try:
         asset = fetch_newest_asset(flavor)
     except urllib.error.HTTPError as exc:
-        return UpdateCheckResult(
-            ok=False,
-            message=f"GitHub release check failed ({exc.code}). "
-            "Private repos need ANTI_AI_HACKER_GH_TOKEN.",
+        msg = (
+            f"GitHub release check failed ({exc.code}). "
+            "Private repos need ANTI_AI_HACKER_GH_TOKEN."
         )
+        _record_updater_error(msg)
+        return UpdateCheckResult(ok=False, message=msg)
     except Exception as exc:  # noqa: BLE001
-        return UpdateCheckResult(ok=False, message=f"Update check failed: {exc}")
+        msg = f"Update check failed: {exc}"
+        _record_updater_error(msg)
+        return UpdateCheckResult(ok=False, message=msg)
 
     save_update_state(last_check_epoch=time.time())
     if asset is None:
@@ -236,6 +282,20 @@ def check_for_update(flavor: str | None = None) -> UpdateCheckResult:
             asset=asset,
             message=f"Up to date (local v{__version__}, remote {asset.tag}).",
         )
+    # Newer remote: if local authority already knows this asset name and
+    # disagrees, log a version_mismatch for the feedback loop (consent-gated).
+    try:
+        preliminary = authority_allows_remote_apply(
+            remote_tag=asset.tag,
+            remote_name=asset.name,
+            remote_digest=asset.digest,
+            remote_size=asset.size,
+            user_approved=False,
+        )
+        if not preliminary.matches_local:
+            _record_authority_mismatch(asset, preliminary)
+    except Exception:  # noqa: BLE001
+        pass
     return UpdateCheckResult(
         ok=True,
         newer=True,

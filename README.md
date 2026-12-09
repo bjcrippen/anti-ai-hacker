@@ -20,7 +20,8 @@ Live Threat Monitor (host signals → status UI; containment only with user conf
 | `anti_ai_hacker/improvement/` | Writes suggested diffs and rule snippets under `proposals/` for review |
 | `anti_ai_hacker/ui/live_monitor.py` | Background LIVE host-signal watcher (processes / sensitive dirs / AI ports) |
 | `anti_ai_hacker/ui/containment*.py` | Permission-gated quarantine / delete for installed-payload candidates |
-| `anti_ai_hacker/ui/miss_telemetry.py` | User-labeled miss/FP/FN → local JSONL for research handoff (not phone-home) |
+| `anti_ai_hacker/ui/miss_telemetry.py` | User-labeled miss/FP/FN + local error/version-mismatch → JSONL for research/feedback handoff (not phone-home) |
+| `anti_ai_hacker/bots/feedback_loop.py` | Ingest approved rows → version sync / error proposals; local-mirror gate before ship |
 | `anti_ai_hacker/cli.py` | Main loop entry point |
 
 Shared types live in `anti_ai_hacker/models.py`.

@@ -15,7 +15,7 @@ DAY_SECONDS = 24 * 60 * 60
 
 
 class BotScheduler:
-    """Background 24h loop — research + update always on."""
+    """Background 24h loop — research + update + feedback ingest always on."""
 
     def __init__(self, interval_sec: float = DAY_SECONDS) -> None:
         self.interval_sec = interval_sec
@@ -23,6 +23,7 @@ class BotScheduler:
         self._thread: threading.Thread | None = None
         self.last_research: dict | None = None
         self.last_update: list | None = None
+        self.last_feedback: dict | None = None
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -42,6 +43,11 @@ class BotScheduler:
         self.last_research = run_research_once()
         # Chains off research log (pending new_pattern_added rows).
         self.last_update = run_update_once()
+        # Consented miss/error/version-mismatch → classify / version sync plans.
+        # Never phones home; local-mirror gate blocks auto-ship on divergence.
+        from anti_ai_hacker.bots.feedback_loop import process_pending_feedback
+
+        self.last_feedback = process_pending_feedback(apply_version_sync=False)
 
     def _loop(self) -> None:
         # Run once shortly after start, then every interval.

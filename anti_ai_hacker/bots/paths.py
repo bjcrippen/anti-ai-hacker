@@ -31,14 +31,20 @@ def update_log_path() -> Path:
 
 def miss_telemetry_path() -> Path:
     """
-    Append-only JSONL of LiveThreatMonitor miss / FP / FN reports.
+    Append-only JSONL of miss / FP / FN / error / version-mismatch reports.
 
-    Research intake uses rows with ``research_eligible: true`` (install-time
-    consent approved) and ``processed_by_research: false``. Deny consent keeps
-    local logs only and does not block product use. Major → out-of-cycle PR;
-    minor → daily 5 PM Pacific — auto-merge after viability when consented.
+    Research + feedback intake uses rows with ``research_eligible: true``
+    (install-time consent approved) and ``processed_by_research: false``.
+    Deny consent keeps local logs only and does not block product use.
+    Major → out-of-cycle PR; minor → daily 2 PM Pacific — auto-merge after
+    viability when consented. App never network-uploads these rows.
     """
     return logs_dir() / "miss_telemetry.jsonl"
+
+
+def feedback_actions_path() -> Path:
+    """Append-only JSONL of feedback-loop actions (ingest → classify → plan)."""
+    return logs_dir() / "feedback_actions.jsonl"
 
 
 def toggles_path() -> Path:
