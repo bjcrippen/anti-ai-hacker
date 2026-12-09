@@ -39,9 +39,10 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     """
     High-clarity tray glyph for 16/32: shield + two face circles.
 
-    Keeps warm (left) / cool (right) face identity as solid colored circles
-    so the AI-vs-AI pairing stays recognizable at small scale. Omits caption
-    and fine circuit detail. Shield fill matches Status accent ``#0f766e``.
+    Keeps warm (left) / cool (right) face cues as smaller, muted circles so
+    the AI-vs-AI pairing stays recognizable at 16/32 without dominating the
+    shield. Omits caption and fine circuit detail. Shield fill matches Status
+    accent ``#0f766e``.
     """
     from PIL import Image, ImageDraw
 
@@ -67,23 +68,22 @@ def create_tray_glyph(size: int = 32, *, grayed: bool = False):
     outline = (200, 200, 200, 255) if grayed else (236, 253, 245, 255)  # #ecfdf5
     draw.polygon(shield, fill=fill, outline=outline)
 
-    # Face nodes — warm left / cool right (same pairing as brand art).
-    # Radius stays large enough that color reads at 16px.
-    face_r = max(2, size // 5)
+    # Face nodes — warm left / cool right, muted toward the teal shield so
+    # they cue identity without dominating at 16/32. No bright face outline.
+    face_r = max(2, size // 7)
     face_y = top + int((bottom - top) * 0.42)
     left_cx = cx - max(face_r + 1, size // 4)
     right_cx = cx + max(face_r + 1, size // 4)
-    warm = (140, 140, 140, 255) if grayed else (210, 140, 60, 255)
-    cool = (150, 150, 150, 255) if grayed else (70, 160, 190, 255)
+    # Soft amber / soft blue-teal (lower chroma than brand art).
+    warm = (125, 125, 125, 255) if grayed else (130, 125, 95, 255)
+    cool = (135, 135, 135, 255) if grayed else (55, 130, 140, 255)
     draw.ellipse(
         [left_cx - face_r, face_y - face_r, left_cx + face_r, face_y + face_r],
         fill=warm,
-        outline=outline,
     )
     draw.ellipse(
         [right_cx - face_r, face_y - face_r, right_cx + face_r, face_y + face_r],
         fill=cool,
-        outline=outline,
     )
 
     # Vertical barrier between faces.
