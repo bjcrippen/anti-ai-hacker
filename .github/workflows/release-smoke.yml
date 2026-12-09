@@ -1,0 +1,98 @@
+# Release smoke-test bot (AAHP-75).
+# Demo track always; Personal track only on workflow_dispatch with include_personal.
+name: Release smoke
+
+on:
+  pull_request:
+    paths:
+      - "anti_ai_hacker/**"
+      - "packaging/windows/**"
+      - "requirements-windows.txt"
+      - "pyproject.toml"
+      - "docs/RELEASE_NOTES.md"
+      - "tests/test_release_smoke.py"
+      - "tests/test_version_sync.py"
+      - "tests/test_build_version.py"
+      - "tests/test_update_shutdown.py"
+      - "tests/test_containment.py"
+      - "tests/test_user_feedback.py"
+      - "tests/test_demo_ui.py"
+      - "tools/release_smoke.py"
+      - "tools/check_version_sync.py"
+      - ".github/workflows/release-smoke.yml"
+      - ".github/workflows/build-windows-exe.yml"
+      - ".github/workflows/build-windows-personal.yml"
+  push:
+    branches: [main]
+    paths:
+      - "anti_ai_hacker/**"
+      - "packaging/windows/**"
+      - "requirements-windows.txt"
+      - "pyproject.toml"
+      - "docs/RELEASE_NOTES.md"
+      - "tests/test_release_smoke.py"
+      - "tests/test_version_sync.py"
+      - "tests/test_build_version.py"
+      - "tests/test_update_shutdown.py"
+      - "tests/test_containment.py"
+      - "tests/test_user_feedback.py"
+      - "tests/test_demo_ui.py"
+      - "tools/release_smoke.py"
+      - "tools/check_version_sync.py"
+      - ".github/workflows/release-smoke.yml"
+      - ".github/workflows/build-windows-exe.yml"
+      - ".github/workflows/build-windows-personal.yml"
+  workflow_dispatch:
+    inputs:
+      include_personal:
+        description: "Also smoke the on-demand Personal track"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-demo:
+    name: Demo release smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest + Tk
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-tk
+          python -m pip install -q pytest
+
+      - name: Run Demo release smoke
+        run: PYTHONPATH=. python -m tools.release_smoke --track demo
+
+  smoke-personal:
+    name: Personal release smoke (on-demand)
+    if: github.event_name == 'workflow_dispatch' && inputs.include_personal
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest + Tk
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-tk
+          python -m pip install -q pytest
+
+      - name: Run Personal release smoke
+        run: PYTHONPATH=. python -m tools.release_smoke --personal
