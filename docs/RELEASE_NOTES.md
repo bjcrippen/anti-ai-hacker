@@ -1,5 +1,39 @@
 # Release notes
 
+## 0.1.23 — Bundled tip demo (designer UI face)
+
+**Reason for this update:** cut one clean public Windows demo EXE from main tip
+so installs show the designer UI train as the visible face, and ship
+Status theme (#44), tray Concept A+B+DAI (#47), single-instance lock (#68),
+and Status open race / dual-Tk crash fix (#70).
+
+### Designer UI as the release face
+
+- Status theme tokens in `anti_ai_hacker/ui/theme.py` (#44) + themed Get Help /
+  expired-trial dialogs (#45).
+- Tray glyph via `anti_ai_hacker/ui/icon_factory.py` `create_tray_glyph`:
+  Concept A soft glow + Concept B warm/cool visors, crisp ``DAI``, **no eyes**
+  (#47 refined preview tray).
+- Demo packaging datas (verified on tip; no packaging fix):
+  `packaging/windows/defended-by-ai-icon.png`,
+  `packaging/windows/tray-icon.png`,
+  `packaging/windows/AntiAIHacker.ico`
+  in `packaging/windows/anti_ai_hacker_demo.spec`, with hiddenimports
+  `anti_ai_hacker.ui.theme`, `anti_ai_hacker.ui.icon_factory`,
+  `anti_ai_hacker.ui.status_view`, `anti_ai_hacker.ui.support_dialog`.
+- Fresh `AntiAIHacker-Demo.exe` so DisplayVersion / Status about read **0.1.23**.
+
+### Tip since 0.1.22
+
+- Global newest-wins single-instance lock (#68): one tray total; newer version
+  gracefully evicts older before holding the lock.
+- StatusWindow.open race / dual-Tk `tcl86t` crash fix (#70): concurrent Open
+  Status lifts the existing root instead of creating a second Tk.
+- Synthetic live-signature sim-attack harness + AAH-targeted coverage expand
+  (#66 / #67) for the lab loop (not personal EXE).
+
+- Packaging DisplayVersion / `__version__`: **0.1.23**.
+
 ## 0.1.22 — Daily 2 PM prior-queue signature pack
 
 **Reason for this update:** land remaining high-value Dec 8–9 prior-queue
