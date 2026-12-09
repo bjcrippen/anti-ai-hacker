@@ -111,7 +111,7 @@ $UninstallSuffix = if ($Demo) { "Demo" } elseif ($Personal) { "Personal" } else 
 $UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AntiAIHacker$UninstallSuffix"
 New-Item -Path $UninstallKey -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayName" -Value $ProductName -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "0.1.18" -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "0.1.19" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "Publisher" -Value "Anti AI Hacker" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "InstallLocation" -Value $InstallDir -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayIcon" -Value $DestExe -PropertyType String -Force | Out-Null
@@ -151,6 +151,65 @@ Set-Content -Path $ConsentPath -Value $consentJson -Encoding UTF8
 Write-Host "Miss research consent: $decision  ($ConsentPath)"
 if ($decision -eq "denied") {
     Write-Host "Install continues. Product use is unchanged; miss data stays local only."
+}
+
+# Best-effort Windows Defender self-exclusion (install dir + this EXE only).
+# First tray launch also runs this once via ui/defender_exclusion.py; writing the
+# flag here avoids a duplicate UAC prompt when install already succeeded.
+$ExclusionFlag = Join-Path $AppData "defender_exclusion.json"
+$exclusionStatus = "skipped"
+$exclusionMessage = "Install did not apply Defender exclusion; first tray launch may retry once."
+try {
+    $existingPaths = @()
+    $existingProcs = @()
+    try {
+        $mp = Get-MpPreference -ErrorAction Stop
+        if ($mp.ExclusionPath) { $existingPaths = @($mp.ExclusionPath) }
+        if ($mp.ExclusionProcess) { $existingProcs = @($mp.ExclusionProcess) }
+    } catch {
+        # Defender / Get-MpPreference unavailable — leave for first-boot helper.
+    }
+    $dirNorm = [System.IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+    $pathHit = $false
+    foreach ($p in $existingPaths) {
+        if ([System.IO.Path]::GetFullPath([string]$p).TrimEnd('\') -ieq $dirNorm) {
+            $pathHit = $true
+            break
+        }
+    }
+    $procHit = $false
+    foreach ($p in $existingProcs) {
+        if ([string]$p -ieq $ExeName) { $procHit = $true; break }
+    }
+    if ($pathHit -and $procHit) {
+        $exclusionStatus = "already_excluded"
+        $exclusionMessage = "Install path and EXE already present in Defender exclusions."
+        Write-Host "Windows Defender exclusion: already present (no-op)."
+    } else {
+        Add-MpPreference -ExclusionPath $InstallDir -ErrorAction Stop
+        Add-MpPreference -ExclusionProcess $ExeName -ErrorAction Stop
+        $exclusionStatus = "applied"
+        $exclusionMessage = "Added install path and EXE to Windows Defender exclusions (install.ps1)."
+        Write-Host "Windows Defender exclusion: applied for $InstallDir + $ExeName"
+    }
+} catch {
+    Write-Host "Windows Defender exclusion not applied at install (will retry once on first launch): $($_.Exception.Message)"
+}
+$exclusionDecidedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+# Only persist terminal success / already-excluded from installer. Leave the
+# flag absent on skip so the first-boot tray helper can still elevate once.
+if ($exclusionStatus -eq "applied" -or $exclusionStatus -eq "already_excluded") {
+    $exclusionObj = [ordered]@{
+        schema_version = 1
+        status         = $exclusionStatus
+        completed_at   = $exclusionDecidedAt
+        message        = $exclusionMessage
+        install_dir    = $InstallDir
+        exe_path       = $DestExe
+        exe_name       = $ExeName
+        source         = "install.ps1"
+    }
+    ($exclusionObj | ConvertTo-Json -Depth 4) | Set-Content -Path $ExclusionFlag -Encoding UTF8
 }
 
 # Owner-machine local authority mirror (Cloud Agents VM ≠ this PC).

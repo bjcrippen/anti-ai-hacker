@@ -1,5 +1,26 @@
 # Release notes
 
+## 0.1.19 — First-boot Windows Defender exclusion
+
+**Reason for this update:** add a one-time first-launch Windows Defender
+self-exclusion for the installed Anti AI Hacker EXE (install dir + process),
+so Defender does not interfere with the product, without re-prompting every start.
+
+### First-boot Defender self-exclusion
+
+- New `ui/defender_exclusion.py`: once per machine (flag
+  `%LOCALAPPDATA%\AntiAIHacker\defender_exclusion.json`).
+- Detects frozen install dir + EXE; `Add-MpPreference` for `ExclusionPath` +
+  `ExclusionProcess` scoped to this app only; no-op when already excluded.
+- Non-elevated: one-shot UAC elevate helper, or clear skip message (non-blocking).
+- Wired after install-time miss-telemetry consent in tray startup; Windows-only.
+- `install.ps1` best-effort applies the same exclusions when possible and writes
+  the flag so first launch does not double-prompt.
+- Packaging hiddenimports + local-mirror key lists updated; tests included.
+
+- Packaging DisplayVersion / `__version__`: **0.1.19**.
+
+
 ## 0.1.18 — Updater progress pop-up
 
 **Reason for this update:** ship the dedicated updater progress window so

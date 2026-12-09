@@ -75,7 +75,7 @@ if (Test-Path $RepoSnap) {
 
 $headers = @{
     "Accept"               = "application/vnd.github+json"
-    "User-Agent"           = "AntiAIHacker-LocalMirror-PS/0.1.18"
+    "User-Agent"           = "AntiAIHacker-LocalMirror-PS/0.1.19"
     "X-GitHub-Api-Version" = "2022-11-28"
 }
 $token = $env:ANTI_AI_HACKER_GH_TOKEN
@@ -113,6 +113,7 @@ $track = @(
     "anti_ai_hacker/defender/detectors.py",
     "anti_ai_hacker/ui/app_updater.py",
     "anti_ai_hacker/ui/update_progress.py",
+    "anti_ai_hacker/ui/defender_exclusion.py",
     "anti_ai_hacker/ui/local_mirror.py",
     "anti_ai_hacker/ui/live_signatures.py",
     "anti_ai_hacker/ui/update_shutdown.py",
