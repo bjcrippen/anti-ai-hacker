@@ -1,5 +1,11 @@
 # Release notes
 
+## Unreleased — Containment labeled action chooser
+
+- Threat containment step-1 UI uses labeled **Quarantine** / **Delete** /
+  **Ignore** buttons instead of Yes/No/Cancel (so No cannot mean Delete).
+  Dedicated quarantine/delete confirms unchanged.
+
 ## Unreleased — Disclaimer accuracy (usability)
 
 - Align Status / install / consent / demo copy with shipped features: live
