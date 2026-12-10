@@ -71,6 +71,7 @@ class StatusWindow:
         self._detail_mode: StatusDetailMode = DEFAULT_DETAIL_MODE
         self._misses_slips_expanded = DEFAULT_MISSES_SLIPS_EXPANDED
         self._body: ttk.Frame | None = None
+        self._header: ttk.Frame | None = None
         self._about: tk.Widget | None = None
         self._mid: ttk.Panedwindow | None = None
         self._report: ttk.Frame | None = None
@@ -176,8 +177,10 @@ class StatusWindow:
         self._body = body
 
         # Version badge — top-right (demo: vX.Y.Z-demo-windows; packaging: vX.Y.Z).
+        # Demo banner packs above this header when demo_mode is true.
         header = ttk.Frame(body)
         header.pack(fill=tk.X, pady=(0, section))
+        self._header = header
         ttk.Label(header, text="Anti AI Hacker", style="Brand.TLabel").pack(
             side=tk.LEFT, anchor=tk.NW
         )
@@ -201,7 +204,8 @@ class StatusWindow:
                 justify=tk.LEFT,
             )
             style_banner(banner, kind="demo")
-            banner.pack(fill=tk.X, pady=(0, section))
+            # Top of Status body — above brand/version header.
+            banner.pack(fill=tk.X, pady=(0, section), before=header)
             self._about = banner
         else:
             about = tk.Label(
@@ -336,6 +340,7 @@ class StatusWindow:
         self.root = None
         self._closing = False
         self._body = None
+        self._header = None
         self._about = None
         self._mid = None
         self._report = None
@@ -407,7 +412,16 @@ class StatusWindow:
             return
         section = SPACING["section"]
         if self._about is not None and self._about.winfo_manager() == "":
-            self._about.pack(fill=tk.X, pady=(0, section), before=self.summary)
+            # Demo banner stays above the brand/version header; info about stays
+            # under the header (before summary).
+            if self.demo_mode and self._header is not None:
+                self._about.pack(
+                    fill=tk.X, pady=(0, section), before=self._header
+                )
+            else:
+                self._about.pack(
+                    fill=tk.X, pady=(0, section), before=self.summary
+                )
         if self._mid is not None and self._mid.winfo_manager() == "":
             self._mid.pack(fill=tk.BOTH, expand=True, after=self.summary)
         if self._report is not None and self._report.winfo_manager() == "":
