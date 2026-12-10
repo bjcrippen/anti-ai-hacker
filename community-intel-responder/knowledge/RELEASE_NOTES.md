@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.25 — Status Misses/slips collapse + pinned bar
+
+**Reason for this update:** Status usability #75 after 0.1.24 — Misses and
+slips chevron collapse (default collapsed), pinned bottom action bar, fuller
+slate+teal theme tokens on Status chrome.
+
+- Packaging DisplayVersion / `__version__`: **0.1.25**.
+
 ## 0.1.24 — Mission + tip visuals / hardening
 
 **Purpose:** Main attempt is to identify AI hacking threats, send them to my AI
