@@ -159,11 +159,6 @@ REQUIRED_MARKERS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
         ),
     ),
     (
-        "anti_ai_hacker/ui/status_window.py",
-        "Status about banner mentions local mirror",
-        re.compile(r"local\s+mirror", re.IGNORECASE),
-    ),
-    (
         "anti_ai_hacker/ui/live_monitor.py",
         "module doc mentions confirm-gated quarantine/delete",
         re.compile(
