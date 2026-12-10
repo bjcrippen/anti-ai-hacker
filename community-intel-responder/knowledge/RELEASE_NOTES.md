@@ -1,5 +1,24 @@
 # Release notes
 
+## 0.1.24 — Mission + tip visuals / hardening
+
+**Purpose:** Main attempt is to identify AI hacking threats, send them to my AI
+team to address, solve, and update.
+
+Wider adoption means more people running the software, which gives the AI more
+real-world threat data — and that strengthens protections for everyone.
+
+**Reason for this update:** Publish 0.1.24 after 0.1.23 (#69). Ships refined
+UI, new icons (Status theme #44 + tray Concept A/B+DAI), Status second-screen
+(#72), Close-under-tray-load / accidental Exit fix (#74), and red-team
+hardening from #73.
+
+- Datas: `packaging/windows/defended-by-ai-icon.png`,
+  `packaging/windows/tray-icon.png`, `packaging/windows/AntiAIHacker.ico`;
+  modules `theme.py` + `icon_factory.py`.
+- Version pins; based on `main` after #69 + #70/#72/#73/#74.
+- Packaging DisplayVersion / `__version__`: **0.1.24**.
+
 ## 0.1.23 — Bundled tip demo (designer UI face)
 
 **Reason for this update:** one clean public demo EXE from tip with designer UI
