@@ -1,5 +1,24 @@
 # Release notes
 
+## 0.1.25 — Status Misses/slips collapse + pinned bar
+
+**Reason for this update:** Ship Status usability from #75 on tip after
+**0.1.24**: collapsible Misses and slips, pinned action bar, fuller slate+teal
+theme tokens.
+
+### Status window (#75)
+
+- **Misses and slips** section uses a triangle chevron (`▶` / `▼`); **collapsed
+  by default** to save vertical space in small windows.
+- Bottom button bar (Refresh / Get Help / Compact) is **pinned** with
+  `pack(side=BOTTOM)` so it stays visible when content expands or the window
+  is short; a themed separator sits above the bar.
+- Slate+teal theme (#44 tokens) extended to SectionToggle, ActionBar,
+  scrollbar, separator, Labelframe borders, and surface secondary buttons;
+  Accent Refresh and list selection remain `#0f766e`.
+
+- Packaging DisplayVersion / `__version__`: **0.1.25**.
+
 ## 0.1.24 — Mission + tip visuals / hardening
 
 **Purpose:** Main attempt is to identify AI hacking threats, send them to my AI

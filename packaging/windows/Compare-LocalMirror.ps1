@@ -75,7 +75,7 @@ if (Test-Path $RepoSnap) {
 
 $headers = @{
     "Accept"               = "application/vnd.github+json"
-    "User-Agent"           = "AntiAIHacker-LocalMirror-PS/0.1.24"
+    "User-Agent"           = "AntiAIHacker-LocalMirror-PS/0.1.25"
     "X-GitHub-Api-Version" = "2022-11-28"
 }
 $token = $env:ANTI_AI_HACKER_GH_TOKEN
