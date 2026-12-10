@@ -5,6 +5,9 @@
 **Purpose:** Main attempt is to identify AI hacking threats, send it to my AI
 team to address, solve, and update.
 
+More people that actually run the software, the more data can be collected by
+the AI, and then more security can be shared amongst the world.
+
 **Reason for this update:** unpublished **0.1.24** draft after bundled
 **0.1.23** (#69). Stages tip contents already on `main`: refined UI/theme,
 new icons, Status second-screen (#72), Close-under-heavy-tray-load /
