@@ -445,3 +445,48 @@ def test_apply_update_refuses_corrupt_before_restart(
     monkeypatch.setattr(au, "current_exe_path", lambda: tmp_path / "running.exe")
     with pytest.raises(ValueError, match="PE"):
         au.apply_update_and_restart(staged, prepare=False)
+
+
+def test_apply_update_arms_helper_before_shutdown_hook(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Copy helper must be Popened before tray shutdown_hook (icon.stop/exit)."""
+    from anti_ai_hacker.ui import app_updater as au
+
+    staged = tmp_path / "AntiAIHacker-Demo.exe"
+    staged.write_bytes(b"MZ" + b"\0" * 20)
+    target = tmp_path / "running.exe"
+    order: list[str] = []
+    prepare_kwargs: dict[str, object] = {}
+
+    monkeypatch.setattr(au, "current_exe_path", lambda: target)
+    monkeypatch.setattr(au, "app_data_dir", lambda: tmp_path)
+
+    def fake_prepare(**kwargs):
+        prepare_kwargs.update(kwargs)
+        order.append("prepare")
+        return {"ok": True}
+
+    def fake_popen(*_args, **_kwargs):
+        bat = tmp_path / "updates" / "_apply_update.cmd"
+        assert bat.is_file(), "helper script must exist before Popen"
+        order.append("popen")
+        return MagicMock()
+
+    monkeypatch.setattr(au, "prepare_for_update_install", fake_prepare)
+    monkeypatch.setattr(au.subprocess, "Popen", fake_popen)
+
+    def hook() -> None:
+        order.append("shutdown_hook")
+
+    result = au.apply_update_and_restart(
+        staged, shutdown_hook=hook, prepare=True
+    )
+    assert result == {"ok": True}
+    assert prepare_kwargs.get("shutdown_hook") is None
+    assert order == ["prepare", "popen", "shutdown_hook"]
+
+    # prepare=False still arms helper before self-exit.
+    order.clear()
+    au.apply_update_and_restart(staged, shutdown_hook=hook, prepare=False)
+    assert order == ["popen", "shutdown_hook"]
