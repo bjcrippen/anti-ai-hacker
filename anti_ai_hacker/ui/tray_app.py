@@ -20,8 +20,8 @@ results (not only a Status log line). When a newer GitHub release asset exists,
 the tray cross-checks the local authority mirror
 (``local_mirror.authority_allows_remote_apply``) and prompts twice: first
 “There's an update… would you like to update?” (including explicit approval
-when local mirror does not match), then “Rebuild now?” — install only when
-both are Yes and only when the remote matches local or the user explicitly
+when local mirror does not match), then “Install and restart?” — install only
+when both are Yes and only when the remote matches local or the user explicitly
 approves a mismatch; No on either leaves the current build unchanged.
 
 Live Threat Monitor watches real host signals (processes / sensitive dirs /

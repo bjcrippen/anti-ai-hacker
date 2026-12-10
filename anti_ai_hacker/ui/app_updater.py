@@ -20,9 +20,9 @@ never sticky for the next run.
 **Confirm-before-update (when online):** when a newer release asset is found,
 the tray prompts twice. First dialog: update available (approve the remote,
 including explicit local-mirror override when needed). Second dialog:
-rebuild/install now (``Rebuild now?``). Install runs only when both Yes
-answers are given; Decline on either leaves the running build unchanged and
-remembers the declined tag so scheduled checks do not re-nag until a newer
+install and restart (``Install and restart?``). Install runs only when both
+Yes answers are given; Decline on either leaves the running build unchanged
+and remembers the declined tag so scheduled checks do not re-nag until a newer
 tag appears (manual “Check for updates now” still re-prompts).
 
 **Manual check visibility:** tray **Check for updates now** always surfaces a
@@ -843,7 +843,7 @@ def prompt_install_restart(
                 f"{decision.reason}\n\n"
                 f"Asset: {name}\n\n"
                 "Yes — explicitly approve this GitHub asset "
-                "(next step asks to rebuild/install).\n"
+                "(next step asks to install and restart).\n"
                 "No — keep the current build unchanged (local wins)."
             )
         else:
@@ -862,7 +862,7 @@ def prompt_install_restart(
                 + (", sha256" if result.asset and result.asset.digest else "")
                 + ")\n\n"
                 "Yes — approve this update "
-                "(next step asks to rebuild/install).\n"
+                "(next step asks to install and restart).\n"
                 "No — keep the current build unchanged."
             )
 
@@ -880,10 +880,11 @@ def prompt_rebuild_now(
     staged: Path,
 ) -> bool:
     """
-    Second Tk prompt: Rebuild now?
+    Second Tk prompt: Install and restart?
 
     Required after the update-available (or local-mirror explicit-approval)
-    Yes path. No auto-rebuild without this ask.
+    Yes path. No auto-install without this ask. (Function name kept for
+    callers/tests; user-facing copy says install/restart, not rebuild.)
     """
     try:
         from tkinter import messagebox
@@ -893,13 +894,13 @@ def prompt_rebuild_now(
     try:
         tag = result.asset.tag if result.asset else "?"
         name = result.asset.name if result.asset else staged.name
-        title = "Anti AI Hacker — Rebuild now?"
+        title = "Anti AI Hacker — Install and restart?"
         body = (
-            "Rebuild now?\n\n"
+            "Install and restart?\n\n"
             f"Install update {tag} ({name}) and restart?\n"
             "Running instances will stop first.\n\n"
-            "Yes — rebuild/install now.\n"
-            "No — keep the current build running (do not rebuild yet)."
+            "Yes — install and restart now.\n"
+            "No — keep the current build running (do not install yet)."
         )
         ok = messagebox.askyesno(title, body, parent=root)
         return bool(ok)

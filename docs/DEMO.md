@@ -87,14 +87,14 @@ update run):
 - **Online** → verify with the user before proceeding (two dialogs):
 
 1. Update available: *There's an update available … Would you like to update?*
-2. Rebuild/install now: *Rebuild now?*
+2. Install and restart: *Install and restart?*
 
 - **Online + local match** + **Yes** on both → verify download → graceful stop →
   replace exe → relaunch.
 - **Online + local mismatch / no local record** + **Yes** on the first dialog →
   counts as **explicit** approval to apply GitHub despite local authority;
-  install still waits for **Yes** on *Rebuild now?*. Prompt text warns that the
-  local mirror is authoritative.
+  install still waits for **Yes** on *Install and restart?*. Prompt text warns
+  that the local mirror is authoritative.
 - **No** on either online dialog → current build unchanged; that release tag is
   remembered so scheduled checks do not re-nag until a newer tag appears
   (manual check still re-prompts).
