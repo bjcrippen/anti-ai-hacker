@@ -111,7 +111,7 @@ $UninstallSuffix = if ($Demo) { "Demo" } elseif ($Personal) { "Personal" } else 
 $UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AntiAIHacker$UninstallSuffix"
 New-Item -Path $UninstallKey -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayName" -Value $ProductName -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "0.1.26" -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "0.1.27" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "Publisher" -Value "Anti AI Hacker" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "InstallLocation" -Value $InstallDir -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $UninstallKey -Name "DisplayIcon" -Value $DestExe -PropertyType String -Force | Out-Null

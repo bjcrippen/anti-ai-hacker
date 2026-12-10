@@ -26,6 +26,10 @@ def test_apply_update_launches_hidden_cmd() -> None:
     assert "CREATE_NO_WINDOW" in source
     assert "subprocess.Popen" in source
     assert "_apply_update.cmd" in source
+    # Copy must log + check errorlevel (not swallow with lone >nul).
+    assert "_apply_update.log" in source
+    assert "COPY_FAILED" in source
+    assert "if errorlevel 1" in source
 
 
 def test_update_shutdown_hides_tasklist_taskkill() -> None:

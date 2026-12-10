@@ -604,11 +604,21 @@ def apply_update_and_restart(
 
     bat = app_data_dir() / "updates" / "_apply_update.cmd"
     bat.parent.mkdir(parents=True, exist_ok=True)
-    # Wait for process exit, copy, relaunch.
+    # Wait for process exit, copy, relaunch. Log copy success/failure so a
+    # silent ``>nul`` cannot hide a failed placement (post-0.1.25 gap).
+    log_path = bat.parent / "_apply_update.log"
     script = f"""@echo off
+set "APPLY_LOG={log_path}"
+>>"%APPLY_LOG%" echo [%DATE% %TIME%] apply start staged="{staged}" target="{target}"
 ping 127.0.0.1 -n 4 >nul
-copy /Y "{staged}" "{target}" >nul
+copy /Y "{staged}" "{target}" >>"%APPLY_LOG%" 2>&1
+if errorlevel 1 (
+  >>"%APPLY_LOG%" echo [%DATE% %TIME%] COPY_FAILED errorlevel=%ERRORLEVEL%
+  exit /b 1
+)
+>>"%APPLY_LOG%" echo [%DATE% %TIME%] COPY_OK
 start "" "{target}"
+>>"%APPLY_LOG%" echo [%DATE% %TIME%] relaunch issued
 del "%~f0"
 """
     bat.write_text(script, encoding="utf-8")

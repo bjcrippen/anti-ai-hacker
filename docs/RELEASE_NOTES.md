@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.1.27 — Updater apply harden (post-0.1.25 / #81 follow-on)
+
+**Reason for this update:** Ship Demo EXE with updater apply-ordering (#81)
+plus copy/logging hardenings after post-publish / live update halt diagnosis
+(0.1.24→0.1.26 helper never armed; silent `copy >nul` hid placement failures).
+
+### Updater
+
+- Keep apply helper arm-before-self-exit ordering from #81.
+- `_apply_update.cmd` logs to `_apply_update.log`, checks `errorlevel` on
+  `copy`, and skips relaunch on copy failure.
+- Install progress UI no longer claims “Installing…” before the helper is
+  armed.
+
+- Packaging DisplayVersion / `__version__`: **0.1.27**.
+
 ## 0.1.26 — Status tip layout (banner / about / preview)
 
 **Reason for this update:** Ship Status tip UI after **0.1.25** (#75 already

@@ -361,16 +361,12 @@ def install_update_with_progress(
         subtitle="Closing the previous version and launching the new one…",
     )
     try:
+        # Do not claim "Installing…" before apply arms the copy helper —
+        # prepare/shutdown alone is not file placement (0.1.25/0.1.26 halt).
         progress_ui.update(
             ProgressEvent(
                 phase="install",
                 message="Preparing install — stopping older instances…",
-            )
-        )
-        progress_ui.update(
-            ProgressEvent(
-                phase="restart",
-                message="Installing and launching the new version…",
             )
         )
         result = apply(
@@ -381,7 +377,7 @@ def install_update_with_progress(
         progress_ui.update(
             ProgressEvent(
                 phase="restart",
-                message="New version launching…",
+                message="Apply helper armed — copy and relaunch in progress…",
             )
         )
         return result
