@@ -10,6 +10,7 @@ from typing import Callable
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.build_version import display_version
+from anti_ai_hacker.ui.containment_candidates import default_containment_queue
 from anti_ai_hacker.ui.display_placement import status_window_geometry
 from anti_ai_hacker.ui.miss_consent import load_miss_consent
 from anti_ai_hacker.ui.miss_telemetry import (
@@ -72,7 +73,9 @@ class StatusWindow:
         self._misses_slips_expanded = DEFAULT_MISSES_SLIPS_EXPANDED
         self._body: ttk.Frame | None = None
         self._header: ttk.Frame | None = None
+        self._demo_banner: tk.Widget | None = None
         self._about: tk.Widget | None = None
+        self._trial_banner: tk.Widget | None = None
         self._mid: ttk.Panedwindow | None = None
         self._report: ttk.Frame | None = None
         self._report_body: ttk.Frame | None = None
@@ -168,16 +171,20 @@ class StatusWindow:
         )
         self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
 
+        # Hairline above pinned bar — section gap matches preview rhythm.
         ttk.Separator(frame, orient=tk.HORIZONTAL).pack(
-            side=tk.BOTTOM, fill=tk.X, pady=(section, tight)
+            side=tk.BOTTOM, fill=tk.X, pady=(section, section)
         )
 
         body = ttk.Frame(frame)
         body.pack(fill=tk.BOTH, expand=True)
         self._body = body
 
+        banner_padx = SPACING["banner_padx"]
+        banner_pady = SPACING["banner_pady"]
+
         # Version badge — top-right (demo: vX.Y.Z-demo-windows; packaging: vX.Y.Z).
-        # Demo banner packs above this header when demo_mode is true.
+        # DEMO MODE banner (when present) packs above this header (AAHP-130).
         header = ttk.Frame(body)
         header.pack(fill=tk.X, pady=(0, section))
         self._header = header
@@ -192,50 +199,49 @@ class StatusWindow:
         ).pack(side=tk.RIGHT, anchor=tk.NE)
 
         if self.demo_mode:
-            banner = tk.Label(
+            demo_banner = tk.Label(
                 body,
                 text=(
                     "DEMO MODE — Live Threat Monitor watches host signals · "
                     "synthetic eval remains for lab scores"
                 ),
-                padx=8,
-                pady=4,
+                padx=banner_padx,
+                pady=banner_pady,
                 wraplength=580,
                 justify=tk.LEFT,
             )
-            style_banner(banner, kind="demo")
+            style_banner(demo_banner, kind="demo")
             # Top of Status body — above brand/version header.
-            banner.pack(fill=tk.X, pady=(0, section), before=header)
-            self._about = banner
-        else:
-            about = tk.Label(
-                body,
-                text=(
-                    "Live Threat Monitor (default ON) watches process, file, and "
-                    "network AI-tooling signals; may cross-ref live threat intel. "
-                    "Quarantine or delete only after your confirm. Synthetic eval "
-                    "is separate (lab scores). Miss/FP/FN are user-labeled; install "
-                    "consent gates research (deny = local only). Local mirror on "
-                    "this PC is authoritative for updates."
-                ),
-                padx=8,
-                pady=4,
-                wraplength=580,
-                justify=tk.LEFT,
-            )
-            style_banner(about, kind="info")
-            about.pack(fill=tk.X, pady=(0, section))
-            self._about = about
+            demo_banner.pack(fill=tk.X, pady=(0, section), before=header)
+            self._demo_banner = demo_banner
+
+        # Navy info banner under the header — matches approved Status preview.
+        about = tk.Label(
+            body,
+            text=(
+                "Live Threat Monitor (default ON) surfaces host signals and may "
+                "cross-ref threat intel. Installed-payload hits can offer "
+                "quarantine/delete after confirm. Synthetic eval is separate."
+            ),
+            padx=banner_padx,
+            pady=banner_pady,
+            wraplength=580,
+            justify=tk.LEFT,
+        )
+        style_banner(about, kind="info")
+        about.pack(fill=tk.X, pady=(0, section))
+        self._about = about
 
         if self.trial and self.trial.active:
             trial_banner = tk.Label(
                 body,
                 text=f"Trial: {self.trial.days_remaining} day(s) remaining",
-                padx=8,
-                pady=4,
+                padx=banner_padx,
+                pady=banner_pady,
             )
             style_banner(trial_banner, kind="trial")
             trial_banner.pack(fill=tk.X, pady=(0, section))
+            self._trial_banner = trial_banner
 
         self.summary = ttk.Label(
             body, text="Loading…", style="Summary.TLabel", justify=tk.LEFT
@@ -243,11 +249,16 @@ class StatusWindow:
         self.summary.pack(anchor=tk.W, pady=(0, section))
 
         mid = ttk.Panedwindow(body, orient=tk.HORIZONTAL)
-        mid.pack(fill=tk.BOTH, expand=True)
+        mid.pack(fill=tk.BOTH, expand=True, pady=(0, 0))
         self._mid = mid
 
-        left = ttk.Labelframe(mid, text="Blocked IPs (synthetic eval)", padding=6)
-        right = ttk.Labelframe(mid, text="Recent events (live + eval)", padding=6)
+        pane_pad = SPACING["tight"] + 2  # 6 — preview list chrome
+        left = ttk.Labelframe(
+            mid, text="Blocked IPs (synthetic eval)", padding=pane_pad
+        )
+        right = ttk.Labelframe(
+            mid, text="Recent events (live + eval)", padding=pane_pad
+        )
         mid.add(left, weight=1)
         mid.add(right, weight=2)
 
@@ -280,8 +291,8 @@ class StatusWindow:
                 "Install consent: undecided — local log only until first-run/install choice."
             )
 
-        # Misses and slips — chevron (triangle) collapse; default collapsed.
-        report = ttk.Labelframe(body, text="", padding=6)
+        # Report miss / FP / FN — chevron collapse; title matches preview.
+        report = ttk.Labelframe(body, text="", padding=pane_pad)
         report.pack(fill=tk.X, pady=(section, 0))
         self._report = report
 
@@ -301,8 +312,7 @@ class StatusWindow:
             report_body,
             text=(
                 f"{consent_line}\n"
-                "Select a live_* event, or use Report miss… for something not detected. "
-                f"Saved under: {miss_telemetry_path()}"
+                "Select a live_* event, or use Report miss… for something not detected."
             ),
             wraplength=580,
             justify=tk.LEFT,
@@ -313,12 +323,12 @@ class StatusWindow:
             report_btns,
             text="Mark false positive",
             command=lambda: self._label_selected("false_positive"),
-        ).pack(side=tk.LEFT, padx=(0, tight))
+        ).pack(side=tk.LEFT, padx=(0, btn_gap))
         ttk.Button(
             report_btns,
             text="Mark false negative",
             command=lambda: self._label_selected("false_negative"),
-        ).pack(side=tk.LEFT, padx=(0, tight))
+        ).pack(side=tk.LEFT, padx=(0, btn_gap))
         ttk.Button(
             report_btns,
             text="Report miss…",
@@ -341,7 +351,9 @@ class StatusWindow:
         self._closing = False
         self._body = None
         self._header = None
+        self._demo_banner = None
         self._about = None
+        self._trial_banner = None
         self._mid = None
         self._report = None
         self._report_body = None
@@ -388,7 +400,13 @@ class StatusWindow:
             self._detail_toggle.configure(text=detail_toggle_label(self._detail_mode))
 
         if compact:
-            for widget in (self._about, self._mid, self._report):
+            for widget in (
+                self._demo_banner,
+                self._about,
+                self._trial_banner,
+                self._mid,
+                self._report,
+            ):
                 if widget is None:
                     continue
                 try:
@@ -407,21 +425,29 @@ class StatusWindow:
                 pass
 
     def _repack_detailed_panes(self) -> None:
-        """Restore about / mid / report inside the expandable body (above pinned bar)."""
+        """Restore banners / mid / report inside the expandable body (above pinned bar)."""
         if self.root is None or self._body is None:
             return
         section = SPACING["section"]
+        # DEMO MODE strip stays at the very top of the body (above header).
+        if (
+            self._demo_banner is not None
+            and self._demo_banner.winfo_manager() == ""
+            and self._header is not None
+        ):
+            self._demo_banner.pack(
+                fill=tk.X, pady=(0, section), before=self._header
+            )
+        # Navy about under header (preview hierarchy).
         if self._about is not None and self._about.winfo_manager() == "":
-            # Demo banner stays above the brand/version header; info about stays
-            # under the header (before summary).
-            if self.demo_mode and self._header is not None:
-                self._about.pack(
-                    fill=tk.X, pady=(0, section), before=self._header
-                )
-            else:
-                self._about.pack(
-                    fill=tk.X, pady=(0, section), before=self.summary
-                )
+            self._about.pack(fill=tk.X, pady=(0, section), before=self.summary)
+        if (
+            self._trial_banner is not None
+            and self._trial_banner.winfo_manager() == ""
+        ):
+            self._trial_banner.pack(
+                fill=tk.X, pady=(0, section), before=self.summary
+            )
         if self._mid is not None and self._mid.winfo_manager() == "":
             self._mid.pack(fill=tk.BOTH, expand=True, after=self.summary)
         if self._report is not None and self._report.winfo_manager() == "":
@@ -746,12 +772,17 @@ class StatusWindow:
 
     def _render(self) -> None:
         snap = self.store.snapshot()
+        try:
+            pending = default_containment_queue().pending_count()
+        except Exception:  # noqa: BLE001 — never block Status paint on queue
+            pending = 0
         self.summary.configure(
             text=format_status_summary(
                 snap,
                 mode=self._detail_mode,
                 demo_mode=self.demo_mode,
                 trial=self.trial,
+                containment_pending=pending,
             )
         )
 

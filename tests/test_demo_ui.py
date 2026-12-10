@@ -22,13 +22,18 @@ def test_preload_demo_status_has_events_and_ips() -> None:
 def test_status_demo_banner_packs_above_header() -> None:
     """DEMO MODE banner must sit at the top of Status body, above the header."""
     source = Path("anti_ai_hacker/ui/status_window.py").read_text(encoding="utf-8")
-    assert 'style_banner(banner, kind="demo")' in source
+    assert 'style_banner(demo_banner, kind="demo")' in source
     assert (
-        'banner.pack(fill=tk.X, pady=(0, section), before=header)' in source
+        "demo_banner.pack(fill=tk.X, pady=(0, section), before=header)"
+        in source
     )
     # Compact → detailed restore keeps demo banner above the brand header.
     assert "before=self._header" in source
+    assert "self._demo_banner.pack(" in source
     # Title-bar DEMO MODE tag stays on the window title (not only the banner).
     assert 'title = "Anti AI Hacker — DEMO MODE"' in source
-    # Compact view still forgets _about (banner/info) with mid/report.
-    assert "for widget in (self._about, self._mid, self._report):" in source
+    # Compact view forgets demo + navy about (+ trial) with mid/report.
+    assert "self._demo_banner," in source
+    assert "self._about," in source
+    # Navy info about still packs under the header (preview hierarchy).
+    assert 'style_banner(about, kind="info")' in source
