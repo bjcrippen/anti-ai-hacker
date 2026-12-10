@@ -315,6 +315,12 @@ def test_install_update_with_progress_calls_apply_and_relaunch(
     assert ui.opened
     assert any(e.phase == "install" for e in ui.events)
     assert any(e.phase == "restart" for e in ui.events)
+    # "Installing…" must not precede apply — only prepare, then post-arm relaunch.
+    assert ui.events[0].phase == "install"
+    assert "Preparing" in ui.events[0].message
+    assert ui.events[-1].phase == "restart"
+    assert "Apply helper armed" in ui.events[-1].message
+    assert not any("Installing and launching" in e.message for e in ui.events)
     assert ui.closed == 1
 
 
@@ -490,3 +496,9 @@ def test_apply_update_arms_helper_before_shutdown_hook(
     order.clear()
     au.apply_update_and_restart(staged, shutdown_hook=hook, prepare=False)
     assert order == ["popen", "shutdown_hook"]
+
+    bat_text = (tmp_path / "updates" / "_apply_update.cmd").read_text(encoding="utf-8")
+    assert "COPY_FAILED" in bat_text
+    assert "errorlevel" in bat_text.lower()
+    assert "_apply_update.log" in bat_text
+    assert "COPY_OK" in bat_text
