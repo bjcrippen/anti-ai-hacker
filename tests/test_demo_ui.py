@@ -32,9 +32,16 @@ def test_status_demo_banner_packs_above_header() -> None:
     assert "self._demo_banner.pack(" in source
     # Title-bar DEMO MODE tag stays on the window title (not only the banner).
     assert 'title = "Anti AI Hacker — DEMO MODE"' in source
-    # Compact view forgets demo + navy about (+ trial) with mid/report.
+    # Compact view forgets demo + navy about (+ trial) with mid; report stays pinned.
     assert "self._demo_banner," in source
     assert "self._about," in source
+    assert "self._mid," in source
+    # Report-misses is parented by the pinned bottom stack, not the body.
+    assert "report = ttk.Labelframe(pinned, text=\"\", padding=pane_pad)" in source
+    assert "buttons = ttk.Frame(pinned, style=\"ActionBar.TFrame\")" in source
+    # Compact forget list must not hide the pinned report box.
+    compact_block = source.split("if compact:", 1)[1].split("else:", 1)[0]
+    assert "self._report," not in compact_block
     # Navy info about still packs under the header (preview hierarchy).
     assert 'style_banner(about, kind="info")' in source
     # About strip is the latest daily post (live-update + clickable URL).
