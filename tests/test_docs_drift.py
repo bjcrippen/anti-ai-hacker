@@ -67,11 +67,20 @@ def _clean_surface_tree() -> dict[str, str]:
                 '''
         elif relative == "anti_ai_hacker/ui/status_window.py":
             files[relative] = '''
-                text=(
-                    "Installed-payload hits can offer quarantine or delete — never "
-                    "without your confirm. Synthetic eval is separate."
-                )
+                from anti_ai_hacker.ui.daily_posts import latest_daily_post
+                post = latest_daily_post()
                 '''
+        elif relative == "anti_ai_hacker/data/daily_posts.json":
+            files[relative] = """
+                {
+                  "posts": [
+                    {
+                      "id": 1,
+                      "text": "Installed-payload hits can offer quarantine/delete after confirm."
+                    }
+                  ]
+                }
+                """
         elif relative == "anti_ai_hacker/ui/live_monitor.py":
             files[relative] = '''
                 """
@@ -153,6 +162,16 @@ def test_missing_required_marker_is_flagged(tmp_path: Path) -> None:
     findings = find_drift(tmp_path)
     assert any(h.rule == "missing_required_marker" for h in findings)
     assert any("status_window.py" in h.path for h in findings)
+
+
+def test_missing_daily_posts_seed_marker_is_flagged(tmp_path: Path) -> None:
+    files = _clean_surface_tree()
+    files["anti_ai_hacker/data/daily_posts.json"] = '{"posts":[{"id":1,"text":"hi"}]}\n'
+    _write_tree(tmp_path, files)
+
+    findings = find_drift(tmp_path)
+    assert any(h.rule == "missing_required_marker" for h in findings)
+    assert any("daily_posts.json" in h.path for h in findings)
 
 
 def test_main_exits_nonzero_on_drift(

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "posts": [
+    {
+      "id": 1,
+      "posted_at": "2026-12-10T06:00:00-08:00",
+      "text": "Live Threat Monitor (default ON) surfaces host signals and may cross-ref threat intel. Installed-payload hits can offer quarantine/delete after confirm. Synthetic eval is separate.",
+      "url": "https://github.com/bjcrippen/anti-ai-hacker/releases"
+    }
+  ]
+}

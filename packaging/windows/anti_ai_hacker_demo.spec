@@ -28,6 +28,12 @@ datas.append(
         "anti_ai_hacker/data/dynamic_patterns",
     )
 )
+datas.append(
+    (
+        str(root / "anti_ai_hacker" / "data" / "daily_posts.json"),
+        "anti_ai_hacker/data",
+    )
+)
 
 a = Analysis(
     [str(root / "anti_ai_hacker" / "win_app.py")],
@@ -40,6 +46,7 @@ a = Analysis(
         "anti_ai_hacker.ui.tray_app",
         "anti_ai_hacker.ui.status_window",
         "anti_ai_hacker.ui.status_view",
+        "anti_ai_hacker.ui.daily_posts",
         "anti_ai_hacker.ui.build_version",
         "anti_ai_hacker.ui.theme",
         "anti_ai_hacker.ui.support",
