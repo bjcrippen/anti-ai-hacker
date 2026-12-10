@@ -25,7 +25,11 @@ where = ["."]
 include = ["anti_ai_hacker*"]
 
 [tool.setuptools.package-data]
-anti_ai_hacker = ["data/dynamic_patterns/*", "data/live_signatures/*"]
+anti_ai_hacker = [
+    "data/daily_posts.json",
+    "data/dynamic_patterns/*",
+    "data/live_signatures/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

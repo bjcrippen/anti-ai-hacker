@@ -35,6 +35,7 @@ CURRENT_SURFACES: tuple[str, ...] = (
     "anti_ai_hacker/ui/miss_consent.py",
     "anti_ai_hacker/ui/miss_telemetry.py",
     "anti_ai_hacker/ui/status_window.py",
+    "anti_ai_hacker/data/daily_posts.json",
     "packaging/windows/install.ps1",
 )
 
@@ -151,12 +152,17 @@ REQUIRED_MARKERS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
         ),
     ),
     (
-        "anti_ai_hacker/ui/status_window.py",
-        "Status about banner mentions quarantine/delete confirm",
+        "anti_ai_hacker/data/daily_posts.json",
+        "Status about daily-post seed mentions quarantine/delete confirm",
         re.compile(
             r"(quarantine|delete).{0,100}confirm|confirm.{0,100}(quarantine|delete)",
             re.IGNORECASE | re.DOTALL,
         ),
+    ),
+    (
+        "anti_ai_hacker/ui/status_window.py",
+        "Status about strip loads latest daily post",
+        re.compile(r"latest_daily_post", re.IGNORECASE),
     ),
     (
         "anti_ai_hacker/ui/live_monitor.py",

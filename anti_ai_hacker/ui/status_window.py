@@ -5,12 +5,14 @@ from __future__ import annotations
 import threading
 import time
 import tkinter as tk
+import webbrowser
 from tkinter import messagebox, simpledialog, ttk
 from typing import Callable
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.build_version import display_version
 from anti_ai_hacker.ui.containment_candidates import default_containment_queue
+from anti_ai_hacker.ui.daily_posts import latest_daily_post
 from anti_ai_hacker.ui.display_placement import status_window_geometry
 from anti_ai_hacker.ui.miss_consent import load_miss_consent
 from anti_ai_hacker.ui.miss_telemetry import (
@@ -33,6 +35,7 @@ from anti_ai_hacker.ui.status_view import (
 )
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.theme import (
+    FONTS,
     SPACING,
     apply_window_theme,
     style_banner,
@@ -75,6 +78,8 @@ class StatusWindow:
         self._header: ttk.Frame | None = None
         self._demo_banner: tk.Widget | None = None
         self._about: tk.Widget | None = None
+        self._about_text: str = ""
+        self._about_url: str = ""
         self._trial_banner: tk.Widget | None = None
         self._mid: ttk.Panedwindow | None = None
         self._report: ttk.Frame | None = None
@@ -215,20 +220,27 @@ class StatusWindow:
             demo_banner.pack(fill=tk.X, pady=(0, section), before=header)
             self._demo_banner = demo_banner
 
-        # Navy info banner under the header — matches approved Status preview.
+        # Navy about strip: latest daily post only (live-updates on _tick).
+        post = latest_daily_post()
+        self._about_text = post.text
+        self._about_url = post.url
         about = tk.Label(
             body,
-            text=(
-                "Live Threat Monitor (default ON) surfaces host signals and may "
-                "cross-ref threat intel. Installed-payload hits can offer "
-                "quarantine/delete after confirm. Synthetic eval is separate."
-            ),
+            text=post.text,
             padx=banner_padx,
             pady=banner_pady,
             wraplength=580,
             justify=tk.LEFT,
+            cursor="hand2",
         )
         style_banner(about, kind="info")
+        # Link affordance on navy banner (underline + teal; whole strip opens URL).
+        about.configure(
+            font=(*FONTS["banner"][:2], "underline"),
+            fg="#5eead4",
+            cursor="hand2",
+        )
+        about.bind("<Button-1>", self._on_about_click)
         about.pack(fill=tk.X, pady=(0, section))
         self._about = about
 
@@ -770,12 +782,41 @@ class StatusWindow:
         except tk.TclError:
             pass
 
+    def _on_about_click(self, _event: object = None) -> None:
+        """Open the latest daily post URL (or Releases fallback) in the browser."""
+        url = (self._about_url or "").strip()
+        if not url:
+            return
+        try:
+            webbrowser.open(url)
+        except Exception:  # noqa: BLE001 — never break Status on browser failure
+            pass
+
+    def _refresh_about_from_daily_posts(self) -> None:
+        """Keep the about strip on the single latest daily post (replace-in-place)."""
+        about = self._about
+        if about is None:
+            return
+        try:
+            post = latest_daily_post()
+        except Exception:  # noqa: BLE001 — keep prior about text on load errors
+            return
+        if post.text == self._about_text and post.url == self._about_url:
+            return
+        self._about_text = post.text
+        self._about_url = post.url
+        try:
+            about.configure(text=post.text)
+        except tk.TclError:
+            pass
+
     def _render(self) -> None:
         snap = self.store.snapshot()
         try:
             pending = default_containment_queue().pending_count()
         except Exception:  # noqa: BLE001 — never block Status paint on queue
             pending = 0
+        self._refresh_about_from_daily_posts()
         self.summary.configure(
             text=format_status_summary(
                 snap,

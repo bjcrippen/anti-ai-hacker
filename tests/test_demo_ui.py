@@ -37,3 +37,7 @@ def test_status_demo_banner_packs_above_header() -> None:
     assert "self._about," in source
     # Navy info about still packs under the header (preview hierarchy).
     assert 'style_banner(about, kind="info")' in source
+    # About strip is the latest daily post (live-update + clickable URL).
+    assert "latest_daily_post" in source
+    assert "_on_about_click" in source
+    assert "_refresh_about_from_daily_posts" in source

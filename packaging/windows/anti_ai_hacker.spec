@@ -25,6 +25,10 @@ a = Analysis(
             str(root / "anti_ai_hacker" / "data" / "dynamic_patterns"),
             "anti_ai_hacker/data/dynamic_patterns",
         ),
+        (
+            str(root / "anti_ai_hacker" / "data" / "daily_posts.json"),
+            "anti_ai_hacker/data",
+        ),
     ],
     hiddenimports=[
         "anti_ai_hacker",
@@ -32,6 +36,7 @@ a = Analysis(
         "anti_ai_hacker.ui.tray_app",
         "anti_ai_hacker.ui.status_window",
         "anti_ai_hacker.ui.status_view",
+        "anti_ai_hacker.ui.daily_posts",
         "anti_ai_hacker.ui.theme",
         "anti_ai_hacker.ui.autostart",
         "anti_ai_hacker.ui.monitor",
