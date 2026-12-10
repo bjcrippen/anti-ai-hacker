@@ -221,7 +221,8 @@ class StatusWindow:
             text=(
                 "Live Threat Monitor (default ON) surfaces host signals and may "
                 "cross-ref threat intel. Installed-payload hits can offer "
-                "quarantine/delete after confirm. Synthetic eval is separate."
+                "quarantine/delete after confirm. Synthetic eval is separate. "
+                "Local mirror on this PC is authoritative for updates."
             ),
             padx=banner_padx,
             pady=banner_pady,
