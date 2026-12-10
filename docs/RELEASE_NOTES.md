@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.1.26 — Status tip layout (banner / about / preview)
+
+**Reason for this update:** Ship Status tip UI after **0.1.25** (#75 already
+published): DEMO MODE banner at top (#77), preview-aligned layout with navy
+about, trial, summary, dual lists, report, pinned buttons, Misses/slips
+chevron collapse, slate+teal theme (#78), and local-mirror line in about (#79).
+
+### Status window (#77 / #78 / #79)
+
+- **DEMO MODE** banner packs at the **top** of the Status body (above brand
+  header); order restored when leaving Compact.
+- Brand + version header; **navy about** strip under brand (includes **local
+  mirror** authority mention).
+- Trial banner, summary counters, dual lists, report section, and **pinned**
+  bottom action bar retained from the preview layout.
+- **Misses and slips** chevron collapse (default collapsed) + slate+teal
+  Status chrome from #75 stay on tip.
+
+- Packaging DisplayVersion / `__version__`: **0.1.26**.
+
 ## 0.1.25 — Status Misses/slips collapse + pinned bar
 
 **Reason for this update:** Ship Status usability from #75 on tip after

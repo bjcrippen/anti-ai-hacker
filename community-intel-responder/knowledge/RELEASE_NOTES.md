@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.1.26 — Status tip layout (banner / about / preview)
+
+**Reason for this update:** Status tip after 0.1.25 (#75 published) — DEMO MODE
+banner at top (#77), preview layout with navy about + local mirror (#78/#79),
+trial/summary/dual lists/report, pinned buttons, Misses/slips chevron,
+slate+teal theme.
+
+- Packaging DisplayVersion / `__version__`: **0.1.26**.
+
 ## 0.1.25 — Status Misses/slips collapse + pinned bar
 
 **Reason for this update:** Status usability #75 after 0.1.24 — Misses and
