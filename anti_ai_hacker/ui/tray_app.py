@@ -1,21 +1,18 @@
 """
 Windows system-tray application (pystray).
 
-Active menu
------------
-- Open Status…
-- Get Help…
-- Run Eval Now
-- Report detection miss…
-- Check for updates now
-- Live Threat Monitor (default ON)
-- Start on Login (default OFF)
+Active menu (grouped)
+---------------------
+- Open Status… · Get Help…
+- Run lab eval now · Report a miss…
+- Check for updates…
+- Live Threat Monitor (default ON) · Start on login (default OFF)
 - Exit (confirms; keyboard Enter defaults to No so Close-under-tray-load
   cannot silently quit)
 
 Research + rules auto-update bots, and GitHub exe update checks, run in the
-background whenever the tray is active (no enable toggles). **Check for updates
-now** always shows a visible messagebox for up-to-date / no-asset / check-failed
+background whenever the tray is active (no enable toggles). **Check for updates…**
+always shows a visible messagebox for up-to-date / no-asset / check-failed
 results (not only a Status log line). When a newer GitHub release asset exists,
 the tray cross-checks the local authority mirror
 (``local_mirror.authority_allows_remote_apply``) and prompts twice: first
@@ -243,17 +240,19 @@ class TrayApplication:
             menu = pystray.Menu(
                 Item("Open Status…", self._on_open_status, default=True),
                 Item("Get Help…", self._on_get_help),
-                Item("Run Eval Now", self._on_run_eval),
-                Item("Report detection miss…", self._on_report_miss),
                 pystray.Menu.SEPARATOR,
-                Item("Check for updates now", self._on_check_updates),
+                Item("Run lab eval now", self._on_run_eval),
+                Item("Report a miss…", self._on_report_miss),
+                pystray.Menu.SEPARATOR,
+                Item("Check for updates…", self._on_check_updates),
+                pystray.Menu.SEPARATOR,
                 Item(
                     "Live Threat Monitor",
                     self._on_toggle_live,
                     checked=live_checked,
                 ),
                 Item(
-                    "Start on Login",
+                    "Start on login",
                     self._on_toggle_autostart,
                     checked=autostart_checked,
                 ),
@@ -477,7 +476,7 @@ class TrayApplication:
         root.withdraw()
         try:
             detail = simpledialog.askstring(
-                "Report detection miss",
+                "Report a miss",
                 "What was missed? (required — not detected by Live Threat Monitor)",
                 parent=root,
             )
@@ -586,22 +585,22 @@ class TrayApplication:
     def _toggle_autostart_worker(self) -> None:
         try:
             if not autostart.is_windows():
-                msg = "Start on Login is only available on Windows builds."
+                msg = "Start on login is only available on Windows builds."
                 self.store.add_event("info", msg)
-                show_info("Anti AI Hacker — Start on Login", msg)
+                show_info("Anti AI Hacker — Start on login", msg)
                 return
             enabled = autostart.toggle()
             msg = (
-                "Start on Login enabled."
+                "Start on login enabled."
                 if enabled
-                else "Start on Login disabled."
+                else "Start on login disabled."
             )
             self.store.add_event("info", msg)
-            show_info("Anti AI Hacker — Start on Login", msg)
+            show_info("Anti AI Hacker — Start on login", msg)
         except Exception as exc:  # noqa: BLE001
             fail = f"autostart toggle failed: {exc}"
             self.store.add_event("error", fail)
-            show_error("Anti AI Hacker — Start on Login", fail)
+            show_error("Anti AI Hacker — Start on login", fail)
 
     def _on_exit(self, icon: Any = None, _item: Any = None) -> None:
         """

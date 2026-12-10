@@ -23,9 +23,9 @@ including explicit local-mirror override when needed). Second dialog:
 install and restart (``Install and restart?``). Install runs only when both
 Yes answers are given; Decline on either leaves the running build unchanged
 and remembers the declined tag so scheduled checks do not re-nag until a newer
-tag appears (manual “Check for updates now” still re-prompts).
+tag appears (manual “Check for updates…” still re-prompts).
 
-**Manual check visibility:** tray **Check for updates now** always surfaces a
+**Manual check visibility:** tray **Check for updates…** always surfaces a
 visible result dialog (messagebox) for up-to-date, missing-asset, check-failed,
 and download/verify-failed paths — not only a Status event-log line. Scheduled
 background checks still log quietly unless an update prompt is due.
