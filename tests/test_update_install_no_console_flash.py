@@ -1,10 +1,10 @@
 """Static guards: update-install helpers must not flash a console window.
 
 After PR #54 (updater progress), confirm→install runs prepare_for_update_install
-then ``_apply_update.cmd``. Post-relaunch first-boot may call Defender exclusion
-PowerShell. GUI (console=False) EXEs flash a visible console for every
-subprocess without CREATE_NO_WINDOW; that flash-close is normal process exit,
-not Defender killing the helper.
+then arms ``_apply_update.cmd`` before tray self-exit. Post-relaunch first-boot
+may call Defender exclusion PowerShell. GUI (console=False) EXEs flash a visible
+console for every subprocess without CREATE_NO_WINDOW; that flash-close is
+normal process exit, not Defender killing the helper.
 
 These tests lock the hide-window pattern. They do not execute Windows helpers.
 """

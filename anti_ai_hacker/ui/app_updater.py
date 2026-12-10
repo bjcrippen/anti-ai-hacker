@@ -43,7 +43,8 @@ the user gives **explicit** approval on a mismatch / missing-local prompt
 (online only). GitHub ``main``/releases are never silently trusted.
 
 Before install+relaunch, shared ``update_shutdown.prepare_for_update_install``
-stops older instances gracefully (save state → schedulers/tray → force if needed).
+stops older instances gracefully (save state → stop others). The apply helper
+is armed next; tray self-exit (``shutdown_hook``) runs only after that.
 """
 
 from __future__ import annotations
@@ -577,7 +578,11 @@ def apply_update_and_restart(
     Gracefully stop older instances, replace frozen exe via a short-lived cmd
     script, then relaunch.
 
-    When ``prepare`` is True (default), runs shared pre-update shutdown first.
+    When ``prepare`` is True (default), runs shared pre-update shutdown first
+    (save state + stop *other* instances). The apply helper is armed next, and
+    only then is ``shutdown_hook`` invoked so tray ``icon.stop()`` / self-exit
+    cannot tear down this process before ``_apply_update.cmd`` is written and
+    Popened.
     """
     target = current_exe_path()
     if target is None:
@@ -585,16 +590,17 @@ def apply_update_and_restart(
 
     verify_staged_update(staged)
 
+    # Stop other instances / save state first, but do NOT run shutdown_hook yet:
+    # that hook typically stops the tray icon and ends the process. The detached
+    # copy helper must already be running before we exit ourselves.
     prepare_result: dict[str, Any] = {}
     if prepare:
         prepare_result = prepare_for_update_install(
             status_store=status_store,
-            shutdown_hook=shutdown_hook,
+            shutdown_hook=None,
             exclude_self=True,
             reason="app-update-install",
         )
-    elif shutdown_hook is not None:
-        shutdown_hook()
 
     bat = app_data_dir() / "updates" / "_apply_update.cmd"
     bat.parent.mkdir(parents=True, exist_ok=True)
@@ -615,6 +621,10 @@ del "%~f0"
         close_fds=True,
         creationflags=creationflags,
     )
+
+    # Self-exit last — helper is already armed with its ping delay + copy.
+    if shutdown_hook is not None:
+        shutdown_hook()
     return prepare_result
 
 
