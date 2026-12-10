@@ -1,11 +1,14 @@
 # Release notes
 
-## 0.1.24 — TBD (purpose placeholder) + visual package stage
+## 0.1.24 — Mission + tip visuals / hardening stage
 
-**Reason for this update:** placeholder — user request cut off at “a bump for
-the…”. Inferred next logical bump after bundled **0.1.23** (#69). This draft
-also **stages/carries** the full designer visual package already on `main`.
-Fill in the real purpose before merge / demo publish.
+**Purpose:** Main attempt is to identify AI hacking threats, send it to my AI
+team to address, solve, and update.
+
+**Reason for this update:** unpublished **0.1.24** draft after bundled
+**0.1.23** (#69). Stages tip contents already on `main`: refined UI/theme,
+new icons, Status second-screen (#72), Close-under-heavy-tray-load /
+accidental tray Exit fix (#74), and red-team hardening from #73.
 
 ### Visual package (already on tip; verified on this bump branch)
 
@@ -22,15 +25,13 @@ Fill in the real purpose before merge / demo publish.
   `anti_ai_hacker.ui.status_view`, `anti_ai_hacker.ui.support_dialog`
   (same theme/icon_factory pins on personal + non-demo specs).
 
-### Placeholder / stack
+### Stack
 
 - Version pins (`__version__`, DisplayVersion, pyproject, packaging mirrors,
   test asserts).
-- **Purpose (TBD)** still — user ask cut off at “a bump for the…”.
 - Rebased onto current `main` tip `59d52f2` (after #69 / 0.1.23 demo publish
   from `ea25563`; tip also includes #70 / #72 / #73 / #74).
-- **Do not** merge or trigger demo publish from this draft until purpose is
-  known.
+- **Do not** merge or trigger demo publish from this draft.
 
 - Packaging DisplayVersion / `__version__`: **0.1.24**.
 

@@ -1,17 +1,21 @@
 # Release notes
 
-## 0.1.24 — TBD (purpose placeholder) + visual package stage
+## 0.1.24 — Mission + tip visuals / hardening stage
 
-**Reason for this update:** placeholder after bundled 0.1.23 (#69). Also stages
-the tip visual package (Status theme #44 + tray Concept A/B+DAI). User ask cut
-off; fill purpose before merge / demo publish.
+**Purpose:** Main attempt is to identify AI hacking threats, send it to my AI
+team to address, solve, and update.
+
+**Reason for this update:** unpublished 0.1.24 draft after 0.1.23 (#69). Stages
+refined UI, new icons (Status theme #44 + tray Concept A/B+DAI), Status
+second-screen (#72), Close-under-tray-load / accidental Exit fix (#74), and
+red-team hardening from #73.
 
 - Datas: `packaging/windows/defended-by-ai-icon.png`,
   `packaging/windows/tray-icon.png`, `packaging/windows/AntiAIHacker.ico`;
   modules `theme.py` + `icon_factory.py` (hiddenimports verified on bump
   branch).
-- Version pins; **Purpose (TBD)** still; rebased onto `main` tip `59d52f2`
-  (after #69 demo publish + #70/#72/#73/#74); no demo publish from this draft.
+- Version pins; rebased onto `main` tip `59d52f2` (after #69 demo publish +
+  #70/#72/#73/#74); no demo publish from this draft.
 - Packaging DisplayVersion / `__version__`: **0.1.24**.
 
 ## 0.1.23 — Bundled tip demo (designer UI face)
