@@ -51,6 +51,9 @@ SPACING: dict[str, int] = {
     "section": 8,
     "tight": 4,
     "button_gap": 8,
+    # Banner chrome — match approved Status preview (full-bleed top strip).
+    "banner_padx": 12,
+    "banner_pady": 6,
 }
 
 
@@ -170,7 +173,7 @@ def apply_window_theme(root: Any) -> Any:
         foreground=COLORS["text"],
         font=FONTS["title"],
     )
-    # Chevron section headers (Misses and slips) — slate text, hand cursor set in UI.
+    # Chevron section headers (Report miss / FP / FN) — slate text; hand cursor in UI.
     style.configure(
         "SectionToggle.TLabel",
         background=COLORS["bg"],

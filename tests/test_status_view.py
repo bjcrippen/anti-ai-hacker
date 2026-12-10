@@ -85,9 +85,19 @@ def test_format_status_summary_compact_omits_patterns() -> None:
     assert "Miss/FP/FN reports: 2" in compact
 
 
+def test_format_status_summary_detailed_matches_preview_headline() -> None:
+    """Detailed summary uses ·-separated preview counters (no Mode/Trial dup)."""
+    text = format_status_summary(
+        _snap(), mode="detailed", demo_mode=True, containment_pending=3
+    )
+    assert text.startswith("Live hits: 4 · Classified: 10 · Blocked: 7 · Slipped: 3")
+    assert "Containment offers pending: 3 · Miss reports (session): 2" in text
+    assert "Mode: DEMO" not in text
+    compact = format_status_summary(_snap(), mode="compact", demo_mode=True)
+    assert compact.startswith("Mode: DEMO")
+
+
 def test_format_status_summary_demo_and_empty() -> None:
-    text = format_status_summary(_snap(), mode="detailed", demo_mode=True)
-    assert text.startswith("Mode: DEMO")
     empty = format_status_summary(
         _snap(
             by_pattern={},
@@ -100,8 +110,8 @@ def test_format_status_summary_demo_and_empty() -> None:
         mode="detailed",
     )
     assert "(no pattern data yet)" in empty
-    assert "last scan: never" in empty
-    assert "Last synthetic eval: never" in empty
+    assert "last scan never" in empty
+    assert "last eval never" in empty
 
 
 def test_list_scroll_policy_preserve_by_default() -> None:
@@ -124,10 +134,10 @@ def test_scroll_moveto_fraction() -> None:
 
 def test_misses_slips_chevron_defaults_collapsed() -> None:
     assert DEFAULT_MISSES_SLIPS_EXPANDED is False
-    assert MISSES_SLIPS_SECTION_TITLE == "Misses and slips"
+    assert MISSES_SLIPS_SECTION_TITLE == "Report miss / FP / FN"
     assert CHEVRON_COLLAPSED == "▶"
     assert CHEVRON_EXPANDED == "▼"
-    assert misses_slips_chevron_label(False) == "▶ Misses and slips"
-    assert misses_slips_chevron_label(True) == "▼ Misses and slips"
+    assert misses_slips_chevron_label(False) == "▶ Report miss / FP / FN"
+    assert misses_slips_chevron_label(True) == "▼ Report miss / FP / FN"
     assert toggle_misses_slips_expanded(False) is True
     assert toggle_misses_slips_expanded(True) is False

@@ -19,8 +19,8 @@ DEFAULT_DETAIL_MODE: StatusDetailMode = "detailed"
 # Treat yview bottom >= 1 - epsilon as "already at bottom" (sticky follow).
 SCROLL_BOTTOM_EPSILON = 0.02
 
-# Misses and slips section — chevron (triangle) collapse control.
-MISSES_SLIPS_SECTION_TITLE = "Misses and slips"
+# Miss / FP / FN section — chevron collapse; title matches approved Status preview.
+MISSES_SLIPS_SECTION_TITLE = "Report miss / FP / FN"
 CHEVRON_COLLAPSED = "▶"
 CHEVRON_EXPANDED = "▼"
 # Prefer collapsed by default to save vertical space in small windows.
@@ -28,7 +28,7 @@ DEFAULT_MISSES_SLIPS_EXPANDED = False
 
 
 def misses_slips_chevron_label(expanded: bool) -> str:
-    """Triangle chevron + section title for the Misses and slips header."""
+    """Triangle chevron + section title for the miss / FP / FN header."""
     mark = CHEVRON_EXPANDED if expanded else CHEVRON_COLLAPSED
     return f"{mark} {MISSES_SLIPS_SECTION_TITLE}"
 
@@ -78,12 +78,14 @@ def format_status_summary(
     mode: StatusDetailMode | str | bool | None = DEFAULT_DETAIL_MODE,
     demo_mode: bool = False,
     trial: TrialStatus | None = None,
+    containment_pending: int = 0,
 ) -> str:
     """
     Build the summary label text for the Status window.
 
-    Compact mode keeps headline counters only (no per-pattern dump).
-    Detailed mode matches the full previous Status summary.
+    Detailed mode follows the approved Status preview: airy ·-separated
+    headline counters (no Mode/Trial duplication — banners own those).
+    Compact mode keeps a denser single-pane summary (banners may be hidden).
     """
     compact = is_compact_mode(mode)
     live_state = "ON" if snap.live_enabled else "OFF"
@@ -91,6 +93,7 @@ def format_status_summary(
         ", ".join(f"{k}={v}" for k, v in sorted(snap.live_hits_by_category.items()))
         or "none"
     )
+    # Compact may hide the DEMO / trial banners — keep Mode/Trial lines there.
     mode_line = (
         "Mode: DEMO (live host signals + synthetic lab eval)\n" if demo_mode else ""
     )
@@ -123,18 +126,17 @@ def format_status_summary(
             f"slipped={stats.get('slipped', 0)}"
         )
     patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
+    pending = max(0, int(containment_pending))
+    # Preview-aligned headline (banners already carry DEMO / trial / about).
     return (
-        f"{mode_line}"
-        f"{trial_line}"
-        f"Live Threat Monitor: {live_state}   hits: {snap.live_hit_count} "
-        f"({live_cats})   last scan: {_fmt_ts(snap.last_live_scan_at)}\n"
-        f"Miss/FP/FN reports (local): {snap.miss_report_count}\n"
-        f"Last synthetic eval: {_fmt_ts(snap.last_eval_at)}\n"
-        f"Classified: {snap.total_classified}   "
-        f"Blocked: {snap.blocked}   "
-        f"Slipped: {snap.slipped}\n"
-        f"Detection: {snap.detection_rate:.1%}   "
-        f"FPR: {snap.false_positive_rate:.1%}\n"
+        f"Live hits: {snap.live_hit_count} · Classified: {snap.total_classified} · "
+        f"Blocked: {snap.blocked} · Slipped: {snap.slipped}\n"
+        f"Containment offers pending: {pending} · "
+        f"Miss reports (session): {snap.miss_report_count}\n"
+        f"Live Threat Monitor: {live_state} · ({live_cats}) · "
+        f"last scan {_fmt_ts(snap.last_live_scan_at)} · "
+        f"last eval {_fmt_ts(snap.last_eval_at)}\n"
+        f"Detection: {snap.detection_rate:.1%} · FPR: {snap.false_positive_rate:.1%}\n"
         f"Per-pattern (synthetic):\n{patterns}"
     )
 
