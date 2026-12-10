@@ -45,16 +45,30 @@ def test_tray_menu_has_release_smoke_surfaces() -> None:
     """Tray source must expose Status, updates, live monitor, and exit."""
     source = TRAY_PATH.read_text(encoding="utf-8")
     for needle in (
-        'Item("Open Status…"',
-        'Item("Check for updates now"',
-        '"Live Threat Monitor"',
-        '"Start on Login"',
-        'Item("Exit"',
         "prompt_update_check_result",
         "run_containment_offer",
         "on_check_result=self._updater_check_result",
     ):
         assert needle in source, f"tray missing release surface: {needle}"
+    # Active (non-expired) menu only — skip module docstring / expired branch.
+    active = source.split("def live_checked", 1)[1]
+    for needle in (
+        'Item("Open Status…"',
+        'Item("Run lab eval now"',
+        'Item("Report a miss…"',
+        'Item("Check for updates…"',
+        '"Live Threat Monitor"',
+        '"Start on login"',
+        'Item("Exit"',
+    ):
+        assert needle in active, f"active tray menu missing: {needle}"
+    # Grouping: open/help → actions → updates → toggles → exit.
+    open_i = active.index('Item("Open Status…"')
+    eval_i = active.index('Item("Run lab eval now"')
+    updates_i = active.index('Item("Check for updates…"')
+    live_i = active.index('"Live Threat Monitor"')
+    exit_i = active.index('Item("Exit"')
+    assert open_i < eval_i < updates_i < live_i < exit_i
 
 
 def test_tray_module_parses() -> None:

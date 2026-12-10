@@ -95,8 +95,9 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps
 powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
 ```
 
-Tray menu: **Open Status…** · **Run Eval Now** · **Live Threat Monitor**
-(default **ON**) · **Start on Login** (default OFF, HKCU Run key / Startup
+Tray menu (grouped): **Open Status…** · **Get Help…** · **Run lab eval now** ·
+**Report a miss…** · **Check for updates…** · **Live Threat Monitor**
+(default **ON**) · **Start on login** (default OFF, HKCU Run key / Startup
 shortcut) · **Exit**.
 
 Dev tray launch:

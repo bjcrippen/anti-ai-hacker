@@ -121,12 +121,13 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\Compare-LocalMirror.p
 Project merge-gate probe (cloud-safe; absence allows, never invents sync):
 [`docs/local-mirror-pc-online-gate.md`](docs/local-mirror-pc-online-gate.md).
 
-Tray menu: **Open Status…** · **Run Eval Now** · **Check for updates now** ·
-**Live Threat Monitor** (default **ON**) · **Start on Login** (default OFF,
-HKCU Run key / Startup shortcut) · **Exit**. App updates from GitHub releases
-always ask first and are gated by `authority_allows_remote_apply` (match or
-explicit approval only; No leaves the current build unchanged) — no silent
-auto-install and no silent trust of GitHub.
+Tray menu (grouped): **Open Status…** · **Get Help…** · **Run lab eval now** ·
+**Report a miss…** · **Check for updates…** · **Live Threat Monitor**
+(default **ON**) · **Start on login** (default OFF, HKCU Run key / Startup
+shortcut) · **Exit**. App updates from GitHub releases always ask first and
+are gated by `authority_allows_remote_apply` (match or explicit approval only;
+No leaves the current build unchanged) — no silent auto-install and no silent
+trust of GitHub.
 
 Dev tray launch:
 
