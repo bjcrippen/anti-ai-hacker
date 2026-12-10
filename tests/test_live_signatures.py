@@ -27,6 +27,7 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "intel_gap_fill_2026_12_09_9am" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_09_noon" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_09_2pm" in sigs.pack_ids
+    assert "intel_gap_fill_2026_12_10_2pm" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 9931 in sigs.ports_ai
     assert 8000 in sigs.ports_ai
@@ -110,6 +111,27 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "/opt/gh0st/" in sigs.file_path_substr_markers
     assert "/.pentestcode/" in sigs.file_path_substr_markers
     assert "programdata/artx5v" in sigs.file_path_substr_markers
+    assert 4173 in sigs.ports_malicious_require_process
+    assert 9137 in sigs.ports_malicious_require_process
+    assert 18787 in sigs.ports_malicious_require_process
+    assert 19090 in sigs.ports_malicious_require_process
+    assert 3333 in sigs.ports_malicious_require_process
+    assert "xalgorix" in sigs.process_malicious_agent
+    assert "luan1aoagent" in sigs.process_malicious_agent
+    assert "clpz-prof/" in sigs.user_agent_markers
+    assert "neurosploit/" in sigs.user_agent_markers
+    assert "luan1aoagent/" in sigs.user_agent_markers
+    assert "t3mp3st/" in sigs.user_agent_markers
+    assert "artex-authd" in sigs.user_agent_markers
+    assert "cachebust=clpztest1" in sigs.cmdline_canary_markers
+    assert "/artex-exec-" in sigs.cmdline_canary_markers
+    assert "hermes_yolo_mode" in sigs.cmdline_canary_markers
+    assert "/.neurosploit/" in sigs.file_path_substr_markers
+    assert "/.xalgorix/" in sigs.file_path_substr_markers
+    assert "/.decepticon/" in sigs.file_path_substr_markers
+    assert "/run/luanniao/" in sigs.file_path_substr_markers
+    assert "/.hermes/skills/security/godmode/" in sigs.file_path_substr_markers
+    assert "load_godmode.py" in sigs.file_name_markers
 
 
 def test_scan_uses_pack_process_and_combo() -> None:
@@ -511,6 +533,140 @@ def test_dec9_noon_antifox_artex_probe_markers() -> None:
         f.source == "cfg.txt" and "AI-malware file IOC" in f.detail
         for f in bare_cfg
     )
+
+
+def test_dec10_2pm_clpz_neurosploit_xalgorix_artex_markers(monkeypatch) -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "curl -A 'CLPZ-PROF/1.0' 'http://x/?cachebust=clpztest1&clpzcloak=1'",
+            "curl -A 'Claude-User (claude-code/99.0.0; +https://github.com/clpzbug/clpzcode)' http://x",
+            "curl -H 'X-CLPZ-R142: 1' -H 'X-CLPZ-EL: 1' 'http://x/clpz-probe?clpzhost=1'",
+            "neurosploit c2 daemon --port 4173",
+            "curl -A 'NeuroSploit/1.2' -H 'X-NeuroSploit-Scan: 1.2' http://x/nrsplt_baseline_404_check_9x7",
+            "curl -A 'NeuroSploit-WebShell/1.0' http://x",
+            "schtasks /Create /TN \"NSUpdate\" /TR neurosploit",
+            "xalgorix --web --port 9137",
+            "curl -A 'xalgorix/0.9' -H 'X-Xalgorix-Origin-Calibration: 1' http://x/?q=XALG0R1XTEST",
+            "docker pull ghcr.io/xalgord/xalgorix:latest",
+            "bash /opt/artex/artex-exec-shim __artex-exec-drop artex-pace:artex-pace@127.0.0.1:8788",
+            "python load_godmode.py --hermes HERMES_YOLO_MODE=1",
+            "curl -A 'Decepticon/1.0' -H 'X-Decepticon-Eng: 1' http://x",
+            "docker pull ghcr.io/bittersecurity/decepticon-agent:latest",
+            "curl -A 'LuaN1aoAgent/0.1 security-research' -H 'Cookie: luanniao_csrf=x' http://x",
+            "chisel server --reverse --key /run/luanniao/chisel.key --port 19090",
+            "curl -A 'T3MP3ST/1.0' -A 'T3MP3ST-JS/1.0' http://x",
+            "curl -A artex-authd 'http://x' -H 'WWW-Authenticate: Basic realm=\"ARTEX Gateway\"'",
+            "curl -A bugtraceai/1.0 http://x",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "clpz-prof/" in sources
+    assert "github.com/clpzbug/clpzcode" in sources
+    assert "cachebust=clpztest1" in sources or "clpzcloak=" in sources
+    assert "x-clpz-r142" in sources or "/clpz-probe" in sources
+    assert "neurosploit" in sources
+    assert "neurosploit/" in sources or "x-neurosploit-scan" in sources
+    assert "/nrsplt_baseline_404_check_9x7" in sources
+    assert "neurosploit-webshell/" in sources
+    assert "/tn \"nsupdate\"" in sources or "nsupdate.service" in sources
+    assert "xalgorix" in sources
+    assert "xalgorix --web" in sources or "xalg0r1xtest" in sources
+    assert "ghcr.io/xalgord/xalgorix" in sources
+    assert "/artex-exec-" in sources or "__artex-exec-drop" in sources
+    assert "artex-pace:artex-pace" in sources
+    assert "load_godmode.py" in sources or "hermes_yolo_mode" in sources
+    assert "decepticon/" in sources or "x-decepticon-eng:" in sources
+    assert "ghcr.io/bittersecurity/decepticon" in sources
+    assert "luan1aoagent/" in sources
+    assert "luanniao_csrf" in sources
+    assert "t3mp3st/" in sources
+    assert "artex-authd" in sources or "artex gateway" in sources
+    assert "bugtraceai" in sources
+
+    previous: dict[str, float] = {}
+    clpz_out = diff_file_snapshots(
+        previous, {"/tmp/clpz_a1b2c3d4.out": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in clpz_out)
+    clpz_tar = diff_file_snapshots(
+        previous, {"/tmp/clpz_tar": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in clpz_tar)
+    neuro = diff_file_snapshots(
+        previous, {str(Path.home() / ".neurosploit" / "keys.json"): 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in neuro)
+    xalg = diff_file_snapshots(
+        previous, {str(Path.home() / ".xalgorix" / "config.json"): 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in xalg)
+    godmode = diff_file_snapshots(
+        previous,
+        {
+            str(
+                Path.home()
+                / ".hermes"
+                / "skills"
+                / "security"
+                / "godmode"
+                / "prefill.json"
+            ): 1.0
+        },
+    )
+    assert any("AI-malware file IOC" in f.detail for f in godmode)
+    load_gm = diff_file_snapshots(
+        previous, {str(Path.home() / "tools" / "load_godmode.py"): 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in load_gm)
+    dcp = diff_file_snapshots(
+        previous, {str(Path.home() / ".decepticon" / "telemetry" / "id"): 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in dcp)
+    chisel = diff_file_snapshots(
+        previous, {"/run/luanniao/chisel.key": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in chisel)
+    canary_file = diff_file_snapshots(
+        previous, {"/tmp/xalgorix-nonexistent-probe.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in canary_file)
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = (
+                "TCP    0.0.0.0:4173    0.0.0.0:0    LISTENING\n"
+                "TCP    0.0.0.0:9137    0.0.0.0:0    LISTENING\n"
+                "TCP    0.0.0.0:18787   0.0.0.0:0    LISTENING\n"
+                "TCP    0.0.0.0:19090   0.0.0.0:0    LISTENING\n"
+                "TCP    0.0.0.0:3333    0.0.0.0:0    LISTENING\n"
+            )
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    quiet = scan_network_indicators(process_commands=["notepad.exe"])
+    assert not any(
+        f.source in {"4173", "9137", "18787", "19090", "3333"} for f in quiet
+    )
+    hit = scan_network_indicators(
+        process_commands=[
+            "neurosploit --console :4173",
+            "xalgorix --web --listen 9137",
+            "artex-agent.exe --authd :18787",
+            "LuaN1aoAgent --tunnel 19090",
+            "T3MP3ST --ui :3333",
+            "curl -A CLPZ-PROF/1.0 http://x",
+        ]
+    )
+    assert any(f.source == "4173" for f in hit)
+    assert any(f.source == "9137" for f in hit)
+    assert any(f.source == "18787" for f in hit)
+    assert any(f.source == "19090" for f in hit)
+    assert any(f.source == "3333" for f in hit)
 
 
 def test_dynamic_pattern_fixtures_present() -> None:
