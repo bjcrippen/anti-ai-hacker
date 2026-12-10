@@ -1,24 +1,22 @@
 # Release notes
 
-## 0.1.24 — Mission + tip visuals / hardening stage
+## 0.1.24 — Mission + tip visuals / hardening
 
-**Purpose:** Main attempt is to identify AI hacking threats, send it to my AI
+**Purpose:** Main attempt is to identify AI hacking threats, send them to my AI
 team to address, solve, and update.
 
-More people that actually run the software, the more data can be collected by
-the AI, and then more security can be shared amongst the world.
+Wider adoption means more people running the software, which gives the AI more
+real-world threat data — and that strengthens protections for everyone.
 
-**Reason for this update:** unpublished 0.1.24 draft after 0.1.23 (#69). Stages
-refined UI, new icons (Status theme #44 + tray Concept A/B+DAI), Status
-second-screen (#72), Close-under-tray-load / accidental Exit fix (#74), and
-red-team hardening from #73.
+**Reason for this update:** Publish 0.1.24 after 0.1.23 (#69). Ships refined
+UI, new icons (Status theme #44 + tray Concept A/B+DAI), Status second-screen
+(#72), Close-under-tray-load / accidental Exit fix (#74), and red-team
+hardening from #73.
 
 - Datas: `packaging/windows/defended-by-ai-icon.png`,
   `packaging/windows/tray-icon.png`, `packaging/windows/AntiAIHacker.ico`;
-  modules `theme.py` + `icon_factory.py` (hiddenimports verified on bump
-  branch).
-- Version pins; rebased onto `main` tip `59d52f2` (after #69 demo publish +
-  #70/#72/#73/#74); no demo publish from this draft.
+  modules `theme.py` + `icon_factory.py`.
+- Version pins; based on `main` after #69 + #70/#72/#73/#74.
 - Packaging DisplayVersion / `__version__`: **0.1.24**.
 
 ## 0.1.23 — Bundled tip demo (designer UI face)

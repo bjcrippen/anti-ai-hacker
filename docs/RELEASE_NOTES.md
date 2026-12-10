@@ -1,25 +1,25 @@
 # Release notes
 
-## 0.1.24 — Mission + tip visuals / hardening stage
+## 0.1.24 — Mission + tip visuals / hardening
 
-**Purpose:** Main attempt is to identify AI hacking threats, send it to my AI
+**Purpose:** Main attempt is to identify AI hacking threats, send them to my AI
 team to address, solve, and update.
 
-More people that actually run the software, the more data can be collected by
-the AI, and then more security can be shared amongst the world.
+Wider adoption means more people running the software, which gives the AI more
+real-world threat data — and that strengthens protections for everyone.
 
-**Reason for this update:** unpublished **0.1.24** draft after bundled
-**0.1.23** (#69). Stages tip contents already on `main`: refined UI/theme,
-new icons, Status second-screen (#72), Close-under-heavy-tray-load /
-accidental tray Exit fix (#74), and red-team hardening from #73.
+**Reason for this update:** Publish **0.1.24** after bundled **0.1.23** (#69).
+Ships tip contents from `main`: refined UI/theme, new icons, Status
+second-screen (#72), Close-under-heavy-tray-load / accidental tray Exit fix
+(#74), and red-team hardening from #73.
 
-### Visual package (already on tip; verified on this bump branch)
+### Visual package (on tip; included in this release)
 
 - Status theme tokens in `anti_ai_hacker/ui/theme.py` (#44).
 - Refined preview tray via `anti_ai_hacker/ui/icon_factory.py`
   `create_tray_glyph`: Concept A soft teal glow + muted faces + Concept B
   warm/cool visors + crisp ``DAI`` (**no eyes**).
-- Demo packaging datas (present on tip; no packaging fix needed):
+- Demo packaging datas:
   `packaging/windows/defended-by-ai-icon.png`,
   `packaging/windows/tray-icon.png`,
   `packaging/windows/AntiAIHacker.ico`
@@ -32,9 +32,7 @@ accidental tray Exit fix (#74), and red-team hardening from #73.
 
 - Version pins (`__version__`, DisplayVersion, pyproject, packaging mirrors,
   test asserts).
-- Rebased onto current `main` tip `59d52f2` (after #69 / 0.1.23 demo publish
-  from `ea25563`; tip also includes #70 / #72 / #73 / #74).
-- **Do not** merge or trigger demo publish from this draft.
+- Based on `main` tip after #69 / 0.1.23 plus #70 / #72 / #73 / #74.
 
 - Packaging DisplayVersion / `__version__`: **0.1.24**.
 
