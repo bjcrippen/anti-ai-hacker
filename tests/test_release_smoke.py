@@ -72,11 +72,12 @@ def test_update_dialog_contracts_exist() -> None:
 
 
 def test_update_dual_confirm_wording_in_source() -> None:
-    """Rebuild confirm must stay a separate Yes/No after update-available."""
+    """Install/restart confirm must stay a separate Yes/No after update-available."""
     updater = (
         REPO_ROOT / "anti_ai_hacker" / "ui" / "app_updater.py"
     ).read_text(encoding="utf-8")
-    assert "Rebuild now?" in updater
+    assert "Install and restart?" in updater
+    assert "Rebuild now?" not in updater
     assert "Would you like to update?" in updater
     assert "def user_may_apply_remote" in updater
     assert "prompt_rebuild_now" in updater
