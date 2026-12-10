@@ -4,15 +4,21 @@ from __future__ import annotations
 
 from anti_ai_hacker.ui.status_store import StatusEvent, StatusSnapshot
 from anti_ai_hacker.ui.status_view import (
+    CHEVRON_COLLAPSED,
+    CHEVRON_EXPANDED,
+    DEFAULT_MISSES_SLIPS_EXPANDED,
+    MISSES_SLIPS_SECTION_TITLE,
     TOGGLE_TO_COMPACT_LABEL,
     TOGGLE_TO_DETAILED_LABEL,
     detail_toggle_label,
     format_status_summary,
     is_compact_mode,
     list_scroll_policy,
+    misses_slips_chevron_label,
     normalize_detail_mode,
     scroll_moveto_fraction,
     toggle_detail_mode,
+    toggle_misses_slips_expanded,
 )
 
 
@@ -114,3 +120,14 @@ def test_scroll_moveto_fraction() -> None:
     assert scroll_moveto_fraction("preserve", 0.33) == 0.33
     assert scroll_moveto_fraction("preserve", -1.0) == 0.0
     assert scroll_moveto_fraction("preserve", 2.0) == 1.0
+
+
+def test_misses_slips_chevron_defaults_collapsed() -> None:
+    assert DEFAULT_MISSES_SLIPS_EXPANDED is False
+    assert MISSES_SLIPS_SECTION_TITLE == "Misses and slips"
+    assert CHEVRON_COLLAPSED == "▶"
+    assert CHEVRON_EXPANDED == "▼"
+    assert misses_slips_chevron_label(False) == "▶ Misses and slips"
+    assert misses_slips_chevron_label(True) == "▼ Misses and slips"
+    assert toggle_misses_slips_expanded(False) is True
+    assert toggle_misses_slips_expanded(True) is False

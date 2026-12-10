@@ -19,13 +19,16 @@ from anti_ai_hacker.ui.miss_telemetry import (
 from anti_ai_hacker.ui.status_store import StatusEvent, StatusStore
 from anti_ai_hacker.ui.status_view import (
     DEFAULT_DETAIL_MODE,
+    DEFAULT_MISSES_SLIPS_EXPANDED,
     StatusDetailMode,
     detail_toggle_label,
     format_status_summary,
     is_compact_mode,
     list_scroll_policy,
+    misses_slips_chevron_label,
     scroll_moveto_fraction,
     toggle_detail_mode,
+    toggle_misses_slips_expanded,
 )
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.theme import (
@@ -66,9 +69,14 @@ class StatusWindow:
         self._selected_event_id: str | None = None
         # Session-level preference (StatusWindow is long-lived on the tray).
         self._detail_mode: StatusDetailMode = DEFAULT_DETAIL_MODE
+        self._misses_slips_expanded = DEFAULT_MISSES_SLIPS_EXPANDED
+        self._body: ttk.Frame | None = None
         self._about: tk.Widget | None = None
         self._mid: ttk.Panedwindow | None = None
-        self._report: ttk.Labelframe | None = None
+        self._report: ttk.Frame | None = None
+        self._report_body: ttk.Frame | None = None
+        self._misses_toggle: ttk.Label | None = None
+        self._action_bar: ttk.Frame | None = None
         self._detail_toggle: ttk.Button | None = None
         self._expanded_geometry = "620x560"
         self._compact_geometry = "620x220"
@@ -138,8 +146,37 @@ class StatusWindow:
         frame = ttk.Frame(root, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
 
+        # Pin the action bar at the bottom so it stays visible in small windows.
+        # Pack bottom-first; the scrollable/collapsible body fills remaining space.
+        buttons = ttk.Frame(frame, style="ActionBar.TFrame")
+        buttons.pack(side=tk.BOTTOM, fill=tk.X)
+        self._action_bar = buttons
+        ttk.Button(
+            buttons,
+            text="Refresh now",
+            style="Accent.TButton",
+            command=self._refresh_clicked,
+        ).pack(side=tk.LEFT)
+        ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
+            side=tk.LEFT, padx=(btn_gap, 0)
+        )
+        self._detail_toggle = ttk.Button(
+            buttons,
+            text=detail_toggle_label(self._detail_mode),
+            command=self._toggle_detail_mode,
+        )
+        self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
+
+        ttk.Separator(frame, orient=tk.HORIZONTAL).pack(
+            side=tk.BOTTOM, fill=tk.X, pady=(section, tight)
+        )
+
+        body = ttk.Frame(frame)
+        body.pack(fill=tk.BOTH, expand=True)
+        self._body = body
+
         # Version badge — top-right (demo: vX.Y.Z-demo-windows; packaging: vX.Y.Z).
-        header = ttk.Frame(frame)
+        header = ttk.Frame(body)
         header.pack(fill=tk.X, pady=(0, section))
         ttk.Label(header, text="Anti AI Hacker", style="Brand.TLabel").pack(
             side=tk.LEFT, anchor=tk.NW
@@ -153,7 +190,7 @@ class StatusWindow:
 
         if self.demo_mode:
             banner = tk.Label(
-                frame,
+                body,
                 text=(
                     "DEMO MODE — Live Threat Monitor watches host signals · "
                     "synthetic eval remains for lab scores"
@@ -168,7 +205,7 @@ class StatusWindow:
             self._about = banner
         else:
             about = tk.Label(
-                frame,
+                body,
                 text=(
                     "Live Threat Monitor (default ON) watches process, file, and "
                     "network AI-tooling signals; may cross-ref live threat intel. "
@@ -188,7 +225,7 @@ class StatusWindow:
 
         if self.trial and self.trial.active:
             trial_banner = tk.Label(
-                frame,
+                body,
                 text=f"Trial: {self.trial.days_remaining} day(s) remaining",
                 padx=8,
                 pady=4,
@@ -197,11 +234,11 @@ class StatusWindow:
             trial_banner.pack(fill=tk.X, pady=(0, section))
 
         self.summary = ttk.Label(
-            frame, text="Loading…", style="Summary.TLabel", justify=tk.LEFT
+            body, text="Loading…", style="Summary.TLabel", justify=tk.LEFT
         )
         self.summary.pack(anchor=tk.W, pady=(0, section))
 
-        mid = ttk.Panedwindow(frame, orient=tk.HORIZONTAL)
+        mid = ttk.Panedwindow(body, orient=tk.HORIZONTAL)
         mid.pack(fill=tk.BOTH, expand=True)
         self._mid = mid
 
@@ -238,15 +275,26 @@ class StatusWindow:
             consent_line = (
                 "Install consent: undecided — local log only until first-run/install choice."
             )
-        report = ttk.Labelframe(
-            frame,
-            text="Report miss / FP / FN (local JSONL; install-time research consent)",
-            padding=6,
-        )
+
+        # Misses and slips — chevron (triangle) collapse; default collapsed.
+        report = ttk.Labelframe(body, text="", padding=6)
         report.pack(fill=tk.X, pady=(section, 0))
         self._report = report
-        ttk.Label(
+
+        misses_toggle = ttk.Label(
             report,
+            text=misses_slips_chevron_label(self._misses_slips_expanded),
+            style="SectionToggle.TLabel",
+            cursor="hand2",
+        )
+        misses_toggle.pack(anchor=tk.W)
+        misses_toggle.bind("<Button-1>", self._on_misses_slips_toggle)
+        self._misses_toggle = misses_toggle
+
+        report_body = ttk.Frame(report)
+        self._report_body = report_body
+        ttk.Label(
+            report_body,
             text=(
                 f"{consent_line}\n"
                 "Select a live_* event, or use Report miss… for something not detected. "
@@ -255,7 +303,7 @@ class StatusWindow:
             wraplength=580,
             justify=tk.LEFT,
         ).pack(anchor=tk.W, pady=(0, tight))
-        report_btns = ttk.Frame(report)
+        report_btns = ttk.Frame(report_body)
         report_btns.pack(fill=tk.X)
         ttk.Button(
             report_btns,
@@ -272,24 +320,7 @@ class StatusWindow:
             text="Report miss…",
             command=self._report_miss_dialog,
         ).pack(side=tk.LEFT)
-
-        buttons = ttk.Frame(frame)
-        buttons.pack(fill=tk.X, pady=(section, 0))
-        ttk.Button(
-            buttons,
-            text="Refresh now",
-            style="Accent.TButton",
-            command=self._refresh_clicked,
-        ).pack(side=tk.LEFT)
-        ttk.Button(buttons, text="Get Help", command=self._open_help).pack(
-            side=tk.LEFT, padx=(btn_gap, 0)
-        )
-        self._detail_toggle = ttk.Button(
-            buttons,
-            text=detail_toggle_label(self._detail_mode),
-            command=self._toggle_detail_mode,
-        )
-        self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
+        self._apply_misses_slips_expanded()
 
         # No Close button on Status — use the window manager chrome to dismiss.
         bind_close_protocol(root, self.close)
@@ -304,15 +335,46 @@ class StatusWindow:
         root.mainloop()
         self.root = None
         self._closing = False
+        self._body = None
         self._about = None
         self._mid = None
         self._report = None
+        self._report_body = None
+        self._misses_toggle = None
+        self._action_bar = None
         self._detail_toggle = None
 
     def _toggle_detail_mode(self) -> None:
         self._detail_mode = toggle_detail_mode(self._detail_mode)
         self._apply_detail_mode()
         self._render()
+
+    def _on_misses_slips_toggle(self, _event: object = None) -> None:
+        self._misses_slips_expanded = toggle_misses_slips_expanded(
+            self._misses_slips_expanded
+        )
+        self._apply_misses_slips_expanded()
+
+    def _apply_misses_slips_expanded(self) -> None:
+        """Show or hide Misses and slips body; update triangle chevron label."""
+        if self._misses_toggle is not None:
+            try:
+                self._misses_toggle.configure(
+                    text=misses_slips_chevron_label(self._misses_slips_expanded)
+                )
+            except tk.TclError:
+                pass
+        body = self._report_body
+        if body is None:
+            return
+        try:
+            if self._misses_slips_expanded:
+                if body.winfo_manager() == "":
+                    body.pack(fill=tk.X, pady=(SPACING["tight"], 0))
+            else:
+                body.pack_forget()
+        except tk.TclError:
+            pass
 
     def _apply_detail_mode(self, *, initial: bool = False) -> None:
         """Show or hide verbose panes; update toggle label and window size."""
@@ -340,25 +402,18 @@ class StatusWindow:
                 pass
 
     def _repack_detailed_panes(self) -> None:
-        """Restore about / mid / report above the action button row."""
-        if self.root is None:
+        """Restore about / mid / report inside the expandable body (above pinned bar)."""
+        if self.root is None or self._body is None:
             return
-        try:
-            outer = self.summary.master
-            children = list(outer.winfo_children())
-        except (AttributeError, tk.TclError):
-            return
-        if not children:
-            return
-        buttons = children[-1]
-
         section = SPACING["section"]
         if self._about is not None and self._about.winfo_manager() == "":
             self._about.pack(fill=tk.X, pady=(0, section), before=self.summary)
         if self._mid is not None and self._mid.winfo_manager() == "":
             self._mid.pack(fill=tk.BOTH, expand=True, after=self.summary)
         if self._report is not None and self._report.winfo_manager() == "":
-            self._report.pack(fill=tk.X, pady=(section, 0), before=buttons)
+            after = self._mid if self._mid is not None else self.summary
+            self._report.pack(fill=tk.X, pady=(section, 0), after=after)
+            self._apply_misses_slips_expanded()
 
     def _open_help(self) -> None:
         if self.root is None:
