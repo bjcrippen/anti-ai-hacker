@@ -69,7 +69,7 @@ def _clean_surface_tree() -> dict[str, str]:
             files[relative] = '''
                 text=(
                     "Installed-payload hits can offer quarantine or delete — never "
-                    "without your confirm. Local mirror on this PC is authoritative."
+                    "without your confirm. Synthetic eval is separate."
                 )
                 '''
         elif relative == "anti_ai_hacker/ui/live_monitor.py":
