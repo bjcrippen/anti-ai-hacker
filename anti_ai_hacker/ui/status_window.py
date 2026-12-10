@@ -83,7 +83,8 @@ class StatusWindow:
         self._action_bar: ttk.Frame | None = None
         self._detail_toggle: ttk.Button | None = None
         self._expanded_geometry = "620x560"
-        self._compact_geometry = "620x220"
+        # Compact keeps summary + pinned report chevron + action buttons.
+        self._compact_geometry = "620x280"
 
     def open(self) -> None:
         # Tray default-click + menu each spawn a daemon thread. Without a lock,
@@ -146,15 +147,20 @@ class StatusWindow:
         section = SPACING["section"]
         tight = SPACING["tight"]
         btn_gap = SPACING["button_gap"]
+        pane_pad = SPACING["tight"] + 2  # 6 — preview list chrome
 
         frame = ttk.Frame(root, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
 
-        # Pin the action bar at the bottom so it stays visible in small windows.
-        # Pack bottom-first; the scrollable/collapsible body fills remaining space.
-        buttons = ttk.Frame(frame, style="ActionBar.TFrame")
+        # Pin report-misses + action buttons at the bottom (pack bottom-first).
+        # Body fills remaining space above the hairline separator.
+        pinned = ttk.Frame(frame, style="ActionBar.TFrame")
+        pinned.pack(side=tk.BOTTOM, fill=tk.X)
+        self._action_bar = pinned
+
+        # Action row sits at the very bottom of the pinned stack.
+        buttons = ttk.Frame(pinned, style="ActionBar.TFrame")
         buttons.pack(side=tk.BOTTOM, fill=tk.X)
-        self._action_bar = buttons
         ttk.Button(
             buttons,
             text="Refresh now",
@@ -171,7 +177,68 @@ class StatusWindow:
         )
         self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
 
-        # Hairline above pinned bar — section gap matches preview rhythm.
+        consent = load_miss_consent()
+        if consent.approved:
+            consent_line = (
+                "Install consent: approved — reports are research-eligible "
+                "(no per-miss prompt)."
+            )
+        elif consent.decided:
+            consent_line = (
+                "Install consent: denied — local log only; research/build pipeline off "
+                "(product use unchanged)."
+            )
+        else:
+            consent_line = (
+                "Install consent: undecided — local log only until first-run/install choice."
+            )
+
+        # Report miss / FP / FN — pinned with the action bar (above buttons).
+        report = ttk.Labelframe(pinned, text="", padding=pane_pad)
+        report.pack(side=tk.BOTTOM, fill=tk.X, pady=(0, section))
+        self._report = report
+
+        misses_toggle = ttk.Label(
+            report,
+            text=misses_slips_chevron_label(self._misses_slips_expanded),
+            style="SectionToggle.TLabel",
+            cursor="hand2",
+        )
+        misses_toggle.pack(anchor=tk.W)
+        misses_toggle.bind("<Button-1>", self._on_misses_slips_toggle)
+        self._misses_toggle = misses_toggle
+
+        report_body = ttk.Frame(report)
+        self._report_body = report_body
+        ttk.Label(
+            report_body,
+            text=(
+                f"{consent_line}\n"
+                "Select a live_* event, or use Report miss… for something not detected."
+            ),
+            wraplength=580,
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W, pady=(0, tight))
+        report_btns = ttk.Frame(report_body)
+        report_btns.pack(fill=tk.X)
+        ttk.Button(
+            report_btns,
+            text="Mark false positive",
+            command=lambda: self._label_selected("false_positive"),
+        ).pack(side=tk.LEFT, padx=(0, btn_gap))
+        ttk.Button(
+            report_btns,
+            text="Mark false negative",
+            command=lambda: self._label_selected("false_negative"),
+        ).pack(side=tk.LEFT, padx=(0, btn_gap))
+        ttk.Button(
+            report_btns,
+            text="Report miss…",
+            command=self._report_miss_dialog,
+        ).pack(side=tk.LEFT)
+        self._apply_misses_slips_expanded()
+
+        # Hairline above the pinned stack — section gap matches preview rhythm.
         ttk.Separator(frame, orient=tk.HORIZONTAL).pack(
             side=tk.BOTTOM, fill=tk.X, pady=(section, section)
         )
@@ -252,7 +319,6 @@ class StatusWindow:
         mid.pack(fill=tk.BOTH, expand=True, pady=(0, 0))
         self._mid = mid
 
-        pane_pad = SPACING["tight"] + 2  # 6 — preview list chrome
         left = ttk.Labelframe(
             mid, text="Blocked IPs (synthetic eval)", padding=pane_pad
         )
@@ -277,64 +343,6 @@ class StatusWindow:
         event_scroll.pack(side=tk.RIGHT, fill=tk.Y)
         self.event_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.event_list.bind("<<ListboxSelect>>", self._on_event_select)
-
-        consent = load_miss_consent()
-        if consent.approved:
-            consent_line = "Install consent: approved — reports are research-eligible (no per-miss prompt)."
-        elif consent.decided:
-            consent_line = (
-                "Install consent: denied — local log only; research/build pipeline off "
-                "(product use unchanged)."
-            )
-        else:
-            consent_line = (
-                "Install consent: undecided — local log only until first-run/install choice."
-            )
-
-        # Report miss / FP / FN — chevron collapse; title matches preview.
-        report = ttk.Labelframe(body, text="", padding=pane_pad)
-        report.pack(fill=tk.X, pady=(section, 0))
-        self._report = report
-
-        misses_toggle = ttk.Label(
-            report,
-            text=misses_slips_chevron_label(self._misses_slips_expanded),
-            style="SectionToggle.TLabel",
-            cursor="hand2",
-        )
-        misses_toggle.pack(anchor=tk.W)
-        misses_toggle.bind("<Button-1>", self._on_misses_slips_toggle)
-        self._misses_toggle = misses_toggle
-
-        report_body = ttk.Frame(report)
-        self._report_body = report_body
-        ttk.Label(
-            report_body,
-            text=(
-                f"{consent_line}\n"
-                "Select a live_* event, or use Report miss… for something not detected."
-            ),
-            wraplength=580,
-            justify=tk.LEFT,
-        ).pack(anchor=tk.W, pady=(0, tight))
-        report_btns = ttk.Frame(report_body)
-        report_btns.pack(fill=tk.X)
-        ttk.Button(
-            report_btns,
-            text="Mark false positive",
-            command=lambda: self._label_selected("false_positive"),
-        ).pack(side=tk.LEFT, padx=(0, btn_gap))
-        ttk.Button(
-            report_btns,
-            text="Mark false negative",
-            command=lambda: self._label_selected("false_negative"),
-        ).pack(side=tk.LEFT, padx=(0, btn_gap))
-        ttk.Button(
-            report_btns,
-            text="Report miss…",
-            command=self._report_miss_dialog,
-        ).pack(side=tk.LEFT)
-        self._apply_misses_slips_expanded()
 
         # No Close button on Status — use the window manager chrome to dismiss.
         bind_close_protocol(root, self.close)
@@ -400,12 +408,12 @@ class StatusWindow:
             self._detail_toggle.configure(text=detail_toggle_label(self._detail_mode))
 
         if compact:
+            # Report-misses stays in the pinned bottom stack (like action buttons).
             for widget in (
                 self._demo_banner,
                 self._about,
                 self._trial_banner,
                 self._mid,
-                self._report,
             ):
                 if widget is None:
                     continue
@@ -425,7 +433,7 @@ class StatusWindow:
                 pass
 
     def _repack_detailed_panes(self) -> None:
-        """Restore banners / mid / report inside the expandable body (above pinned bar)."""
+        """Restore banners / mid inside the expandable body (above pinned stack)."""
         if self.root is None or self._body is None:
             return
         section = SPACING["section"]
@@ -450,10 +458,6 @@ class StatusWindow:
             )
         if self._mid is not None and self._mid.winfo_manager() == "":
             self._mid.pack(fill=tk.BOTH, expand=True, after=self.summary)
-        if self._report is not None and self._report.winfo_manager() == "":
-            after = self._mid if self._mid is not None else self.summary
-            self._report.pack(fill=tk.X, pady=(section, 0), after=after)
-            self._apply_misses_slips_expanded()
 
     def _open_help(self) -> None:
         if self.root is None:

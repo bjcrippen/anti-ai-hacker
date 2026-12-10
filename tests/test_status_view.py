@@ -8,6 +8,7 @@ from anti_ai_hacker.ui.status_view import (
     CHEVRON_EXPANDED,
     DEFAULT_MISSES_SLIPS_EXPANDED,
     MISSES_SLIPS_SECTION_TITLE,
+    REPORT_MISSES_PINNED_TO_ACTION_BAR,
     TOGGLE_TO_COMPACT_LABEL,
     TOGGLE_TO_DETAILED_LABEL,
     detail_toggle_label,
@@ -141,3 +142,4 @@ def test_misses_slips_chevron_defaults_collapsed() -> None:
     assert misses_slips_chevron_label(True) == "▼ Report miss / FP / FN"
     assert toggle_misses_slips_expanded(False) is True
     assert toggle_misses_slips_expanded(True) is False
+    assert REPORT_MISSES_PINNED_TO_ACTION_BAR is True
