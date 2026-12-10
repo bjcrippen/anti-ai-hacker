@@ -19,6 +19,24 @@ DEFAULT_DETAIL_MODE: StatusDetailMode = "detailed"
 # Treat yview bottom >= 1 - epsilon as "already at bottom" (sticky follow).
 SCROLL_BOTTOM_EPSILON = 0.02
 
+# Misses and slips section — chevron (triangle) collapse control.
+MISSES_SLIPS_SECTION_TITLE = "Misses and slips"
+CHEVRON_COLLAPSED = "▶"
+CHEVRON_EXPANDED = "▼"
+# Prefer collapsed by default to save vertical space in small windows.
+DEFAULT_MISSES_SLIPS_EXPANDED = False
+
+
+def misses_slips_chevron_label(expanded: bool) -> str:
+    """Triangle chevron + section title for the Misses and slips header."""
+    mark = CHEVRON_EXPANDED if expanded else CHEVRON_COLLAPSED
+    return f"{mark} {MISSES_SLIPS_SECTION_TITLE}"
+
+
+def toggle_misses_slips_expanded(expanded: bool) -> bool:
+    """Flip Misses and slips body visibility."""
+    return not bool(expanded)
+
 
 def normalize_detail_mode(value: object) -> StatusDetailMode:
     """Coerce stored/session values to a known detail mode."""

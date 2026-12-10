@@ -90,3 +90,11 @@ def test_theme_font_keys_cover_status_chrome() -> None:
     for key in ("brand", "title", "body", "summary", "banner", "list", "muted"):
         assert key in theme.FONTS
         assert theme.FONTS[key][0] == "Segoe UI"
+
+
+def test_theme_surface_and_border_tokens() -> None:
+    """Pinned action bar / Labelframe edges use surface + border slate tokens."""
+    assert theme.COLORS["surface"] == "#ffffff"
+    assert theme.COLORS["border"] == "#cbd5e1"
+    assert theme.COLORS["text_secondary"] == "#1e293b"
+    assert theme.COLORS["accent_fg"] == "#ecfdf5"

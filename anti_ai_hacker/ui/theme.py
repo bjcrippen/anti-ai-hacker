@@ -85,6 +85,9 @@ def apply_window_theme(root: Any) -> Any:
         "TLabelframe",
         background=COLORS["bg"],
         foreground=COLORS["text"],
+        bordercolor=COLORS["border"],
+        lightcolor=COLORS["border"],
+        darkcolor=COLORS["border"],
     )
     style.configure(
         "TLabelframe.Label",
@@ -92,13 +95,48 @@ def apply_window_theme(root: Any) -> Any:
         foreground=COLORS["text_secondary"],
         font=FONTS["body_bold"],
     )
-    style.configure("TButton", font=FONTS["body"], padding=4)
+    style.configure(
+        "TPanedwindow",
+        background=COLORS["bg"],
+    )
+    style.configure(
+        "TSeparator",
+        background=COLORS["border"],
+    )
+    style.configure(
+        "Vertical.TScrollbar",
+        background=COLORS["border"],
+        troughcolor=COLORS["bg"],
+        arrowcolor=COLORS["text_secondary"],
+        bordercolor=COLORS["border"],
+    )
+    style.configure(
+        "TButton",
+        font=FONTS["body"],
+        padding=4,
+        background=COLORS["surface"],
+        foreground=COLORS["text"],
+        bordercolor=COLORS["border"],
+        lightcolor=COLORS["surface"],
+        darkcolor=COLORS["border"],
+    )
+    try:
+        style.map(
+            "TButton",
+            background=[("active", COLORS["border"]), ("pressed", COLORS["border"])],
+            foreground=[("active", COLORS["text"])],
+        )
+    except Exception:  # noqa: BLE001
+        pass
     style.configure(
         "Accent.TButton",
         font=FONTS["body"],
         padding=4,
         background=COLORS["accent"],
         foreground=COLORS["accent_fg"],
+        bordercolor=COLORS["accent"],
+        lightcolor=COLORS["accent"],
+        darkcolor=COLORS["accent"],
     )
     try:
         style.map(
@@ -131,6 +169,17 @@ def apply_window_theme(root: Any) -> Any:
         background=COLORS["bg"],
         foreground=COLORS["text"],
         font=FONTS["title"],
+    )
+    # Chevron section headers (Misses and slips) — slate text, hand cursor set in UI.
+    style.configure(
+        "SectionToggle.TLabel",
+        background=COLORS["bg"],
+        foreground=COLORS["text_secondary"],
+        font=FONTS["body_bold"],
+    )
+    style.configure(
+        "ActionBar.TFrame",
+        background=COLORS["bg"],
     )
     return style
 
