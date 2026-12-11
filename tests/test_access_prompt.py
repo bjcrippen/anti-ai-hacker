@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from anti_ai_hacker.ui.access_prompt import (
+    ACCESS_PROMPT_TITLE,
+    ALLOW_BUTTON_LABEL,
+    DENY_BUTTON_LABEL,
     AccessAttempt,
     AccessGate,
     describe_access_prompt,
@@ -119,8 +122,17 @@ def test_prompt_content_includes_inbound_identity() -> None:
     assert attempt.attempt_id in body
     assert "Allow" in body and "Deny" in body
     assert "held" in body.lower() or "HELD" in body
+    assert "HELD (awaiting Allow/Deny)" in body
+    assert "BLOCKED" not in body
     assert "out of scope" in body.lower()
     assert subject_from_finding(finding).startswith("Process")
+    # Chrome must say hold (not OS block) — matches #90 honest gate copy.
+    assert "held for review" in ACCESS_PROMPT_TITLE.lower()
+    assert "hold" in ALLOW_BUTTON_LABEL.lower()
+    assert "held" in DENY_BUTTON_LABEL.lower()
+    assert "block" not in ALLOW_BUTTON_LABEL.lower()
+    assert "block" not in DENY_BUTTON_LABEL.lower()
+    assert "block" not in ACCESS_PROMPT_TITLE.lower()
 
 
 def test_run_access_prompt_allow_and_deny_hooks() -> None:

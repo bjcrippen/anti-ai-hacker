@@ -82,6 +82,7 @@ def format_status_summary(
     demo_mode: bool = False,
     trial: TrialStatus | None = None,
     containment_pending: int = 0,
+    access_holds_pending: int = 0,
 ) -> str:
     """
     Build the summary label text for the Status window.
@@ -103,6 +104,8 @@ def format_status_summary(
     trial_line = ""
     if trial and trial.active:
         trial_line = f"Trial: {trial.days_remaining} day(s) remaining\n"
+    holds = max(0, int(access_holds_pending))
+    pending = max(0, int(containment_pending))
 
     if compact:
         event_n = len(snap.recent_events)
@@ -116,6 +119,7 @@ def format_status_summary(
             f"blocked {snap.blocked} · slipped {snap.slipped} · "
             f"detect {snap.detection_rate:.1%} · FPR {snap.false_positive_rate:.1%}\n"
             f"Miss/FP/FN reports: {snap.miss_report_count} · "
+            f"Access holds: {holds} · Containment pending: {pending} · "
             f"events {event_n} · blocked IPs {ip_n} · "
             f"last eval {_fmt_ts(snap.last_eval_at)}"
         )
@@ -129,11 +133,11 @@ def format_status_summary(
             f"slipped={stats.get('slipped', 0)}"
         )
     patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
-    pending = max(0, int(containment_pending))
     # Live Threat Monitor + miss handoff lead; lab eval is secondary.
+    # Access holds = slip-class Allow/Deny awaiting a decision (in-app hold).
     return (
         f"Live hits: {snap.live_hit_count} · Miss reports: {snap.miss_report_count} · "
-        f"Containment pending: {pending}\n"
+        f"Access holds: {holds} · Containment pending: {pending}\n"
         f"Live Threat Monitor: {live_state} · ({live_cats}) · "
         f"last scan {_fmt_ts(snap.last_live_scan_at)}\n"
         f"Lab eval (synthetic): classified {snap.total_classified} · "

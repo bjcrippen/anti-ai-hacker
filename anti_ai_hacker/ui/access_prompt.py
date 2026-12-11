@@ -62,6 +62,14 @@ class AccessAttempt:
     def may_proceed(self) -> bool:
         return self.state == "allowed"
 
+    def user_facing_state(self) -> str:
+        """Honest Status/prompt label — soft in-app hold, not OS block."""
+        if self.state == "allowed":
+            return "ALLOWED (hold released)"
+        if self.state == "denied":
+            return "HELD (denied)"
+        return "HELD (awaiting Allow/Deny)"
+
     def describe_for_user(self) -> str:
         """Prompt body: identifiable inbound attempt info for Allow/Deny."""
         target_line = (
@@ -76,14 +84,19 @@ class AccessAttempt:
             f"Detail: {self.detail}\n"
             f"Attempt id: {self.attempt_id}\n"
             f"Detected at: {self.detected_at}\n"
-            f"Current state: {self.state.upper()} "
-            f"(held until you allow)\n\n"
+            f"Current state: {self.user_facing_state()}\n\n"
             "This is an in-app hold (Allow/Deny records your decision). "
             "OS process kill and network firewall blocking are out of scope; "
             "installed payloads may still get a separate quarantine/delete offer.\n\n"
             "Allow — release the hold for this attempt.\n"
             "Deny — keep it held (default if you close or do not answer)."
         )
+
+
+# User-facing chrome (must not imply OS kill / firewall).
+ACCESS_PROMPT_TITLE = "Anti AI Hacker — Slip held for review"
+ALLOW_BUTTON_LABEL = "Allow (release hold)"
+DENY_BUTTON_LABEL = "Deny (keep held)"
 
 
 PromptFn = Callable[[AccessAttempt], Decision]
@@ -225,7 +238,7 @@ def prompt_access_decision_tk(attempt: AccessAttempt) -> Decision:
         pass
 
     dialog = tk.Toplevel(root)
-    dialog.title("Anti AI Hacker — Blocked access attempt")
+    dialog.title(ACCESS_PROMPT_TITLE)
     try:
         dialog.attributes("-topmost", True)
     except tk.TclError:
@@ -250,12 +263,12 @@ def prompt_access_decision_tk(attempt: AccessAttempt) -> Decision:
 
     ttk.Button(
         buttons,
-        text="Allow (release block)",
+        text=ALLOW_BUTTON_LABEL,
         command=lambda: pick("allow"),
     ).pack(side=tk.LEFT, padx=(0, 6))
     ttk.Button(
         buttons,
-        text="Deny (keep blocked)",
+        text=DENY_BUTTON_LABEL,
         command=lambda: pick("deny"),
     ).pack(side=tk.RIGHT)
 

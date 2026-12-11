@@ -75,7 +75,9 @@ def test_detail_toggle_labels() -> None:
 
 def test_format_status_summary_compact_omits_patterns() -> None:
     detailed = format_status_summary(_snap(), mode="detailed")
-    compact = format_status_summary(_snap(), mode="compact")
+    compact = format_status_summary(
+        _snap(), mode="compact", access_holds_pending=1, containment_pending=2
+    )
     assert "Per-pattern (synthetic):" in detailed
     assert "prompt_injection" in detailed
     assert "Per-pattern (synthetic):" not in compact
@@ -84,15 +86,21 @@ def test_format_status_summary_compact_omits_patterns() -> None:
     assert "events 2" in compact
     assert "blocked IPs 2" in compact
     assert "Miss/FP/FN reports: 2" in compact
+    assert "Access holds: 1" in compact
+    assert "Containment pending: 2" in compact
 
 
 def test_format_status_summary_detailed_matches_preview_headline() -> None:
     """Detailed summary uses ·-separated preview counters (no Mode/Trial dup)."""
     text = format_status_summary(
-        _snap(), mode="detailed", demo_mode=True, containment_pending=3
+        _snap(),
+        mode="detailed",
+        demo_mode=True,
+        containment_pending=3,
+        access_holds_pending=2,
     )
     assert text.startswith(
-        "Live hits: 4 · Miss reports: 2 · Containment pending: 3"
+        "Live hits: 4 · Miss reports: 2 · Access holds: 2 · Containment pending: 3"
     )
     assert "Lab eval (synthetic): classified 10 · blocked 7 · slipped 3" in text
     assert "Mode: DEMO" not in text

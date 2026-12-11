@@ -10,6 +10,7 @@ from tkinter import messagebox, simpledialog, ttk
 from typing import Callable
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
+from anti_ai_hacker.ui.access_prompt import default_access_gate
 from anti_ai_hacker.ui.build_version import display_version
 from anti_ai_hacker.ui.containment_candidates import default_containment_queue
 from anti_ai_hacker.ui.daily_posts import latest_daily_post
@@ -827,6 +828,10 @@ class StatusWindow:
             pending = default_containment_queue().pending_count()
         except Exception:  # noqa: BLE001 — never block Status paint on queue
             pending = 0
+        try:
+            access_holds = default_access_gate().pending_count()
+        except Exception:  # noqa: BLE001 — never block Status paint on gate
+            access_holds = 0
         self._refresh_about_from_daily_posts()
         self.summary.configure(
             text=format_status_summary(
@@ -835,6 +840,7 @@ class StatusWindow:
                 demo_mode=self.demo_mode,
                 trial=self.trial,
                 containment_pending=pending,
+                access_holds_pending=access_holds,
             )
         )
 
