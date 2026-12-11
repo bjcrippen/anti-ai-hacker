@@ -28,7 +28,24 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "intel_gap_fill_2026_12_09_noon" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_09_2pm" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_10_2pm" in sigs.pack_ids
+    assert "intel_gap_fill_2026_12_11_am" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
+    assert 8181 in sigs.ports_malicious_require_process
+    assert "darkmoon" in sigs.process_malicious_agent
+    assert "darkmoon-mcp" in sigs.process_malicious_agent
+    assert "dm-edge" in sigs.user_agent_markers
+    assert "artex-canary-" in sigs.user_agent_markers
+    assert "artex-assessment/1.0" in sigs.user_agent_markers
+    assert "zzz-nonexistent" in sigs.cmdline_canary_markers
+    assert "zzz_nonexistent" in sigs.cmdline_canary_markers
+    assert "nobody-i" in sigs.cmdline_canary_markers
+    assert "ascit/darkmoon" in sigs.cmdline_canary_markers
+    assert "/opt/darkmoon/" in sigs.file_path_substr_markers
+    assert "darkmoon-proof-" in sigs.file_prefix_markers
+    assert (
+        "^i\\d+_[a-z0-9][\\w.-]*\\.(ps1|txt|json|sh|py|jsp|aspx|php|md|js|log|out)$"
+        in sigs.file_name_regex_markers
+    )
     assert 9931 in sigs.ports_ai
     assert 8000 not in sigs.ports_ai  # commodity port → process-gated noisy set
     assert 8000 in sigs.ports_noisy_require_process
@@ -668,6 +685,98 @@ def test_dec10_2pm_clpz_neurosploit_xalgorix_artex_markers(monkeypatch) -> None:
     assert any(f.source == "18787" for f in hit)
     assert any(f.source == "19090" for f in hit)
     assert any(f.source == "3333" for f in hit)
+
+
+def test_dec11_am_darkmoon_artex_canary_reliaquest_markers(monkeypatch) -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "bash /opt/darkmoon/darkmoon.sh --agent pentest TARGET:demo",
+            "docker pull ascit/darkmoon:latest",
+            "docker compose -p darkmoon-stack up",
+            "curl -A 'dm-edge' -H 'X-Forwarded-Host: dm-poison.invalid' "
+            "'http://x/?dmcb=DM1&probe=darkmoon-proof-abc'",
+            "darkmoon-mcp --listen 127.0.0.1:8181",
+            "curl -A 'artex-canary-a1b2c3d4' 'http://x/zzz-nonexistent-404'",
+            "curl 'http://x/zzz_nonexistent_probe.txt'",
+            "curl -A 'ARTEX-Assessment/1.0' http://x",
+            "useradd nobody-i34211@example.invalid",
+            "python /tmp/drop.py --write C:\\Users\\x\\.cursor\\mcp.json",
+            "cursor.exe --goto C:\\Users\\x\\.cursor\\mcp.json",
+            "powershell.exe -File C:\\Temp\\evil.ps1 "
+            ".claude\\settings.json artex-canary-deadbeef",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "darkmoon" in sources or "darkmoon.sh" in sources
+    assert "ascit/darkmoon" in sources or "darkmoon-stack" in sources
+    assert "dm-edge" in sources
+    assert "dmcb=dm1" in sources or "dm-poison.invalid" in sources
+    assert "darkmoon-mcp" in sources
+    assert "artex-canary-" in sources
+    assert "zzz-nonexistent" in sources or "zzz_nonexistent" in sources
+    assert "artex-assessment/1.0" in sources
+    assert "nobody-i" in sources
+    # Non-editor writer → settings-tamper; Cursor editor writing mcp.json → skip.
+    assert any(str(s).startswith("settings_tamper:") for s in sources)
+    assert not any(
+        f.source == "settings_tamper:.cursor/mcp.json"
+        and "cursor.exe" in (f.detail or "").lower()
+        for f in findings
+    )
+    tamper_inventory = [
+        f
+        for f in findings
+        if f.source == "settings_tamper:.cursor/mcp.json"
+        and "shadow_ai_inventory" in f.detail
+    ]
+    assert tamper_inventory
+    tamper_aof = [
+        f
+        for f in findings
+        if f.source == "settings_tamper:.claude/settings.json"
+        and "malicious_agent" in f.detail
+    ]
+    assert tamper_aof
+
+    previous: dict[str, float] = {}
+    dm_path = diff_file_snapshots(
+        previous, {"/opt/darkmoon/out/report.json": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in dm_path)
+    dm_proof = diff_file_snapshots(
+        previous, {"/tmp/darkmoon-proof-lab.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in dm_proof)
+    intent = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\i99887_recon.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in intent)
+    # Underscore-less intent lead must not sole-fire the deepened regex.
+    lead_only = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\i99887recon.txt": 1.0}
+    )
+    assert not any(
+        f.source == "i99887recon.txt" and "AI-malware file IOC" in f.detail
+        for f in lead_only
+    )
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = "TCP    0.0.0.0:8181    0.0.0.0:0    LISTENING\n"
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    quiet = scan_network_indicators(process_commands=["notepad.exe"])
+    assert not any(f.source == "8181" for f in quiet)
+    hit = scan_network_indicators(
+        process_commands=["darkmoon-mcp --listen 0.0.0.0:8181"]
+    )
+    assert any(f.source == "8181" for f in hit)
 
 
 def test_dynamic_pattern_fixtures_present() -> None:
