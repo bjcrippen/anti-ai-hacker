@@ -29,19 +29,37 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "intel_gap_fill_2026_12_09_2pm" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_10_2pm" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_11_am" in sigs.pack_ids
+    assert "intel_gap_fill_2026_12_11_pm" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 8181 in sigs.ports_malicious_require_process
+    assert 19000 in sigs.ports_malicious_require_process
+    assert 18080 in sigs.ports_malicious_require_process
     assert "darkmoon" in sigs.process_malicious_agent
     assert "darkmoon-mcp" in sigs.process_malicious_agent
+    assert "airsuperman" in sigs.process_malicious_agent
+    assert "cybersuperman" in sigs.process_malicious_agent
     assert "dm-edge" in sigs.user_agent_markers
     assert "artex-canary-" in sigs.user_agent_markers
     assert "artex-assessment/1.0" in sigs.user_agent_markers
+    assert "pterodactylscan" in sigs.user_agent_markers
+    assert "c211-gitprobe" in sigs.user_agent_markers
+    assert "origin-probe-80" in sigs.user_agent_markers
+    assert "admin-probe/" in sigs.user_agent_markers
+    assert "ak47-http-probe" in sigs.user_agent_markers
+    assert "nginx-ssl early hints" in sigs.user_agent_markers
     assert "zzz-nonexistent" in sigs.cmdline_canary_markers
     assert "zzz_nonexistent" in sigs.cmdline_canary_markers
     assert "nobody-i" in sigs.cmdline_canary_markers
     assert "ascit/darkmoon" in sigs.cmdline_canary_markers
+    assert "artex_probe_unset" in sigs.cmdline_canary_markers
+    assert "zz27556" in sigs.cmdline_canary_markers
+    assert "zz27556ok" in sigs.cmdline_canary_markers
     assert "/opt/darkmoon/" in sigs.file_path_substr_markers
     assert "darkmoon-proof-" in sigs.file_prefix_markers
+    assert "zz27556" in sigs.file_prefix_markers
+    assert "artex_p2.aspx" in sigs.file_name_markers
+    assert "acrobat_compat.dll" in sigs.file_name_markers
+    assert "^artex_.+\\.b64$" in sigs.file_name_regex_markers
     assert (
         "^i\\d+_[a-z0-9][\\w.-]*\\.(ps1|txt|json|sh|py|jsp|aspx|php|md|js|log|out)$"
         in sigs.file_name_regex_markers
@@ -685,6 +703,93 @@ def test_dec10_2pm_clpz_neurosploit_xalgorix_artex_markers(monkeypatch) -> None:
     assert any(f.source == "18787" for f in hit)
     assert any(f.source == "19090" for f in hit)
     assert any(f.source == "3333" for f in hit)
+
+
+def test_dec11_pm_arcticwolf_vapor_cybersuperman_markers(monkeypatch) -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "curl -A 'PterodactylScan/2.0' http://x",
+            "curl -A 'c211-gitprobe/1.0' http://x",
+            "curl -A 'origin-probe-80/2.0' http://x",
+            "curl -A 'admin-probe/1.0' http://x",
+            "curl -A 'AK47-HTTP-Probe/1.0' http://x",
+            "curl -A 'nginx-ssl early hints' http://x",
+            "powershell.exe Write-Output ARTEX_PROBE_UNSET stage",
+            "airsuperMAN --listen 19000 /leak",
+            "CyberSuperMan --console 18080",
+            "curl http://x/zz27556p.php ZZ27556OK",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "pterodactylscan" in sources
+    assert "c211-gitprobe" in sources
+    assert "origin-probe-80" in sources
+    assert "admin-probe/" in sources
+    assert "ak47-http-probe" in sources
+    assert "nginx-ssl early hints" in sources
+    assert "artex_probe_unset" in sources
+    assert "airsuperman" in sources
+    assert "cybersuperman" in sources
+    assert "zz27556" in sources or "zz27556ok" in sources
+
+    previous: dict[str, float] = {}
+    aspx = diff_file_snapshots(
+        previous, {r"C:\inetpub\wwwroot\artex_p2.aspx": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in aspx)
+    b64 = diff_file_snapshots(
+        previous, {r"C:\Users\x\AppData\Local\Temp\artex_stage.b64": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in b64)
+    dll = diff_file_snapshots(
+        previous, {r"C:\ProgramData\Nitro\acrobat_compat.dll": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in dll)
+    zz = diff_file_snapshots(
+        previous, {r"C:\inetpub\wwwroot\zz27556p.php": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in zz)
+    zz_zip = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\zz27556drop.zip": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in zz_zip)
+    # FP hygiene: Pressgang/Graphode/JetBrains leads must not sole-fire.
+    pressgang = scan_suspicious_processes(["systemd --user"])
+    assert not any(f.source == "systemd" for f in pressgang)
+    edge = scan_suspicious_processes(["edge.exe"])
+    assert not any(f.source == "edge" for f in edge)
+    jcef = diff_file_snapshots(
+        previous, {r"C:\Tools\jcef_helper.exe": 1.0}
+    )
+    assert not any(
+        f.source == "jcef_helper.exe" and "AI-malware file IOC" in f.detail
+        for f in jcef
+    )
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = (
+                "TCP    0.0.0.0:19000    0.0.0.0:0    LISTENING\n"
+                "TCP    0.0.0.0:18080    0.0.0.0:0    LISTENING\n"
+            )
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    quiet = scan_network_indicators(process_commands=["notepad.exe"])
+    assert not any(f.source in {"19000", "18080"} for f in quiet)
+    hit = scan_network_indicators(
+        process_commands=[
+            "airsuperMAN --listen 0.0.0.0:19000 /leak",
+            "CyberSuperMan --console :18080",
+        ]
+    )
+    assert any(f.source == "19000" for f in hit)
+    assert any(f.source == "18080" for f in hit)
 
 
 def test_dec11_am_darkmoon_artex_canary_reliaquest_markers(monkeypatch) -> None:

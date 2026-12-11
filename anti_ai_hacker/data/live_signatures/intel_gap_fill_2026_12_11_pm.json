@@ -1,0 +1,137 @@
+{
+  "pack_id": "intel_gap_fill_2026_12_11_pm",
+  "version": 1,
+  "updated": "2026-12-11",
+  "license_notes": "Curated 2026-12-11 America/Los_Angeles 12PM research encode. Host/file/process/UA/cmdline/port co-signals only. Skip: CipherCortex IP/cert feed (P2; no unique host literals beyond acrobat_compat.dll already from CrowdStrike), Pressgang systemd --user / Graphode bare edge.exe / JetBrains jcef_helper+libcef (gated leads — never sole), bare 19000/18080/chisel, spa-api-recon (already packed). Do NOT duplicate morning #91 DarkMoon / ARTEX canary widen / ReliaQuest UA / settings-tamper. Legitimate LLM APIs stay inventory-only.",
+  "sources": [
+    "SRC-ARCTICWOLF-AGENTIC",
+    "SRC-CROWDSTRIKE-VAPOR-DEC10",
+    "SRC-GROUPIB-CYBERSUPERMAN"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "ARTEX",
+    "BLOODALCHEMY",
+    "VAPOR_PANDA",
+    "CyberSuperMan"
+  ],
+  "process_inventory": [],
+  "process_malicious_agent": [
+    "airsuperman",
+    "cybersuperman"
+  ],
+  "ports_ai": [],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [19000, 18080],
+  "hosts_inventory": [],
+  "hosts_malicious_agent": [],
+  "file_name_markers": [
+    "artex_p2.aspx",
+    "artex_sh.aspx",
+    "artex_t.aspx",
+    "acrobat_compat.dll",
+    "zz27556p.php"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [
+    "zz27556"
+  ],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".png",
+    ".log",
+    ".sh",
+    ".js",
+    ".json",
+    ".pem",
+    ".key",
+    ".pdf",
+    ".out",
+    ".py",
+    ".b64",
+    ".dll"
+  ],
+  "file_prefix_regex_markers": [],
+  "file_name_regex_markers": [
+    "^artex_.+\\.b64$"
+  ],
+  "file_path_substr_markers": [
+    "zz27556pkg"
+  ],
+  "file_path_substr_markers_inventory": [],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "pterodactylscan",
+    "c211-gitprobe",
+    "origin-probe-80",
+    "admin-probe/",
+    "ak47-http-probe",
+    "nginx-ssl early hints"
+  ],
+  "cmdline_canary_markers": [
+    "artex_probe_unset",
+    "airsuperman",
+    "cybersuperman",
+    "zz27556",
+    "zz27556ok"
+  ],
+  "intent_id_anchors": [
+    "pterodactylscan",
+    "c211-gitprobe",
+    "origin-probe-80",
+    "ak47-http-probe",
+    "airsuperman",
+    "cybersuperman",
+    "zz27556",
+    "acrobat_compat"
+  ],
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "arcticwolf-agentic",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "family:aof",
+        "source:SRC-ARCTICWOLF-AGENTIC"
+      ],
+      "note": "Arctic Wolf Agentic Intrusions Dec-2 host tray: artex_p2/sh/t.aspx, artex_*.b64, ARTEX_PROBE_UNSET; UAs PterodactylScan/c211-gitprobe/origin-probe-80/admin-probe/AK47-HTTP-Probe/nginx-ssl early hints. spa-api-recon corroboration only (already packed). *.oast.online skip_nids."
+    },
+    {
+      "marker": "acrobat_compat",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:bloodalchemy",
+        "family:vapor_panda",
+        "source:SRC-CROWDSTRIKE-VAPOR-DEC10"
+      ],
+      "note": "CrowdStrike VAPOR PANDA Dec-10: BLOODALCHEMY second loader acrobat_compat.dll with Nitro Pro rename. Pressgang systemd --user / Graphode edge.exe / JetBrains jcef_helper+libcef remain gated leads — never sole."
+    },
+    {
+      "marker": "cybersuperman",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:cybersuperman",
+        "family:aof",
+        "source:SRC-GROUPIB-CYBERSUPERMAN"
+      ],
+      "note": "Group-IB CyberSuperMan Dec-10: airsuperMAN title/:19000 (+/leak), CyberSuperMan/:18080, zz27556* webshell/theme + ZZ27556OK. Ports require malicious process/UA/canary co-signal. Cert CN/IPs skip_nids. Bare 19000/18080/chisel never sole."
+    }
+  ]
+}
