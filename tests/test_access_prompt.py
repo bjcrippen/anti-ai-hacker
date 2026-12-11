@@ -254,7 +254,7 @@ def test_live_monitor_registers_block_first_gate() -> None:
     assert gate.pending_count() >= 1
     snap = store.snapshot()
     kinds = [e.kind for e in snap.recent_events]
-    assert "access_blocked" in kinds
+    assert "access_hold" in kinds
     # Synthetic IP pane must not absorb marker/port source strings.
     assert "8787" not in snap.blocked_ips
     assert "11434" not in snap.blocked_ips

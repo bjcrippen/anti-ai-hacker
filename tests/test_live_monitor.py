@@ -192,7 +192,7 @@ def test_adversarial_status_store_inputs_bounded() -> None:
             source=f"src-{i}-{huge[:32]}",
         )
         store.note_blocked_ip(f"10.0.0.{i}")
-        store.add_event("access_blocked", nasty)
+        store.add_event("access_hold", nasty)
     snap = store.snapshot()
     assert len(snap.recent_events) <= 20
     assert len(snap.blocked_ips) <= 5
