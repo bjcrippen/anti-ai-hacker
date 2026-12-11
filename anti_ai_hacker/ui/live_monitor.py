@@ -1057,8 +1057,10 @@ class LiveThreatMonitor:
         try:
             gated = self._access_gate.register_findings(published)
             for attempt in gated:
+                # Event kind must match Access chrome (#92): soft in-app hold,
+                # not OS block / firewall (user-facing Status list shows kind).
                 self.store.add_event(
-                    "access_blocked",
+                    "access_hold",
                     (
                         f"Held for Allow/Deny — {attempt.subject} "
                         f"(id={attempt.attempt_id})"

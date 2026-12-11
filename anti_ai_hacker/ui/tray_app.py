@@ -346,7 +346,7 @@ class TrayApplication:
                     )
             except Exception as exc:  # noqa: BLE001
                 self.store.add_event(
-                    "error", f"Access prompt failed (attempt stays blocked): {exc}"
+                    "error", f"Access prompt failed (attempt stays held): {exc}"
                 )
 
     def _start_containment_offers(self) -> None:
