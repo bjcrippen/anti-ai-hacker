@@ -30,10 +30,12 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "intel_gap_fill_2026_12_10_2pm" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_11_am" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_11_pm" in sigs.pack_ids
+    assert "intel_gap_fill_2026_12_11_2pm" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 8181 in sigs.ports_malicious_require_process
     assert 19000 in sigs.ports_malicious_require_process
     assert 18080 in sigs.ports_malicious_require_process
+    assert 16000 in sigs.ports_malicious_require_process
     assert "darkmoon" in sigs.process_malicious_agent
     assert "darkmoon-mcp" in sigs.process_malicious_agent
     assert "airsuperman" in sigs.process_malicious_agent
@@ -43,6 +45,11 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "artex-assessment/1.0" in sigs.user_agent_markers
     assert "pterodactylscan" in sigs.user_agent_markers
     assert "c211-gitprobe" in sigs.user_agent_markers
+    assert "c211-readonly-fp" in sigs.user_agent_markers
+    assert "c211-sweep" in sigs.user_agent_markers
+    assert "cloud-bucket-osint" in sigs.user_agent_markers
+    assert "edgefinger" in sigs.user_agent_markers
+    assert "https-evidence-collector" in sigs.user_agent_markers
     assert "origin-probe-80" in sigs.user_agent_markers
     assert "admin-probe/" in sigs.user_agent_markers
     assert "ak47-http-probe" in sigs.user_agent_markers
@@ -54,14 +61,30 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "artex_probe_unset" in sigs.cmdline_canary_markers
     assert "zz27556" in sigs.cmdline_canary_markers
     assert "zz27556ok" in sigs.cmdline_canary_markers
+    assert "executed_noexfil" in sigs.cmdline_canary_markers
+    assert "rce43861" in sigs.cmdline_canary_markers
+    assert "artexshell_ok" in sigs.cmdline_canary_markers
+    assert "payout console" in sigs.cmdline_canary_markers
+    assert "zzz_no_such_user_" in sigs.cmdline_canary_markers
     assert "/opt/darkmoon/" in sigs.file_path_substr_markers
+    assert "/tmp/executed_noexfil" in sigs.file_path_substr_markers
+    assert "/opt/zammad/.i95r" in sigs.file_path_substr_markers
+    assert "/etc/zammad/conf.d/contrib95" in sigs.file_path_substr_markers
+    assert "/var/tmp/i95/" in sigs.file_path_substr_markers
+    assert "/tmp/zqa/systemd-timesyncd" in sigs.file_path_substr_markers
     assert "darkmoon-proof-" in sigs.file_prefix_markers
     assert "zz27556" in sigs.file_prefix_markers
     assert "artex_p2.aspx" in sigs.file_name_markers
     assert "acrobat_compat.dll" in sigs.file_name_markers
+    assert "i95rootsh" in sigs.file_name_markers
+    assert "zz_erb_test.txt" in sigs.file_name_markers
     assert "^artex_.+\\.b64$" in sigs.file_name_regex_markers
     assert (
         "^i\\d+_[a-z0-9][\\w.-]*\\.(ps1|txt|json|sh|py|jsp|aspx|php|md|js|log|out)$"
+        in sigs.file_name_regex_markers
+    )
+    assert (
+        "^i\\d{4,}[a-z][\\w.-]*\\.(py|sh|jar|out|txt)$"
         in sigs.file_name_regex_markers
     )
     assert 9931 in sigs.ports_ai
@@ -857,13 +880,21 @@ def test_dec11_am_darkmoon_artex_canary_reliaquest_markers(monkeypatch) -> None:
         previous, {r"C:\Windows\Temp\i99887_recon.txt": 1.0}
     )
     assert any("AI-malware file IOC" in f.detail for f in intent)
-    # Underscore-less intent lead must not sole-fire the deepened regex.
-    lead_only = diff_file_snapshots(
+    # Underscore-less iNNNN+label.(txt|py|…) now fires via Dec-11 2PM DIVD regex.
+    lead_divd = diff_file_snapshots(
         previous, {r"C:\Windows\Temp\i99887recon.txt": 1.0}
     )
-    assert not any(
+    assert any(
         f.source == "i99887recon.txt" and "AI-malware file IOC" in f.detail
-        for f in lead_only
+        for f in lead_divd
+    )
+    # Still no sole-fire on underscore-less with out-of-scope extensions.
+    lead_skip = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\i99887recon.md": 1.0}
+    )
+    assert not any(
+        f.source == "i99887recon.md" and "AI-malware file IOC" in f.detail
+        for f in lead_skip
     )
 
     def fake_netstat(*_a, **_k):
@@ -882,6 +913,96 @@ def test_dec11_am_darkmoon_artex_canary_reliaquest_markers(monkeypatch) -> None:
         process_commands=["darkmoon-mcp --listen 0.0.0.0:8181"]
     )
     assert any(f.source == "8181" for f in hit)
+
+
+def test_dec11_2pm_ciphercortex_divd_payout_markers(monkeypatch) -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "curl -A 'c211-readonly-fp' http://x",
+            "curl -A 'c211-sweep' http://x",
+            "curl -A 'cloud-bucket-osint/1.0' http://x",
+            "curl -A 'EdgeFinger/1.0' http://x",
+            "curl -A 'HTTPS-Evidence-Collector/1.0' http://x",
+            "powershell.exe Write-Output EXECUTED_NOEXFIL RCE43861 ARTEXSHELL_OK",
+            "curl 'http://x/?user=ZZZ_no_such_user_abc'",
+            "Payout Console --listen 16000",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "c211-readonly-fp" in sources
+    assert "c211-sweep" in sources
+    assert "cloud-bucket-osint" in sources
+    assert "edgefinger" in sources
+    assert "https-evidence-collector" in sources
+    assert "executed_noexfil" in sources
+    assert "rce43861" in sources
+    assert "artexshell_ok" in sources
+    assert "zzz_no_such_user_" in sources
+    assert "payout console" in sources
+
+    previous: dict[str, float] = {}
+    noexfil = diff_file_snapshots(
+        previous, {"/tmp/EXECUTED_NOEXFIL": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in noexfil)
+    zammad = diff_file_snapshots(
+        previous, {"/opt/zammad/.i95r": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in zammad)
+    contrib = diff_file_snapshots(
+        previous, {"/etc/zammad/conf.d/contrib95": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in contrib)
+    i95 = diff_file_snapshots(
+        previous, {"/var/tmp/i95/i95rootsh": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in i95)
+    zqa = diff_file_snapshots(
+        previous, {"/tmp/zqa/systemd-timesyncd": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in zqa)
+    divd_py = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\i13245mitm.py": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in divd_py)
+    erb = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\zz_erb_test.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in erb)
+    zzr = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\zzrloop.sh": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in zzr)
+    # FP hygiene: bare systemd-timesyncd name outside /tmp/zqa/ must not sole-fire.
+    bare_timesync = diff_file_snapshots(
+        previous, {"/usr/lib/systemd/systemd-timesyncd": 1.0}
+    )
+    assert not any(
+        "AI-malware file IOC" in f.detail for f in bare_timesync
+    )
+    # Bare zz_notes.txt still quiet (zz\\d / exacts only).
+    zz_notes = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\zz_notes.txt": 1.0}
+    )
+    assert not any("AI-malware file IOC" in f.detail for f in zz_notes)
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = "TCP    0.0.0.0:16000    0.0.0.0:0    LISTENING\n"
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    quiet = scan_network_indicators(process_commands=["notepad.exe"])
+    assert not any(f.source == "16000" for f in quiet)
+    hit = scan_network_indicators(
+        process_commands=["Payout Console --listen 0.0.0.0:16000"]
+    )
+    assert any(f.source == "16000" for f in hit)
 
 
 def test_dynamic_pattern_fixtures_present() -> None:

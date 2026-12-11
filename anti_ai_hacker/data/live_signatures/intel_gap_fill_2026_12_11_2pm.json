@@ -1,0 +1,137 @@
+{
+  "pack_id": "intel_gap_fill_2026_12_11_2pm",
+  "version": 1,
+  "updated": "2026-12-11",
+  "license_notes": "Curated 2026-12-11 America/Los_Angeles 2:00 PM daily build. Host/file/UA/cmdline/port co-signals only from tagged leftovers after #91 AM + #93 noon encodes. Skip: license/IP/cert/hash NIDS rows; Pressgang/Graphode/JetBrains gated leads; bare MinIO/graph-worker/rce/HELLO123/msdtc.exe/Exploit.class/dbx.php/relay.php; SANS SSH account module; taxonomy-only Splunk ESCU/NCSC; already-packed artex- UA prefix widen, zz\\d / zz27556 / i\\d+_<label> regex, acrobat_compat.dll. Legitimate LLM APIs stay inventory-only.",
+  "sources": [
+    "SRC-CIPHERCORTEX-ARTEX-IOCS",
+    "SRC-ARCTICWOLF-AGENTIC",
+    "SRC-GROUPIB-CYBERSUPERMAN",
+    "SRC-DIVD-MERLON-ARTEX"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "ARTEX",
+    "DIVD",
+    "CyberSuperMan"
+  ],
+  "process_inventory": [],
+  "process_malicious_agent": [],
+  "ports_ai": [],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [16000],
+  "hosts_inventory": [],
+  "hosts_malicious_agent": [],
+  "file_name_markers": [
+    "i95rootsh",
+    "zz_erb_test.txt",
+    "zzrloop.sh",
+    "zzrstat.txt",
+    "zzscan1b.sh",
+    "zloop.sh",
+    "zrun.sh",
+    "rootrecon.sh"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".png",
+    ".log",
+    ".sh",
+    ".js",
+    ".json",
+    ".pem",
+    ".key",
+    ".pdf",
+    ".out",
+    ".py",
+    ".jar",
+    ".dll"
+  ],
+  "file_prefix_regex_markers": [],
+  "file_name_regex_markers": [
+    "^i\\d{4,}[a-z][\\w.-]*\\.(py|sh|jar|out|txt)$"
+  ],
+  "file_path_substr_markers": [
+    "/tmp/executed_noexfil",
+    "/opt/zammad/.i95r",
+    "/etc/zammad/conf.d/contrib95",
+    "/var/tmp/i95/",
+    "/tmp/zqa/systemd-timesyncd"
+  ],
+  "file_path_substr_markers_inventory": [],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "c211-readonly-fp",
+    "c211-sweep",
+    "cloud-bucket-osint",
+    "edgefinger",
+    "https-evidence-collector"
+  ],
+  "cmdline_canary_markers": [
+    "executed_noexfil",
+    "rce43861",
+    "artexshell_ok",
+    "payout console",
+    "zzz_no_such_user_"
+  ],
+  "intent_id_anchors": [
+    "c211-readonly-fp",
+    "c211-sweep",
+    "edgefinger",
+    "executed_noexfil",
+    "payout console"
+  ],
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "ciphercortex-delta",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "family:aof",
+        "source:SRC-CIPHERCORTEX-ARTEX-IOCS",
+        "source:SRC-ARCTICWOLF-AGENTIC"
+      ],
+      "note": "2PM CipherCortex/Arctic Wolf residual host tray: UAs c211-readonly-fp/c211-sweep/cloud-bucket-osint/EdgeFinger/HTTPS-Evidence-Collector; JFrog EXECUTED_NOEXFIL + RCE43861; ARTEXSHELL_OK; Terrace ZZZ_no_such_user_. Skip ipv4/sha/cert and noisy bare MinIO/graph-worker/rce."
+    },
+    {
+      "marker": "divd-zammad",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "family:divd",
+        "source:SRC-DIVD-MERLON-ARTEX",
+        "source:SRC-CIPHERCORTEX-ARTEX-IOCS"
+      ],
+      "note": "DIVD/Merlon residual paths (/opt/zammad/.i95r, contrib95, /var/tmp/i95/, i95rootsh) + underscore-less intent filenames via ^i\\d{4,}[a-z]… regex and zz_erb/zzr*/zloop/zrun/rootrecon exacts. NVISO /tmp/zqa/systemd-timesyncd path only (never bare systemd-timesyncd)."
+    },
+    {
+      "marker": "payout-console",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:cybersuperman",
+        "family:aof",
+        "source:SRC-GROUPIB-CYBERSUPERMAN"
+      ],
+      "note": "Group-IB residual actor payout console title substr + port 16000 require malicious process/UA/canary co-signal. Bare 16000 never sole. Cert CN/IPs remain skip_nids."
+    }
+  ]
+}
