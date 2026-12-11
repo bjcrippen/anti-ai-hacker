@@ -77,12 +77,33 @@ def test_inventory_finding_skipped_by_access_gate() -> None:
         detail="listening on AI-tooling port 11434",
         source="11434",
     )
+    settings_inventory = _FakeFinding(
+        category="process",
+        detail=(
+            "elevated shadow_ai_inventory settings-tamper: non-editor "
+            "process references '.cursor/mcp.json' "
+            "(writer≠assistant; Status-only unless AOF co-signal)"
+        ),
+        source="settings_tamper:.cursor/mcp.json",
+    )
+    settings_aof = _FakeFinding(
+        category="process",
+        detail=(
+            "malicious_agent settings-tamper combo: non-editor process "
+            "references '.claude/settings.json' with AOF/UA/canary co-signal"
+        ),
+        source="settings_tamper:.claude/settings.json",
+    )
     assert finding_is_access_gate_eligible(inventory) is False
     assert finding_is_access_gate_eligible(bare_port) is False
+    assert finding_is_access_gate_eligible(settings_inventory) is False
+    assert finding_is_access_gate_eligible(settings_aof) is True
     gate = AccessGate()
     assert gate.register_finding(inventory) is None
     assert gate.register_finding(bare_port) is None
-    assert gate.pending_count() == 0
+    assert gate.register_finding(settings_inventory) is None
+    assert gate.register_finding(settings_aof) is not None
+    assert gate.pending_count() == 1
 
 
 def test_prompt_content_includes_inbound_identity() -> None:

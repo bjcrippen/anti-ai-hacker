@@ -1,0 +1,191 @@
+{
+  "pack_id": "intel_gap_fill_2026_12_11_am",
+  "version": 1,
+  "updated": "2026-12-11",
+  "license_notes": "Curated 2026-12-11 America/Los_Angeles 9AM research encode (pre-authorized daytime). Host/file/process/UA/cmdline/port co-signals only. Skip: DarkMoon favicons/Suricata, ARTEX canary Suricata/WAF SIDs, ReliaQuest norma/0.4 as sole malicious (lead-only — already covered loosely by norma/), Splunk ESCU/NCSC taxonomy-only (intel_tags only), SRC-SANS-ISC-AI-SSH accounts. Settings-tamper writer≠editor is code combo in live_monitor (not pack-only). Legitimate LLM APIs stay inventory-only.",
+  "sources": [
+    "SRC-THREATDEFENCE-DARKMOON",
+    "SRC-THREATDEFENCE-ARTEX-CANARY-DELTA",
+    "SRC-RELIAQUEST-ARTEX-NAMING",
+    "SRC-THREATDEFENCE-SETTINGS-TAMPER",
+    "SRC-SPLUNK-AOF-RANGE",
+    "SRC-NCSC-AOF"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "ARTEX",
+    "DarkMoon",
+    "ASCIT31"
+  ],
+  "process_inventory": [],
+  "process_malicious_agent": [
+    "darkmoon-mcp",
+    "darkmoon-cli",
+    "darkmoon"
+  ],
+  "ports_ai": [],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [8181],
+  "hosts_inventory": [],
+  "hosts_malicious_agent": [],
+  "file_name_markers": [
+    "darkmoon.sh",
+    "darkmoon-mcp",
+    "darkmoon-cli"
+  ],
+  "file_name_markers_medium": [],
+  "file_prefix_markers": [
+    "darkmoon-proof-",
+    "dmk-",
+    "artex-canary-",
+    "dm-nosuchuser-"
+  ],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".png",
+    ".log",
+    ".sh",
+    ".js",
+    ".json",
+    ".pem",
+    ".key",
+    ".pdf",
+    ".out",
+    ".py",
+    ".service",
+    ".env",
+    ".md",
+    ".html"
+  ],
+  "file_prefix_regex_markers": [],
+  "file_name_regex_markers": [
+    "^i\\d+_[a-z0-9][\\w.-]*\\.(ps1|txt|json|sh|py|jsp|aspx|php|md|js|log|out)$"
+  ],
+  "file_path_substr_markers": [
+    "/opt/darkmoon/",
+    "/run/darkmoon-gpu.env",
+    "/tmp/darkmoon-privacy.sock",
+    "/tmp/darkmoon_mcp_stream",
+    "/tmp/darkmoon-mcp-boot.log",
+    "/tmp/.dm_proof",
+    "/tmp/dm_origin.html",
+    "darkmoon-settings/",
+    ".opencode.env"
+  ],
+  "file_path_substr_markers_inventory": [
+    ".claude/settings.local.json",
+    ".vscode/settings.json",
+    ".vscode/tasks.json"
+  ],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "dm-edge",
+    "artex-canary-",
+    "artex-assessment/1.0",
+    "darkmoon cybersecurity"
+  ],
+  "cmdline_canary_markers": [
+    "ascit/darkmoon",
+    "ascit/opencode-darkmoon",
+    "darkmoon-stack",
+    "dmcb=dm1",
+    "dm-poison.invalid",
+    "darkmoon-proof-",
+    "dm-nosuchuser-9182",
+    "ehlo dm-test.local",
+    "dmk-",
+    "darkmoon-local",
+    "darkmoon_mcp_",
+    "dm_home=/opt/darkmoon",
+    "dm_mode=",
+    "dashboard_push_finding",
+    "darkmoon_execute_command",
+    "zzz-nonexistent",
+    "zzz_nonexistent",
+    "artex-canary-",
+    "artex-assessment/1.0",
+    "nobody-i"
+  ],
+  "intent_id_anchors": [
+    "darkmoon",
+    "dm-edge",
+    "artex-canary",
+    "artex-assessment",
+    "nobody-i"
+  ],
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "darkmoon",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:darkmoon",
+        "family:aof",
+        "source:SRC-THREATDEFENCE-DARKMOON",
+        "source:SRC-NCSC-AOF"
+      ],
+      "note": "DarkMoon/ASCIT host tray: darkmoon.sh, ascit/darkmoon images, /opt/darkmoon/, dm-edge UA, dmcb=DM1/dm-poison/darkmoon-proof-/DMK- canaries, MCP Darkmoon CyberSecurity, port 8181 gated. Favicons/Suricata skip_nids."
+    },
+    {
+      "marker": "artex-canary",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "family:aof",
+        "source:SRC-THREATDEFENCE-ARTEX-CANARY-DELTA"
+      ],
+      "note": "Widen UA prefix artex-canary- and URI substr zzz-nonexistent/zzz_nonexistent beyond single published literals. Suricata/WAF SIDs skip_nids."
+    },
+    {
+      "marker": "artex-assessment",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "family:aof",
+        "source:SRC-RELIAQUEST-ARTEX-NAMING"
+      ],
+      "note": "ReliaQuest ARTEX-Assessment/1.0 UA + nobody-i*@ account substr + deepen i<digits>_<label>.<ext> file regex. norma/0.4 stays lead-only (do not sole-signal new)."
+    },
+    {
+      "marker": "settings-tamper",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:settings-tamper",
+        "source:SRC-THREATDEFENCE-SETTINGS-TAMPER"
+      ],
+      "note": "Combo heuristic in live_monitor: settings/MCP path write by non-editor process. Inventory/elevated unless AOF co-signal. Paths also inventory via CREDENZO/AGUARA."
+    },
+    {
+      "marker": "aof",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:aof",
+        "source:SRC-SPLUNK-AOF-RANGE",
+        "source:SRC-NCSC-AOF"
+      ],
+      "note": "Taxonomy-only Splunk ESCU Attack Range + NCSC AOF guidance (Darkmoon named). No unique host IOCs beyond DarkMoon encode."
+    }
+  ]
+}

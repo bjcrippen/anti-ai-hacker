@@ -375,6 +375,7 @@ def scan_suspicious_processes(
         findings.extend(_scan_user_agent_markers(lowered, sigs, seen))
         findings.extend(_scan_cmdline_canaries(lowered, sigs, seen))
         findings.extend(_scan_intent_id_combo(lowered, sigs, seen))
+        findings.extend(_scan_settings_tamper_combo(lowered, sigs, seen))
     return findings
 
 
@@ -478,6 +479,121 @@ def _scan_intent_id_combo(
                 "in cmdline (ARTEX/AOF heuristic)"
             ),
             source=f"intent:{hit_anchor}+{intent}",
+        )
+    ]
+
+
+# ThreatDefence AI settings-tampering Sigma (#117): path write by non-editor.
+# Paths already inventory via CREDENZO/AGUARA; value is writer≠assistant combo.
+SETTINGS_TAMPER_PATH_MARKERS: tuple[str, ...] = (
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".mcp.json",
+    ".cursor/mcp.json",
+    ".vscode/mcp.json",
+    ".vscode/settings.json",
+    ".vscode/tasks.json",
+)
+
+# Image basenames allowed to own those writes (Sigma Image endswith allow-list).
+SETTINGS_TAMPER_ALLOWED_WRITERS: tuple[str, ...] = (
+    "claude",
+    "claude.exe",
+    "code",
+    "code.exe",
+    "code - insiders",
+    "code - insiders.exe",
+    "cursor",
+    "cursor.exe",
+    "windsurf",
+    "windsurf.exe",
+)
+
+
+def _cmdline_image_basename(lowered: str) -> str:
+    """Best-effort executable basename from a lowered cmdline string."""
+    text = lowered.strip().strip("\"'")
+    if not text:
+        return ""
+    # Drop Windows drive / posix path prefixes; keep first token.
+    first = text.split(None, 1)[0].strip("\"'")
+    first = first.replace("\\", "/")
+    return Path(first).name.lower()
+
+
+def _is_allowed_settings_writer(lowered: str) -> bool:
+    image = _cmdline_image_basename(lowered)
+    if not image:
+        return False
+    allowed = {w.lower() for w in SETTINGS_TAMPER_ALLOWED_WRITERS}
+    if image in allowed:
+        return True
+    # Tolerate "Code - Insiders.exe" spacing variants already lowercased.
+    compact = image.replace(" ", "")
+    return compact in {w.replace(" ", "") for w in allowed}
+
+
+def _settings_path_hit(lowered: str) -> str | None:
+    normalized = lowered.replace("\\", "/")
+    for marker in SETTINGS_TAMPER_PATH_MARKERS:
+        if marker in normalized:
+            return marker
+    return None
+
+
+def _cmdline_has_aof_cosignal(lowered: str, sigs: LiveSignatureSet) -> bool:
+    if any(
+        process_marker_matches(marker, lowered)
+        for marker in sigs.process_malicious_agent
+    ):
+        return True
+    if any(ua in lowered for ua in sigs.user_agent_markers):
+        return True
+    if any(canary in lowered for canary in sigs.cmdline_canary_markers):
+        return True
+    return False
+
+
+def _scan_settings_tamper_combo(
+    lowered: str,
+    sigs: LiveSignatureSet,
+    seen: set[str],
+) -> list[LiveFinding]:
+    """Non-editor process referencing AI assistant settings/MCP paths.
+
+    Status/elevated by default (high FP from installers/dotfile managers).
+    Elevates to malicious_agent only when the same cmdline also carries an
+    AOF/UA/canary co-signal — keeps Access/Deny gate slip-class only.
+    """
+    if any(self_m in lowered for self_m in SELF_PROCESS_MARKERS):
+        return []
+    path_hit = _settings_path_hit(lowered)
+    if not path_hit:
+        return []
+    if _is_allowed_settings_writer(lowered):
+        return []
+    key = f"combo:settings_tamper:{path_hit}"
+    if key in seen:
+        return []
+    seen.add(key)
+    aof = _cmdline_has_aof_cosignal(lowered, sigs)
+    if aof:
+        detail = (
+            "malicious_agent settings-tamper combo: non-editor process "
+            f"references '{path_hit}' with AOF/UA/canary co-signal "
+            "(ThreatDefence AI settings-tampering heuristic)"
+        )
+    else:
+        detail = (
+            "elevated shadow_ai_inventory settings-tamper: non-editor "
+            f"process references '{path_hit}' "
+            "(writer≠assistant; Status-only unless AOF co-signal)"
+        )
+    return [
+        LiveFinding(
+            category="process",
+            detail=detail,
+            source=f"settings_tamper:{path_hit}",
         )
     ]
 
