@@ -127,10 +127,12 @@ $AppData = Join-Path $env:LOCALAPPDATA "AntiAIHacker"
 New-Item -ItemType Directory -Force -Path $AppData | Out-Null
 $ConsentPath = Join-Path $AppData "miss_consent.json"
 Write-Host ""
-Write-Host "=== Miss telemetry research consent (one-time) ==="
+Write-Host "=== Miss telemetry — install-time consent (one-time) ==="
+Write-Host "Anti AI Hacker is reactionary: Live Threat Monitor watches host signals"
+Write-Host "and surfaces Status; quarantine/delete only after you confirm (never silent)."
 Write-Host "Miss / FP / FN reports may be sent to the research bot for analysis"
 Write-Host "and detection fixes (major = out-of-cycle build; minor = 2 PM Pacific)."
-Write-Host "Approve = automatic research handoff for future reports."
+Write-Host "Approve = automatic research handoff for future reports (no per-miss prompts)."
 Write-Host "Deny = keep reports on this PC only (local log; never send)."
 Write-Host "Denying does NOT block install or using Anti AI Hacker."
 Write-Host ""
@@ -143,14 +145,14 @@ $consentJson = @"
   "schema_version": 1,
   "decision": "$decision",
   "decided_at": "$decidedAt",
-  "prompt_version": 1,
+  "prompt_version": 2,
   "source": "install.ps1"
 }
 "@
 Set-Content -Path $ConsentPath -Value $consentJson -Encoding UTF8
 Write-Host "Miss research consent: $decision  ($ConsentPath)"
 if ($decision -eq "denied") {
-    Write-Host "Install continues. Product use is unchanged; miss data stays local only."
+    Write-Host "Install continues. Live Threat Monitor / Status unchanged; miss data stays local only."
 }
 
 # Best-effort Windows Defender self-exclusion (install dir + this EXE only).
@@ -231,9 +233,9 @@ if (Test-Path $InitMirror) {
 Write-Host ""
 Write-Host "Done. Installed: $DestExe"
 Write-Host "Note: Start on Login remains OFF until enabled from the tray menu."
-Write-Host "Live Threat Monitor defaults ON (tray toggle). Installed-payload hits may offer quarantine/delete after confirm; never silent remediation. Local mirror on this PC is authoritative for updates."
+Write-Host "Live Threat Monitor defaults ON (tray toggle). Reactionary Status: watches host signals; installed-payload hits may offer quarantine/delete after confirm; never silent remediation. Local mirror on this PC is authoritative for updates."
 if ($Demo) {
-    Write-Host "This is the DEMO build: Live Threat Monitor + synthetic eval for lab scores (public tagged release)."
+    Write-Host "This is the DEMO build: Live Threat Monitor (reactionary Status) + synthetic eval for lab scores (public tagged release)."
 }
 if ($Personal) {
     Write-Host "This is the private personal machine-locked build (not on the public releases page)."

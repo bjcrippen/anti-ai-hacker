@@ -185,17 +185,18 @@ class StatusWindow:
         consent = load_miss_consent()
         if consent.approved:
             consent_line = (
-                "Install consent: approved — reports are research-eligible "
-                "(no per-miss prompt)."
+                "Miss reports: install consent approved — research-eligible "
+                "(one-time; no per-miss prompt)."
             )
         elif consent.decided:
             consent_line = (
-                "Install consent: denied — local log only; research/build pipeline off "
-                "(product use unchanged)."
+                "Miss reports: install consent denied — local log only "
+                "(product use unchanged; research/build pipeline off)."
             )
         else:
             consent_line = (
-                "Install consent: undecided — local log only until first-run/install choice."
+                "Miss reports: install consent undecided — local log only "
+                "until first-run/install choice."
             )
 
         # Report miss / FP / FN — pinned with the action bar (above buttons).
@@ -219,7 +220,8 @@ class StatusWindow:
             report_body,
             text=(
                 f"{consent_line}\n"
-                "Select a live_* event, or use Report miss… for something not detected."
+                "Reactionary Status: label a live_* event as FP/FN, or use "
+                "Report miss… for something not detected."
             ),
             wraplength=580,
             justify=tk.LEFT,
@@ -274,8 +276,8 @@ class StatusWindow:
             demo_banner = tk.Label(
                 body,
                 text=(
-                    "DEMO MODE — Live Threat Monitor watches host signals · "
-                    "synthetic eval remains for lab scores"
+                    "DEMO MODE — Live Threat Monitor watches host signals "
+                    "(reactionary Status) · synthetic eval for lab scores"
                 ),
                 padx=banner_padx,
                 pady=banner_pady,

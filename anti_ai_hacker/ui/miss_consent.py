@@ -29,16 +29,21 @@ CONSENT_FILENAME = "miss_consent.json"
 SCHEMA_VERSION = 1
 
 CONSENT_PROMPT_TEXT = (
-    "Miss / false-positive / false-negative reports from Live Threat Monitor "
-    "may be collected and sent to the Anti AI Hacker research bot for analysis "
-    "and detection corrections. Approved fixes may be built and deployed "
+    "Anti AI Hacker is reactionary AI-threat defense. Live Threat Monitor "
+    "watches host signals (AI/agent processes, sensitive dirs, local AI ports) "
+    "and shows Status; quarantine/delete runs only after you confirm "
+    "(never silent remediation).\n\n"
+    "Miss / false-positive / false-negative reports you file may be collected "
+    "and sent to the Anti AI Hacker research bot for analysis and detection "
+    "corrections. Approved fixes may be built and deployed "
     "(major misses can trigger an out-of-cycle build; minor misses follow the "
     "daily 2 PM Pacific build). Auto-merge applies after viability checks pass "
     "when local mirror authority allows.\n\n"
     "Approve once to allow research handoff automatically for all future reports.\n"
     "Deny to keep reports on this machine only (local log; never send).\n\n"
     "Denying does NOT block install or using Anti AI Hacker — it only disables "
-    "sending miss telemetry for research/builds."
+    "sending miss telemetry for research/builds. This is install-time consent "
+    "only (no per-miss prompts)."
 )
 
 
@@ -110,7 +115,7 @@ def save_miss_consent(decision: ConsentDecision) -> MissConsentStatus:
         "schema_version": SCHEMA_VERSION,
         "decision": decision,
         "decided_at": decided_at,
-        "prompt_version": 1,
+        "prompt_version": 2,
     }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return load_miss_consent()
@@ -141,7 +146,7 @@ def ensure_miss_consent_interactive() -> MissConsentStatus:
     try:
         # askyesno: Yes = approve, No = deny. Closing is treated as deny.
         approved = messagebox.askyesno(
-            "Miss telemetry research consent",
+            "Miss telemetry — install-time consent",
             CONSENT_PROMPT_TEXT + "\n\nApprove research handoff?",
             parent=root,
         )
@@ -150,7 +155,7 @@ def ensure_miss_consent_interactive() -> MissConsentStatus:
             messagebox.showinfo(
                 "Consent saved",
                 (
-                    "Research handoff approved.\n"
+                    "Research handoff approved (install-time, no per-miss prompts).\n"
                     "Future miss/FP/FN reports are research-eligible.\n"
                     f"Saved: {status.path}"
                 ),
@@ -161,9 +166,9 @@ def ensure_miss_consent_interactive() -> MissConsentStatus:
         messagebox.showinfo(
             "Consent saved",
             (
-                "Research handoff denied.\n"
+                "Research handoff denied (install-time).\n"
                 "Reports stay on this machine only (local log).\n"
-                "Install and product use are unchanged.\n"
+                "Live Threat Monitor / Status / product use are unchanged.\n"
                 f"Saved: {status.path}"
             ),
             parent=root,

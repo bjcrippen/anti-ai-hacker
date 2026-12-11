@@ -4,7 +4,7 @@
     {
       "id": 1,
       "posted_at": "2026-12-10T06:00:00-08:00",
-      "text": "Live Threat Monitor (default ON) surfaces host signals and may cross-ref threat intel. Installed-payload hits can offer quarantine/delete after confirm. Synthetic eval is separate.",
+      "text": "Live Threat Monitor (default ON) watches AI/agent processes, sensitive dirs, and local AI ports — then surfaces Status. Reactionary: slips ask Allow/Deny; installed-payload hits may offer quarantine/delete after confirm (never silent). Synthetic eval is separate.",
       "url": "https://github.com/bjcrippen/anti-ai-hacker/releases"
     }
   ]

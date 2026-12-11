@@ -7,6 +7,7 @@ from pathlib import Path
 
 from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.miss_consent import (
+    CONSENT_PROMPT_TEXT,
     is_miss_research_consented,
     load_miss_consent,
     save_miss_consent,
@@ -19,6 +20,22 @@ from anti_ai_hacker.ui.miss_telemetry import (
     record_miss_telemetry,
 )
 from anti_ai_hacker.ui.status_store import StatusStore
+
+
+def test_consent_prompt_frames_reactionary_status_and_install_time() -> None:
+    """First-run consent must teach watch/reactionary posture + one-time gate."""
+    text = CONSENT_PROMPT_TEXT
+    assert "reactionary" in text.lower()
+    assert "AI/agent processes" in text
+    assert "sensitive dirs" in text
+    assert "local AI ports" in text
+    assert "never silent remediation" in text
+    assert "2 PM Pacific" in text
+    assert "Denying does NOT block install" in text
+    assert "install-time consent" in text.lower()
+    assert "no per-miss prompts" in text.lower()
+    assert "no auto-remediation" not in text.lower()
+    assert "detection only" not in text.lower()
 
 
 def test_miss_telemetry_path_under_app_data(tmp_path: Path, monkeypatch) -> None:

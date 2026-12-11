@@ -21,12 +21,13 @@ when local mirror does not match), then “Install and restart?” — install o
 when both are Yes and only when the remote matches local or the user explicitly
 approves a mismatch; No on either leaves the current build unchanged.
 
-Live Threat Monitor watches real host signals (processes / sensitive dirs /
-local AI ports) separately from the synthetic EvalMonitor. Detected slips /
-attempted access are **blocked first**, then an Allow/Deny prompt shows what
-is trying to get in (deny or no answer keeps the block). Installed-payload
-hits may also enqueue a containment offer (quarantine or delete) that never
-acts without explicit user confirmation.
+Live Threat Monitor watches real host signals (AI/agent processes / sensitive
+dirs / local AI ports) separately from the synthetic EvalMonitor and surfaces
+**reactionary Status** — not silent remediation. Detected slips / attempted
+access are **blocked first**, then an Allow/Deny prompt shows what is trying
+to get in (deny or no answer keeps the block). Installed-payload hits may
+also enqueue a containment offer (quarantine or delete) that never acts
+without explicit user confirmation.
 
 Expired demo trial menu
 -----------------------
@@ -164,12 +165,17 @@ class TrayApplication:
                 preload_demo_status(self.store)
                 self.store.add_event(
                     "info",
-                    "DEMO MODE ready — synthetic eval for lab scores + Live Threat Monitor for host signals",
+                    "DEMO MODE ready — Live Threat Monitor watches host signals "
+                    "(reactionary Status) + synthetic eval for lab scores",
                 )
                 if self.trial:
                     self.store.add_event("info", self.trial.message)
             else:
-                self.store.add_event("info", "Anti AI Hacker tray started")
+                self.store.add_event(
+                    "info",
+                    "Anti AI Hacker tray started — reactionary AI-threat Status "
+                    "(detect → surface → you confirm)",
+                )
 
             # One-time install/first-run consent. Deny is non-blocking — tray
             # and monitors always start; deny only disables research handoff.
@@ -178,13 +184,14 @@ class TrayApplication:
                 if consent.approved:
                     self.store.add_event(
                         "info",
-                        "Miss telemetry research handoff: approved (install-time)",
+                        "Miss telemetry: install-time consent approved "
+                        "(research-eligible; no per-miss prompts)",
                     )
                 else:
                     self.store.add_event(
                         "info",
-                        "Miss telemetry research handoff: denied — local log only "
-                        "(product use unchanged)",
+                        "Miss telemetry: install-time consent denied — local log "
+                        "only (product use unchanged)",
                     )
             except Exception as exc:  # noqa: BLE001
                 self.store.add_event(
@@ -214,7 +221,13 @@ class TrayApplication:
             self._shutdown_watch.start()
             self.store.add_event(
                 "info",
-                "Research, rules updater, and app update checks running (always on)",
+                "Live Threat Monitor ready — watches AI/agent processes, sensitive "
+                "dirs, local AI ports; reactionary Status (never silent remediation)",
+            )
+            self.store.add_event(
+                "info",
+                "Research, rules updater, and app update checks running (always on; "
+                "no tray toggles)",
             )
             self.store.add_event(
                 "info",
@@ -550,8 +563,8 @@ class TrayApplication:
             enabled = toggle_live_monitor()
             self.live_monitor.set_enabled(enabled)
             msg = (
-                "Live Threat Monitor enabled "
-                "(offers containment only with user confirm)."
+                "Live Threat Monitor enabled — watches host signals; reactionary "
+                "Status (Allow/Deny on slips; quarantine/delete only after confirm)."
                 if enabled
                 else "Live Threat Monitor disabled."
             )

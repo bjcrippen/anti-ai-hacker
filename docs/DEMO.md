@@ -4,11 +4,15 @@
 
 1. **Live Threat Monitor** (default **ON**) — pragmatic host-signal detection
    (suspicious AI/agent processes, sensitive-dir changes, local AI ports /
-   API-host cmdline markers). Surfaces hits and may offer quarantine/delete for
+   API-host cmdline markers). **Reactionary Status surface:** surfaces hits,
+   block-first Allow/Deny on slips, and may offer quarantine/delete for
    installed payloads after confirm (+ live threat-intel cross-ref when available);
    never silent remediation.
 2. **Synthetic EvalMonitor** — lab scores from preloaded sample detections and
    in-process synthetic eval rounds (unchanged for demos / metrics).
+
+Miss / FP / FN research handoff is **install-time consent only** (approve once
+or deny → local log; deny does not block install or product use).
 
 It does **not** capture full packet captures or act as antivirus-scale EDR.
 

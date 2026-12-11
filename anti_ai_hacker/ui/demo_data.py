@@ -2,7 +2,8 @@
 Preloaded synthetic demo events for sharing builds.
 
 Demo mode still uses synthetic eval traffic for lab scores. Separately, the
-Live Threat Monitor (default ON) watches real host signals.
+Live Threat Monitor (default ON) watches real host signals and surfaces
+reactionary Status (confirm-gated quarantine/delete; never silent).
 """
 
 from __future__ import annotations
@@ -50,5 +51,6 @@ def preload_demo_status(store: StatusStore) -> None:
     )
     store.add_event(
         "info",
-        "DEMO MODE: synthetic eval for lab scores; Live Threat Monitor watches host signals separately",
+        "DEMO MODE: Live Threat Monitor watches host signals (reactionary Status); "
+        "synthetic eval for lab scores",
     )
