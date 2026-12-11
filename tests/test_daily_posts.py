@@ -26,6 +26,10 @@ def test_package_seed_has_mirror_free_about_phrase() -> None:
     assert "local mirror" not in text.lower()
     assert "mirror" not in text.lower()
     assert "quarantine/delete after confirm" in text
+    assert "Reactionary" in text
+    assert "AI/agent processes" in text
+    assert "sensitive dirs" in text
+    assert "local AI ports" in text
     assert posts[0]["url"] == DEFAULT_POST_URL
 
 

@@ -24,11 +24,12 @@ from anti_ai_hacker.bots.paths import app_data_dir
 
 DAILY_POSTS_FILENAME = "daily_posts.json"
 
-# Mirror-stripped Status about phrase seeded as post #1 (AAHP-140).
+# Mirror-stripped Status about phrase seeded as post #1 (first-run mission).
 SEED_ABOUT_TEXT = (
-    "Live Threat Monitor (default ON) surfaces host signals and may "
-    "cross-ref threat intel. Installed-payload hits can offer "
-    "quarantine/delete after confirm. Synthetic eval is separate."
+    "Live Threat Monitor (default ON) watches AI/agent processes, sensitive "
+    "dirs, and local AI ports — then surfaces Status. Reactionary: slips ask "
+    "Allow/Deny; installed-payload hits may offer quarantine/delete after "
+    "confirm (never silent). Synthetic eval is separate."
 )
 
 # Natural click target when a post has no URL: product announcement releases.
