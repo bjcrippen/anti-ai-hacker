@@ -25,7 +25,9 @@ PACKAGE_LIVE_SIGNATURES_DIR = (
     Path(__file__).resolve().parents[1] / "data" / "live_signatures"
 )
 
-# Built-in baseline kept for offline / missing-pack safety (matches 0.1.8).
+# Built-in baseline kept for offline / missing-pack safety.
+# Prefer concrete local-runtime image names over ultra-generic SDK tokens
+# (openai/anthropic/codex) that match everyday AI tooling and flood inventory.
 _BUILTIN_PROCESS = (
     "ollama",
     "lmstudio",
@@ -46,15 +48,11 @@ _BUILTIN_PROCESS = (
     "claude-code",
     "claude_code",
     "gemini-cli",
-    "openai",
-    "anthropic",
     "continue-server",
-    "cursor-agent",
-    "codex",
 )
 
 _BUILTIN_PORTS_AI = frozenset({11434, 1234, 7860})
-_BUILTIN_PORTS_NOISY = frozenset({5000, 5001, 8080})
+_BUILTIN_PORTS_NOISY = frozenset({5000, 5001, 8080, 8000})
 _BUILTIN_HOSTS_INVENTORY = (
     "api.openai.com",
     "api.anthropic.com",

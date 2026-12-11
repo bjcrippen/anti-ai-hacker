@@ -30,7 +30,8 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "intel_gap_fill_2026_12_10_2pm" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 9931 in sigs.ports_ai
-    assert 8000 in sigs.ports_ai
+    assert 8000 not in sigs.ports_ai  # commodity port → process-gated noisy set
+    assert 8000 in sigs.ports_noisy_require_process
     assert 18789 in sigs.ports_ai
     assert 18793 in sigs.ports_ai
     assert 8787 in sigs.ports_malicious_require_process

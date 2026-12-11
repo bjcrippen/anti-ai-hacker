@@ -15,6 +15,7 @@ from anti_ai_hacker.ui.miss_consent import (
 from anti_ai_hacker.ui.miss_telemetry import (
     classify_miss_severity,
     export_pending_json,
+    format_build_track_for_ui,
     mark_miss_processed,
     pending_miss_telemetry,
     record_miss_telemetry,
@@ -189,3 +190,10 @@ def test_status_store_event_ids_and_miss_counter() -> None:
     assert found.event_id == eid
     store.note_miss_report()
     assert store.snapshot().miss_report_count == 1
+
+
+def test_format_build_track_for_ui_maps_legacy_token() -> None:
+    assert format_build_track_for_ui("daily_5pm") == "daily 2 PM Pacific"
+    assert format_build_track_for_ui("daily_2pm") == "daily 2 PM Pacific"
+    assert format_build_track_for_ui("immediate_out_of_cycle") == "out-of-cycle"
+    assert format_build_track_for_ui("") == "unknown track"

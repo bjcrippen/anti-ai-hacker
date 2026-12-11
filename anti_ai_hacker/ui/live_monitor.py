@@ -239,25 +239,35 @@ def list_process_commands() -> list[str]:
     return _list_processes_posix()
 
 
-def _list_processes_windows() -> list[str]:
+def _append_windows_cmdlines(lines: list[str]) -> bool:
+    """Prefer Get-CimInstance; fall back to deprecated WMIC. True if any added."""
+    added = False
+    # Modern Windows: CIM (WMIC is removed on some Win11 images).
     try:
         completed = subprocess.run(
-            ["tasklist", "/fo", "csv", "/nh"],
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "Get-CimInstance Win32_Process | "
+                "Select-Object -ExpandProperty CommandLine",
+            ],
             capture_output=True,
             text=True,
-            timeout=8,
+            timeout=12,
             check=False,
             creationflags=_NO_WINDOW,
         )
+        if completed.returncode == 0:
+            for raw in completed.stdout.splitlines():
+                value = raw.strip().lower()
+                if value:
+                    lines.append(value)
+                    added = True
+            if added:
+                return True
     except (OSError, subprocess.SubprocessError):
-        return []
-    lines: list[str] = []
-    for raw in completed.stdout.splitlines():
-        # CSV: "Image Name","PID","Session Name","Session#","Mem Usage"
-        parts = [p.strip().strip('"') for p in raw.split(",")]
-        if parts:
-            lines.append(parts[0].lower())
-    # Prefer wmic/CIM cmdline when available for host/combo heuristics.
+        pass
     try:
         completed = subprocess.run(
             [
@@ -278,8 +288,31 @@ def _list_processes_windows() -> list[str]:
                 value = raw.split("=", 1)[1].strip().lower()
                 if value:
                     lines.append(value)
+                    added = True
     except (OSError, subprocess.SubprocessError):
         pass
+    return added
+
+
+def _list_processes_windows() -> list[str]:
+    try:
+        completed = subprocess.run(
+            ["tasklist", "/fo", "csv", "/nh"],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            creationflags=_NO_WINDOW,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    lines: list[str] = []
+    for raw in completed.stdout.splitlines():
+        # CSV: "Image Name","PID","Session Name","Session#","Mem Usage"
+        parts = [p.strip().strip('"') for p in raw.split(",")]
+        if parts:
+            lines.append(parts[0].lower())
+    _append_windows_cmdlines(lines)
     return lines
 
 
@@ -817,11 +850,11 @@ class LiveThreatMonitor:
         if enabled:
             self.store.add_event(
                 "live_info",
-                "Live Threat Monitor enabled (default ON) — detection surfaces "
-                "hits; slips/attempted access are blocked until Allow/Deny; "
-                "installed-payload candidates may offer quarantine/delete "
-                "only after explicit user confirm (never silent); "
-                f"packs={packs}",
+                "Live Threat Monitor enabled (default ON) — host signals "
+                "surface in Status; slip-class hits are held for Allow/Deny "
+                "(in-app; no OS kill/firewall); installed-payload candidates "
+                "may offer quarantine/delete only after explicit user confirm "
+                f"(never silent); packs={packs}",
             )
         else:
             self.store.add_event("live_info", "Live Threat Monitor disabled")
@@ -902,20 +935,19 @@ class LiveThreatMonitor:
                 source=finding.source,
             )
             published.append(finding)
-        # Block-first access gate: every published slip/attempt stays blocked
-        # until the user Allow/Deny prompt resolves (deny / no answer = held).
+        # Block-first access gate: slip-class findings only (not inventory).
+        # Held in-app until Allow/Deny (deny / no answer = held). Soft gate —
+        # does not dump marker names into the synthetic Blocked IPs pane.
         try:
             gated = self._access_gate.register_findings(published)
             for attempt in gated:
                 self.store.add_event(
                     "access_blocked",
                     (
-                        f"Blocked pending Allow/Deny — {attempt.subject} "
+                        f"Held for Allow/Deny — {attempt.subject} "
                         f"(id={attempt.attempt_id})"
                     ),
                 )
-                if attempt.source:
-                    self.store.note_blocked_ip(attempt.source[:64])
         except Exception as exc:  # noqa: BLE001 — UI resilience
             self.store.add_event(
                 "error", f"access gate register failed: {exc}"

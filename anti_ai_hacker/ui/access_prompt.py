@@ -1,19 +1,23 @@
 """
 Block-first allow/deny gate for detected slips / attempted access.
 
-When Live Threat Monitor (or another AAH detector) catches an inbound attempt
-or slip-class access signal:
+When Live Threat Monitor catches a **slip-class** host signal (malicious_agent,
+high file IOC, UA/canary/intent combo — not shadow-AI inventory):
 
-1. **Block by default** — the attempt is recorded as held/blocked immediately.
+1. **Hold for review** — recorded as blocked in-app immediately (soft gate;
+   no OS kill / firewall; network blocking is out of scope).
 2. **Prompt the user** — Allow vs Deny, showing *what is trying to get in*.
-3. **Allow** → ``may_proceed`` becomes True (gate releases).
-4. **Deny** or **no response yet** → stay blocked (``may_proceed`` False).
+3. **Allow** → ``may_proceed`` becomes True (gate releases the hold).
+4. **Deny** or **no response yet** → stay held (``may_proceed`` False).
+
+Inventory-only hits (local AI tools, bare AI ports, sensitive-dir watch)
+surface in Status only — they do **not** open Allow/Deny.
 
 This is distinct from quarantine/delete containment (``containment_prompt``):
-the access gate is the first line of defense for the attempt itself.
-Containment may still offer remediation for installed payloads afterward.
+the access gate records the user's decision on the attempt; containment may
+still offer remediation for installed payloads afterward.
 
-Headless / no-Tk environments leave the attempt blocked (treated as deny /
+Headless / no-Tk environments leave the attempt held (treated as deny /
 no response). Programmatic callers inject ``prompt`` / ``decide`` for tests.
 """
 
@@ -64,7 +68,7 @@ class AccessAttempt:
             f"Target / surface: {self.target}\n" if self.target else ""
         )
         return (
-            "Anti AI Hacker blocked a detected slip / attempted access.\n\n"
+            "Anti AI Hacker held a detected slip / attempted access for review.\n\n"
             f"What is trying to get in:\n  {self.subject}\n\n"
             f"Category: {self.category}\n"
             f"Source: {self.source or '(unknown)'}\n"
@@ -73,9 +77,12 @@ class AccessAttempt:
             f"Attempt id: {self.attempt_id}\n"
             f"Detected at: {self.detected_at}\n"
             f"Current state: {self.state.upper()} "
-            f"(blocked until you allow)\n\n"
-            "Allow — release the block and let this attempt proceed.\n"
-            "Deny — keep it blocked (default if you close or do not answer)."
+            f"(held until you allow)\n\n"
+            "This is an in-app hold (Allow/Deny records your decision). "
+            "OS process kill and network firewall blocking are out of scope; "
+            "installed payloads may still get a separate quarantine/delete offer.\n\n"
+            "Allow — release the hold for this attempt.\n"
+            "Deny — keep it held (default if you close or do not answer)."
         )
 
 
@@ -128,6 +135,52 @@ def target_from_finding(finding: FindingLike) -> str:
     if finding.category == "network" and finding.source:
         return f"local listen / host marker {finding.source}"
     return ""
+
+
+def finding_is_access_gate_eligible(finding: FindingLike) -> bool:
+    """
+    True only for slip-class / malicious host signals that should open Allow/Deny.
+
+    Status-surface inventory (shadow AI tools, bare AI listen ports, sensitive-dir
+    watch noise) stays on the event list without a prompt — reactionary defense
+    against threats that show up, not every local AI process.
+    """
+    detail = (finding.detail or "").lower()
+    source = (finding.source or "").lower()
+    if "shadow_ai_inventory" in detail and "malicious_agent" not in detail:
+        return False
+    if "new path under sensitive watch" in detail:
+        return False
+    if (
+        "mtime change under sensitive watch" in detail
+        and "ai-malware" not in detail
+    ):
+        return False
+    # Slip-class / high-IOC signals.
+    if "malicious_agent" in detail:
+        return True
+    if any(
+        needle in detail
+        for needle in (
+            "ai-malware file ioc",
+            "file ioc under programdata",
+            "medium file ioc",
+        )
+    ):
+        return True
+    if any(
+        needle in detail
+        for needle in (
+            "user-agent",
+            "canary",
+            "intent-id",
+            "intent id",
+        )
+    ):
+        return True
+    if source.startswith("intent:") or "intent:" in source:
+        return True
+    return False
 
 
 def finding_to_access_attempt(finding: FindingLike) -> AccessAttempt:
@@ -251,13 +304,22 @@ class AccessGate:
             self._pending_prompt.append(blocked.attempt_id)
         return blocked
 
-    def register_finding(self, finding: FindingLike) -> AccessAttempt | None:
+    def register_finding(
+        self,
+        finding: FindingLike,
+        *,
+        require_eligible: bool = True,
+    ) -> AccessAttempt | None:
         """
         Block-first register from a live finding.
 
-        Dedupes identical category/source/detail so one prompt covers repeats.
-        Returns None when a duplicate of an already-gated attempt.
+        By default only slip-class findings are gated (see
+        ``finding_is_access_gate_eligible``). Dedupes identical
+        category/source/detail so one prompt covers repeats.
+        Returns None when ineligible or a duplicate of an already-gated attempt.
         """
+        if require_eligible and not finding_is_access_gate_eligible(finding):
+            return None
         key = self._dedupe_key(finding)
         with self._lock:
             if key in self._dedupe:
@@ -267,11 +329,16 @@ class AccessGate:
         return self.register(attempt)
 
     def register_findings(
-        self, findings: Iterable[FindingLike]
+        self,
+        findings: Iterable[FindingLike],
+        *,
+        require_eligible: bool = True,
     ) -> list[AccessAttempt]:
         out: list[AccessAttempt] = []
         for finding in findings:
-            attempt = self.register_finding(finding)
+            attempt = self.register_finding(
+                finding, require_eligible=require_eligible
+            )
             if attempt is not None:
                 out.append(attempt)
         return out
@@ -386,7 +453,7 @@ def run_access_prompt(
             show_info(
                 "Anti AI Hacker — Access allowed",
                 (
-                    "Block released. This attempt may proceed.\n\n"
+                    "Hold released for this attempt (in-app decision only).\n\n"
                     f"{updated.subject}\n"
                     f"Attempt id: {updated.attempt_id}"
                 ),
@@ -395,7 +462,7 @@ def run_access_prompt(
             show_info(
                 "Anti AI Hacker — Access denied",
                 (
-                    "Attempt remains blocked.\n\n"
+                    "Attempt remains held for review (in-app decision only).\n\n"
                     f"{updated.subject}\n"
                     f"Attempt id: {updated.attempt_id}"
                 ),

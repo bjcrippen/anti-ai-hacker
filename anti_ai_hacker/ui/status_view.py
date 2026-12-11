@@ -130,14 +130,14 @@ def format_status_summary(
         )
     patterns = "\n".join(pattern_lines) or "  (no pattern data yet)"
     pending = max(0, int(containment_pending))
-    # Preview-aligned headline (banners already carry DEMO / trial / about).
+    # Live Threat Monitor + miss handoff lead; lab eval is secondary.
     return (
-        f"Live hits: {snap.live_hit_count} · Classified: {snap.total_classified} · "
-        f"Blocked: {snap.blocked} · Slipped: {snap.slipped}\n"
-        f"Containment offers pending: {pending} · "
-        f"Miss reports (session): {snap.miss_report_count}\n"
+        f"Live hits: {snap.live_hit_count} · Miss reports: {snap.miss_report_count} · "
+        f"Containment pending: {pending}\n"
         f"Live Threat Monitor: {live_state} · ({live_cats}) · "
-        f"last scan {_fmt_ts(snap.last_live_scan_at)} · "
+        f"last scan {_fmt_ts(snap.last_live_scan_at)}\n"
+        f"Lab eval (synthetic): classified {snap.total_classified} · "
+        f"blocked {snap.blocked} · slipped {snap.slipped} · "
         f"last eval {_fmt_ts(snap.last_eval_at)}\n"
         f"Detection: {snap.detection_rate:.1%} · FPR: {snap.false_positive_rate:.1%}\n"
         f"Per-pattern (synthetic):\n{patterns}"
