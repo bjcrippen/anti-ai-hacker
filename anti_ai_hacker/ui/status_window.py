@@ -17,6 +17,7 @@ from anti_ai_hacker.ui.display_placement import status_window_geometry
 from anti_ai_hacker.ui.miss_consent import load_miss_consent
 from anti_ai_hacker.ui.miss_telemetry import (
     category_from_kind,
+    format_build_track_for_ui,
     record_miss_telemetry,
 )
 from anti_ai_hacker.ui.status_store import StatusEvent, StatusStore
@@ -611,8 +612,10 @@ class StatusWindow:
                     messagebox.showinfo(
                         "Refreshed",
                         (
-                            "Status refreshed (synthetic eval ran when available).\n\n"
+                            "Status refreshed (lab eval + Live Threat Monitor "
+                            "scan when available).\n\n"
                             f"Live hits: {snap.live_hit_count}\n"
+                            f"Miss reports: {snap.miss_report_count}\n"
                             f"Classified: {snap.total_classified} · "
                             f"Blocked: {snap.blocked} · Slipped: {snap.slipped}"
                         ),
@@ -698,18 +701,19 @@ class StatusWindow:
             if recorded.research_eligible
             else "local only (consent denied/undecided)"
         )
+        track_ui = format_build_track_for_ui(recorded.build_track)
         self.store.add_event(
             "miss_report",
             (
                 f"recorded {recorded.label} ({recorded.severity}/"
-                f"{recorded.build_track}, {handoff}) → {miss_telemetry_path().name}"
+                f"{track_ui}, {handoff}) → {miss_telemetry_path().name}"
             ),
         )
         messagebox.showinfo(
             "Saved locally",
             (
                 f"Saved {recorded.label} as {recorded.severity} "
-                f"({recorded.build_track}).\n"
+                f"({track_ui}).\n"
                 f"{handoff.capitalize()}.\n"
                 f"{miss_telemetry_path()}"
             ),
@@ -756,17 +760,18 @@ class StatusWindow:
             if recorded.research_eligible
             else "local only (consent denied/undecided)"
         )
+        track_ui = format_build_track_for_ui(recorded.build_track)
         self.store.add_event(
             "miss_report",
             (
-                f"recorded miss ({recorded.severity}/{recorded.build_track}, "
+                f"recorded miss ({recorded.severity}/{track_ui}, "
                 f"{handoff}) → {miss_telemetry_path().name}"
             ),
         )
         messagebox.showinfo(
             "Saved locally",
             (
-                f"Saved miss as {recorded.severity} ({recorded.build_track}).\n"
+                f"Saved miss as {recorded.severity} ({track_ui}).\n"
                 f"{handoff.capitalize()}.\n"
                 f"{miss_telemetry_path()}"
             ),

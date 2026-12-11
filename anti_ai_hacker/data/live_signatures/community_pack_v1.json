@@ -52,8 +52,8 @@
     "vulnbot",
     "neurosploit"
   ],
-  "ports_ai": [11434, 1234, 7860, 4891, 8000, 9931],
-  "ports_noisy_require_process": [5000, 5001, 8080],
+  "ports_ai": [11434, 1234, 7860, 4891, 9931],
+  "ports_noisy_require_process": [5000, 5001, 8080, 8000],
   "hosts_inventory": [
     "api.openai.com",
     "api.anthropic.com",

@@ -206,7 +206,13 @@ def test_tray_safe_eval_shows_success(monkeypatch: pytest.MonkeyPatch) -> None:
     app.store = StatusStore()
     app.monitor = MagicMock()
     app.monitor.run_once = MagicMock()
+    app.live_monitor = MagicMock()
+    app.live_monitor.run_once = MagicMock(return_value=[])
     shown: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.tray_app.is_live_monitor_enabled",
+        lambda: True,
+    )
     monkeypatch.setattr(
         "anti_ai_hacker.ui.tray_app.show_info",
         lambda title, message, **_k: shown.append((title, message)),
@@ -217,8 +223,10 @@ def test_tray_safe_eval_shows_success(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     app._safe_eval()
     app.monitor.run_once.assert_called_once()
+    app.live_monitor.run_once.assert_called_once()
     assert shown
     assert "Eval complete" in shown[0][0]
+    assert "Live Threat Monitor" in shown[0][1]
 
 
 def test_tray_toggle_live_shows_outcome(monkeypatch: pytest.MonkeyPatch) -> None:

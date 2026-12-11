@@ -21,13 +21,13 @@ when local mirror does not match), then “Install and restart?” — install o
 when both are Yes and only when the remote matches local or the user explicitly
 approves a mismatch; No on either leaves the current build unchanged.
 
-Live Threat Monitor watches real host signals (AI/agent processes / sensitive
-dirs / local AI ports) separately from the synthetic EvalMonitor and surfaces
-**reactionary Status** — not silent remediation. Detected slips / attempted
-access are **blocked first**, then an Allow/Deny prompt shows what is trying
-to get in (deny or no answer keeps the block). Installed-payload hits may
-also enqueue a containment offer (quarantine or delete) that never acts
-without explicit user confirmation.
+Live Threat Monitor watches real host signals (processes / sensitive dirs /
+ports / cmdline / UA / canaries) separately from the synthetic EvalMonitor
+and surfaces **reactionary Status** — not silent remediation. Slip-class
+hits are **held first** (in-app Allow/Deny; no OS kill/firewall); inventory
+stays Status-only. Installed-payload hits may also enqueue a containment
+offer (quarantine or delete) that never acts without explicit user
+confirmation.
 
 Expired demo trial menu
 -----------------------
@@ -78,7 +78,10 @@ from anti_ai_hacker.ui.live_settings import (
 )
 from anti_ai_hacker.ui.defender_exclusion import ensure_defender_exclusion
 from anti_ai_hacker.ui.miss_consent import ensure_miss_consent_interactive
-from anti_ai_hacker.ui.miss_telemetry import record_miss_telemetry
+from anti_ai_hacker.ui.miss_telemetry import (
+    format_build_track_for_ui,
+    record_miss_telemetry,
+)
 from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
@@ -117,11 +120,11 @@ class TrayApplication:
         )
         self.status_window = StatusWindow(
             self.store,
-            on_refresh_request=None if self.expired else self.monitor.run_once,
+            on_refresh_request=None if self.expired else self._refresh_status_surfaces,
             demo_mode=demo_mode,
             trial=self.trial,
         )
-        self.bot_scheduler = BotScheduler()
+        self.bot_scheduler = BotScheduler(on_message=self._bot_status_message)
         flavor = "demo" if demo_mode else build_flavor()
         if os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1":
             flavor = "personal"
@@ -221,17 +224,18 @@ class TrayApplication:
             self._shutdown_watch.start()
             self.store.add_event(
                 "info",
-                "Live Threat Monitor ready — watches AI/agent processes, sensitive "
-                "dirs, local AI ports; reactionary Status (never silent remediation)",
+                "Live Threat Monitor ready — watches processes, sensitive dirs, "
+                "ports, cmdline/UA/canaries; reactionary Status (never silent)",
             )
             self.store.add_event(
                 "info",
-                "Research, rules updater, and app update checks running (always on; "
-                "no tray toggles)",
+                "Research catalog, miss triage, rules updater, and app update "
+                "checks running (always on; no tray toggles)",
             )
             self.store.add_event(
                 "info",
-                "Access gate ready — slips/attempted access blocked until Allow/Deny",
+                "Access gate ready — slip-class hits held for Allow/Deny "
+                "(in-app; no OS kill/firewall)",
             )
             self.store.add_event(
                 "info",
@@ -288,6 +292,19 @@ class TrayApplication:
     def _updater_message(self, level: str, message: str) -> None:
         self.store.add_event(level, message)
 
+    def _bot_status_message(self, level: str, message: str) -> None:
+        """Surface always-on bot cycle outcomes on the Status event list."""
+        self.store.add_event(level, message)
+
+    def _refresh_status_surfaces(self) -> None:
+        """Status Refresh: synthetic lab eval + Live Threat Monitor scan."""
+        self.monitor.run_once()
+        try:
+            if is_live_monitor_enabled():
+                self.live_monitor.run_once()
+        except Exception as exc:  # noqa: BLE001
+            self.store.add_event("error", f"live refresh failed: {exc}")
+
     def _updater_check_result(self, result: UpdateCheckResult) -> None:
         """Visible prompt for manual check outcomes (up to date / failure / soft miss)."""
         prompt_update_check_result(result)
@@ -318,13 +335,13 @@ class TrayApplication:
                 if updated.state == "allowed":
                     self.store.add_event(
                         "access_allowed",
-                        f"Allowed — may proceed: {updated.subject} "
+                        f"Allowed — hold released (in-app): {updated.subject} "
                         f"(id={updated.attempt_id})",
                     )
                 else:
                     self.store.add_event(
                         "access_denied",
-                        f"Denied — remains blocked: {updated.subject} "
+                        f"Denied — remains held (in-app): {updated.subject} "
                         f"(id={updated.attempt_id})",
                     )
             except Exception as exc:  # noqa: BLE001
@@ -522,17 +539,18 @@ class TrayApplication:
                 if recorded.research_eligible
                 else "local only (install consent denied/undecided)"
             )
+            track_ui = format_build_track_for_ui(recorded.build_track)
             self.store.add_event(
                 "miss_report",
                 (
-                    f"recorded miss ({recorded.severity}/{recorded.build_track}, "
+                    f"recorded miss ({recorded.severity}/{track_ui}, "
                     f"{handoff}) → {miss_telemetry_path().name}"
                 ),
             )
             messagebox.showinfo(
                 "Saved locally",
                 (
-                    f"Saved miss as {recorded.severity} ({recorded.build_track}).\n"
+                    f"Saved miss as {recorded.severity} ({track_ui}).\n"
                     f"{handoff.capitalize()}.\n"
                     f"{miss_telemetry_path()}"
                 ),
@@ -685,16 +703,24 @@ class TrayApplication:
     def _safe_eval(self) -> None:
         try:
             self.monitor.run_once()
+            live_n = 0
+            try:
+                if is_live_monitor_enabled():
+                    live_n = len(self.live_monitor.run_once())
+            except Exception as live_exc:  # noqa: BLE001
+                self.store.add_event("error", f"live scan during eval failed: {live_exc}")
             snap = self.store.snapshot()
             msg = (
-                "Synthetic eval finished.\n\n"
+                "Lab eval + Live Threat Monitor scan finished.\n\n"
+                f"Live hits published this scan: {live_n}\n"
+                f"Live hits (session): {snap.live_hit_count}\n"
                 f"Classified: {snap.total_classified}\n"
                 f"Blocked: {snap.blocked}\n"
                 f"Slipped: {snap.slipped}\n"
                 f"Detection: {snap.detection_rate:.1%}\n"
                 f"FPR: {snap.false_positive_rate:.1%}"
             )
-            self.store.add_event("info", "Manual eval completed")
+            self.store.add_event("info", "Manual lab eval + live scan completed")
             show_info("Anti AI Hacker — Eval complete", msg)
         except Exception as exc:  # noqa: BLE001
             fail = f"eval failed: {exc}"

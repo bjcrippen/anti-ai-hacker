@@ -294,6 +294,16 @@ def build_track_for_severity(severity: str) -> BuildTrack:
     return "daily_5pm"
 
 
+def format_build_track_for_ui(build_track: str) -> str:
+    """User-facing schedule label (wire token ``daily_5pm`` → 2 PM Pacific)."""
+    token = (build_track or "").strip()
+    if token in {"daily_5pm", "daily_2pm"}:
+        return "daily 2 PM Pacific"
+    if token == "immediate_out_of_cycle":
+        return "out-of-cycle"
+    return token or "unknown track"
+
+
 def record_miss_telemetry(
     *,
     label: str,

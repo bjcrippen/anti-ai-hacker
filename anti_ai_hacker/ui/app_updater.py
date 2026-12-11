@@ -113,10 +113,26 @@ class UserPcConfirmReachability:
 
 
 def build_flavor() -> str:
+    """Resolve demo vs personal for GitHub asset selection.
+
+    Prefer explicit env, then frozen EXE name. Shipping path is demo|personal
+    only — bare ``AntiAIHacker.exe`` is not a supported update flavor.
+    """
     if os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1":
         return "personal"
     if os.environ.get("ANTI_AI_HACKER_DEMO") == "1":
         return "demo"
+    try:
+        import sys
+
+        if getattr(sys, "frozen", False):
+            name = Path(sys.executable).name.lower()
+            if "personal" in name:
+                return "personal"
+            if "demo" in name:
+                return "demo"
+    except Exception:  # noqa: BLE001
+        pass
     return "demo"
 
 
@@ -164,6 +180,7 @@ def _default_update_state() -> dict[str, Any]:
 
 
 def load_update_state() -> dict[str, Any]:
+    """Load updater state. Update checks are always on (ignore saved off)."""
     path = update_state_path()
     if not path.is_file():
         return _default_update_state()
@@ -173,7 +190,8 @@ def load_update_state() -> dict[str, Any]:
         if last_online is not None:
             last_online = bool(last_online)
         return {
-            "check_enabled": bool(raw.get("check_enabled", True)),
+            # Always-on: legacy check_enabled=false on disk is ignored.
+            "check_enabled": True,
             "silent_install": False,  # never honor silent install
             "last_check_epoch": float(raw.get("last_check_epoch", 0) or 0),
             "interval_sec": float(raw.get("interval_sec", DAY_SECONDS) or DAY_SECONDS),
@@ -263,6 +281,9 @@ def clear_declined_update() -> dict[str, Any]:
 def save_update_state(**updates: Any) -> dict[str, Any]:
     state = load_update_state()
     state.update(updates)
+    # Update checks are always on — never persist an off switch.
+    state["check_enabled"] = True
+    state["silent_install"] = False
     update_state_path().write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     return state
 

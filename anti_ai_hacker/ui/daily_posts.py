@@ -26,10 +26,12 @@ DAILY_POSTS_FILENAME = "daily_posts.json"
 
 # Mirror-stripped Status about phrase seeded as post #1 (first-run mission).
 SEED_ABOUT_TEXT = (
-    "Live Threat Monitor (default ON) watches AI/agent processes, sensitive "
-    "dirs, and local AI ports — then surfaces Status. Reactionary: slips ask "
-    "Allow/Deny; installed-payload hits may offer quarantine/delete after "
-    "confirm (never silent). Synthetic eval is separate."
+    "Identify AI hacking threats and send them to your AI team to address, "
+    "solve, and update — more installs → more real threat data → shared "
+    "security. Live Threat Monitor (default ON) watches processes, sensitive "
+    "dirs, ports, cmdline/UA/canaries and surfaces Status (reactionary; "
+    "Allow/Deny on slips; quarantine/delete only after confirm). Miss "
+    "telemetry: install-time consent only. Synthetic lab eval is separate."
 )
 
 # Natural click target when a post has no URL: product announcement releases.

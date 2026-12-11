@@ -8,6 +8,7 @@ from anti_ai_hacker.ui.access_prompt import (
     AccessAttempt,
     AccessGate,
     describe_access_prompt,
+    finding_is_access_gate_eligible,
     finding_to_access_attempt,
     run_access_prompt,
     subject_from_finding,
@@ -53,8 +54,8 @@ def test_deny_keeps_blocked() -> None:
     attempt = gate.register_finding(
         _FakeFinding(
             category="network",
-            detail="local LISTEN on AI port 11434",
-            source="11434",
+            detail="malicious_agent ARTEX/AOF console port 8787 with malicious process",
+            source="8787",
         )
     )
     assert attempt is not None
@@ -65,19 +66,39 @@ def test_deny_keeps_blocked() -> None:
     assert gate.is_held_blocked(attempt.attempt_id) is True
 
 
+def test_inventory_finding_skipped_by_access_gate() -> None:
+    inventory = _FakeFinding(
+        category="process",
+        detail="shadow_ai_inventory process marker: ollama",
+        source="ollama",
+    )
+    bare_port = _FakeFinding(
+        category="network",
+        detail="listening on AI-tooling port 11434",
+        source="11434",
+    )
+    assert finding_is_access_gate_eligible(inventory) is False
+    assert finding_is_access_gate_eligible(bare_port) is False
+    gate = AccessGate()
+    assert gate.register_finding(inventory) is None
+    assert gate.register_finding(bare_port) is None
+    assert gate.pending_count() == 0
+
+
 def test_prompt_content_includes_inbound_identity() -> None:
     finding = _FakeFinding(
         category="process",
-        detail="malicious_agent marker aider in cmdline",
-        source="aider",
+        detail="malicious_agent marker artex in cmdline",
+        source="artex",
     )
     attempt = finding_to_access_attempt(finding)
     body = describe_access_prompt(attempt)
     assert "What is trying to get in" in body
-    assert "aider" in body
+    assert "artex" in body
     assert attempt.attempt_id in body
     assert "Allow" in body and "Deny" in body
-    assert "BLOCKED" in body.upper() or "blocked" in body
+    assert "held" in body.lower() or "HELD" in body
+    assert "out of scope" in body.lower()
     assert subject_from_finding(finding).startswith("Process")
 
 
@@ -129,7 +150,11 @@ def test_run_access_prompt_allow_and_deny_hooks() -> None:
 def test_prompt_failure_or_invalid_stays_blocked() -> None:
     gate = AccessGate()
     attempt = gate.register_finding(
-        _FakeFinding(category="process", detail="hexstrike", source="hexstrike")
+        _FakeFinding(
+            category="process",
+            detail="malicious_agent process: hexstrike --c2",
+            source="hexstrike",
+        )
     )
     assert attempt is not None
 
@@ -143,7 +168,11 @@ def test_prompt_failure_or_invalid_stays_blocked() -> None:
     assert gate.is_held_blocked(attempt.attempt_id) is True
 
     attempt_b = gate.register_finding(
-        _FakeFinding(category="process", detail="other", source="other")
+        _FakeFinding(
+            category="process",
+            detail="malicious_agent process: other-agent",
+            source="other",
+        )
     )
     assert attempt_b is not None
     weird = run_access_prompt(
@@ -162,16 +191,25 @@ def test_live_monitor_registers_block_first_gate() -> None:
     monitor = LiveThreatMonitor(
         store,
         process_lister=lambda: [
-            "C:\\Tools\\aider.exe --model gpt-4",
+            "C:\\Tools\\artex-agent.exe --run",
+            "C:\\Tools\\ollama.exe serve",
             "notepad.exe",
         ],
         file_snapshotter=lambda: {},
         network_scanner=lambda: [
             LiveFinding(
                 category="network",
-                detail="local LISTEN on AI tooling port 11434",
+                detail="listening on AI-tooling port 11434",
                 source="11434",
-            )
+            ),
+            LiveFinding(
+                category="network",
+                detail=(
+                    "malicious_agent ARTEX/AOF console port 8787 with "
+                    "malicious process/UA co-signal"
+                ),
+                source="8787",
+            ),
         ],
         enabled_getter=lambda: True,
         containment_queue=queue,
@@ -179,15 +217,22 @@ def test_live_monitor_registers_block_first_gate() -> None:
     )
     published = monitor.run_once()
     assert published
+    # Inventory (ollama / bare 11434) stays Status-only; slip-class is gated.
     assert gate.pending_count() >= 1
     snap = store.snapshot()
     kinds = [e.kind for e in snap.recent_events]
     assert "access_blocked" in kinds
-    # Held blocked until Allow.
+    # Synthetic IP pane must not absorb marker/port source strings.
+    assert "8787" not in snap.blocked_ips
+    assert "11434" not in snap.blocked_ips
+    assert "ollama" not in snap.blocked_ips
     pending = gate.peek_pending()
     assert pending
     for attempt in pending:
         assert gate.may_proceed(attempt.attempt_id) is False
+        assert finding_is_access_gate_eligible(
+            _FakeFinding(attempt.category, attempt.detail, attempt.source)
+        )
         body = describe_access_prompt(attempt)
         assert "What is trying to get in" in body
         assert attempt.subject
@@ -196,7 +241,9 @@ def test_live_monitor_registers_block_first_gate() -> None:
 def test_dedupe_same_finding_one_prompt() -> None:
     gate = AccessGate()
     finding = _FakeFinding(
-        category="process", detail="marker: pentagi", source="pentagi"
+        category="process",
+        detail="malicious_agent process: pentagi",
+        source="pentagi",
     )
     first = gate.register_finding(finding)
     second = gate.register_finding(finding)

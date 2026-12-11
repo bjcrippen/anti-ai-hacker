@@ -91,8 +91,10 @@ def test_format_status_summary_detailed_matches_preview_headline() -> None:
     text = format_status_summary(
         _snap(), mode="detailed", demo_mode=True, containment_pending=3
     )
-    assert text.startswith("Live hits: 4 · Classified: 10 · Blocked: 7 · Slipped: 3")
-    assert "Containment offers pending: 3 · Miss reports (session): 2" in text
+    assert text.startswith(
+        "Live hits: 4 · Miss reports: 2 · Containment pending: 3"
+    )
+    assert "Lab eval (synthetic): classified 10 · blocked 7 · slipped 3" in text
     assert "Mode: DEMO" not in text
     compact = format_status_summary(_snap(), mode="compact", demo_mode=True)
     assert compact.startswith("Mode: DEMO")
