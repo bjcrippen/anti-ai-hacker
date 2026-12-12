@@ -18,6 +18,10 @@ def test_theme_spacing_and_brand_font() -> None:
     assert theme.SPACING["section"] == 8
     assert theme.SPACING["banner_padx"] == 12
     assert theme.SPACING["banner_pady"] == 6
+    assert theme.SPACING["pane"] == 8
+    assert theme.SPACING["separator_top"] == 8
+    assert theme.SPACING["separator_bottom"] == 4
+    assert theme.SPACING["action_bar_pady"] == 2
     assert theme.FONTS["brand"] == ("Segoe UI", 14, "bold")
     assert theme.FONTS["summary"] == ("Segoe UI", 10)
 

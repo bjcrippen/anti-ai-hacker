@@ -75,9 +75,10 @@ class StatusWindow:
         self._mid: ttk.Panedwindow | None = None
         self._action_bar: ttk.Frame | None = None
         self._detail_toggle: ttk.Button | None = None
-        self._expanded_geometry = "620x560"
-        # Compact keeps summary + pinned action buttons.
-        self._compact_geometry = "620x280"
+        # Expanded: brand + banners + summary + dual lists + slim action bar.
+        self._expanded_geometry = "620x540"
+        # Compact: brand + summary + action bar only (no report-misses chrome).
+        self._compact_geometry = "620x200"
 
     def open(self) -> None:
         # Tray default-click + menu each spawn a daemon thread. Without a lock,
@@ -139,7 +140,10 @@ class StatusWindow:
         pad = SPACING["window"]
         section = SPACING["section"]
         btn_gap = SPACING["button_gap"]
-        pane_pad = SPACING["tight"] + 2  # 6 — preview list chrome
+        pane_pad = SPACING["pane"]
+        sep_top = SPACING["separator_top"]
+        sep_bottom = SPACING["separator_bottom"]
+        action_pady = SPACING["action_bar_pady"]
 
         frame = ttk.Frame(root, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
@@ -151,7 +155,7 @@ class StatusWindow:
         self._action_bar = pinned
 
         buttons = ttk.Frame(pinned, style="ActionBar.TFrame")
-        buttons.pack(side=tk.BOTTOM, fill=tk.X)
+        buttons.pack(side=tk.BOTTOM, fill=tk.X, pady=(action_pady, 0))
         ttk.Button(
             buttons,
             text="Refresh now",
@@ -168,9 +172,10 @@ class StatusWindow:
         )
         self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
 
-        # Hairline above the pinned action bar — section gap matches preview rhythm.
+        # Hairline above the pinned action bar — tighter under lists after
+        # report-box removal so the bottom stack does not float in empty space.
         ttk.Separator(frame, orient=tk.HORIZONTAL).pack(
-            side=tk.BOTTOM, fill=tk.X, pady=(section, section)
+            side=tk.BOTTOM, fill=tk.X, pady=(sep_top, sep_bottom)
         )
 
         body = ttk.Frame(frame)
@@ -250,10 +255,11 @@ class StatusWindow:
         self.summary = ttk.Label(
             body, text="Loading…", style="Summary.TLabel", justify=tk.LEFT
         )
+        # Extra tight air under summary so dual lists align as one visual band.
         self.summary.pack(anchor=tk.W, pady=(0, section))
 
         mid = ttk.Panedwindow(body, orient=tk.HORIZONTAL)
-        mid.pack(fill=tk.BOTH, expand=True, pady=(0, 0))
+        mid.pack(fill=tk.BOTH, expand=True)
         self._mid = mid
 
         left = ttk.Labelframe(
@@ -265,13 +271,15 @@ class StatusWindow:
         mid.add(left, weight=1)
         mid.add(right, weight=2)
 
-        self.ip_list = tk.Listbox(left, height=12)
+        # Matched row height keeps the dual lists visually balanced.
+        list_rows = 14
+        self.ip_list = tk.Listbox(left, height=list_rows)
         style_listbox(self.ip_list)
         self.ip_list.pack(fill=tk.BOTH, expand=True)
 
         events_wrap = ttk.Frame(right)
         events_wrap.pack(fill=tk.BOTH, expand=True)
-        self.event_list = tk.Listbox(events_wrap, height=12)
+        self.event_list = tk.Listbox(events_wrap, height=list_rows)
         style_listbox(self.event_list)
         event_scroll = ttk.Scrollbar(
             events_wrap, orient=tk.VERTICAL, command=self.event_list.yview

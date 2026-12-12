@@ -54,6 +54,13 @@ SPACING: dict[str, int] = {
     # Banner chrome — match approved Status preview (full-bleed top strip).
     "banner_padx": 12,
     "banner_pady": 6,
+    # List Labelframe inner pad (Blocked IPs / Recent events / threat lists).
+    "pane": 8,
+    # Hairline above pinned action bar: more air above lists, tight to buttons.
+    "separator_top": 8,
+    "separator_bottom": 4,
+    # Breathing room inside the action-button row.
+    "action_bar_pady": 2,
 }
 
 
