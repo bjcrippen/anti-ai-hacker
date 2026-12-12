@@ -39,11 +39,16 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     personal = bool(args.personal or os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1")
     demo = bool(args.demo or os.environ.get("ANTI_AI_HACKER_DEMO") == "1") and not personal
+    # Personal never inherits the demo 7-day trial; force non-demo tray.
+    demo_mode = bool(demo and not personal)
+    flavor = "personal" if personal else ("demo" if demo_mode else "demo")
 
     # Global single-instance (all flavors): newest packaging version wins.
+    # Same-version personal may replace a live demo so an expired demo tray
+    # cannot block the private EXE (demo_trial.json is left untouched).
     from anti_ai_hacker.ui.single_instance import ensure_single_instance
 
-    singleton = ensure_single_instance()
+    singleton = ensure_single_instance(flavor=flavor)
     if not singleton.ok:
         print(singleton.message, file=sys.stderr)
         return 0
@@ -58,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from anti_ai_hacker.ui.tray_app import main as tray_main
 
-    return tray_main(demo_mode=demo and not personal)
+    return tray_main(demo_mode=demo_mode)
 
 
 def _show_lock_failure(message: str) -> None:

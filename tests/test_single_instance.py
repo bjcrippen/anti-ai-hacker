@@ -320,6 +320,54 @@ def test_same_version_rapid_relaunch_stays_blocked(tmp_path: Path) -> None:
         assert result.action == "blocked"
 
 
+def test_same_version_personal_replaces_live_demo(tmp_path: Path) -> None:
+    """Expired/demo tray of the same version must not block personal."""
+    demo_pid = 955555
+    si.write_holder(
+        si.HolderState(pid=demo_pid, version="0.1.27", flavor="demo"),
+        si.state_path(tmp_path),
+    )
+    alive = {demo_pid: True}
+
+    def shutdown(**_kwargs):
+        alive[demo_pid] = False
+        return []
+
+    result = si.ensure_single_instance(
+        version="0.1.27",
+        flavor="personal",
+        base_dir=tmp_path,
+        graceful_wait_sec=0.05,
+        pid_alive_fn=lambda pid: alive.get(pid, pid == os.getpid()),
+        request_shutdown_fn=shutdown,
+        wait_fn=lambda pids, _t: [p for p in pids if alive.get(p, False)],
+        force_fn=lambda pids: [],
+    )
+    assert result.ok
+    assert result.action == "evicted_demo"
+    holder = si.read_holder(si.state_path(tmp_path))
+    assert holder is not None
+    assert holder.flavor == "personal"
+    assert holder.version == "0.1.27"
+    assert holder.pid == os.getpid()
+
+
+def test_same_version_demo_does_not_replace_personal(tmp_path: Path) -> None:
+    personal_pid = 966666
+    si.write_holder(
+        si.HolderState(pid=personal_pid, version="0.1.27", flavor="personal"),
+        si.state_path(tmp_path),
+    )
+    result = si.ensure_single_instance(
+        version="0.1.27",
+        flavor="demo",
+        base_dir=tmp_path,
+        pid_alive_fn=lambda pid: pid == personal_pid,
+    )
+    assert not result.ok
+    assert result.action == "blocked"
+
+
 def test_evict_failed_when_older_survives_force(tmp_path: Path) -> None:
     older = 944444
     si.write_holder(si.HolderState(pid=older, version="0.1.10"), si.state_path(tmp_path))
