@@ -19,27 +19,6 @@ DEFAULT_DETAIL_MODE: StatusDetailMode = "detailed"
 # Treat yview bottom >= 1 - epsilon as "already at bottom" (sticky follow).
 SCROLL_BOTTOM_EPSILON = 0.02
 
-# Miss / FP / FN section — chevron collapse; title matches approved Status preview.
-MISSES_SLIPS_SECTION_TITLE = "Report miss / FP / FN"
-CHEVRON_COLLAPSED = "▶"
-CHEVRON_EXPANDED = "▼"
-# Prefer collapsed by default to save vertical space in small windows.
-DEFAULT_MISSES_SLIPS_EXPANDED = False
-# Report-misses Labelframe packs into the pinned bottom stack with Refresh /
-# Get Help / Compact (not the expandable body). Compact mode keeps it visible.
-REPORT_MISSES_PINNED_TO_ACTION_BAR = True
-
-
-def misses_slips_chevron_label(expanded: bool) -> str:
-    """Triangle chevron + section title for the miss / FP / FN header."""
-    mark = CHEVRON_EXPANDED if expanded else CHEVRON_COLLAPSED
-    return f"{mark} {MISSES_SLIPS_SECTION_TITLE}"
-
-
-def toggle_misses_slips_expanded(expanded: bool) -> bool:
-    """Flip Misses and slips body visibility."""
-    return not bool(expanded)
-
 
 def normalize_detail_mode(value: object) -> StatusDetailMode:
     """Coerce stored/session values to a known detail mode."""

@@ -6,34 +6,24 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import messagebox, ttk
 from typing import Callable
 
-from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.access_prompt import default_access_gate
 from anti_ai_hacker.ui.build_version import display_version
 from anti_ai_hacker.ui.containment_candidates import default_containment_queue
 from anti_ai_hacker.ui.daily_posts import latest_daily_post
 from anti_ai_hacker.ui.display_placement import status_window_geometry
-from anti_ai_hacker.ui.miss_consent import load_miss_consent
-from anti_ai_hacker.ui.miss_telemetry import (
-    category_from_kind,
-    format_build_track_for_ui,
-    record_miss_telemetry,
-)
 from anti_ai_hacker.ui.status_store import StatusEvent, StatusStore
 from anti_ai_hacker.ui.status_view import (
     DEFAULT_DETAIL_MODE,
-    DEFAULT_MISSES_SLIPS_EXPANDED,
     StatusDetailMode,
     detail_toggle_label,
     format_status_summary,
     is_compact_mode,
     list_scroll_policy,
-    misses_slips_chevron_label,
     scroll_moveto_fraction,
     toggle_detail_mode,
-    toggle_misses_slips_expanded,
 )
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.theme import (
@@ -75,7 +65,6 @@ class StatusWindow:
         self._selected_event_id: str | None = None
         # Session-level preference (StatusWindow is long-lived on the tray).
         self._detail_mode: StatusDetailMode = DEFAULT_DETAIL_MODE
-        self._misses_slips_expanded = DEFAULT_MISSES_SLIPS_EXPANDED
         self._body: ttk.Frame | None = None
         self._header: ttk.Frame | None = None
         self._demo_banner: tk.Widget | None = None
@@ -84,13 +73,10 @@ class StatusWindow:
         self._about_url: str = ""
         self._trial_banner: tk.Widget | None = None
         self._mid: ttk.Panedwindow | None = None
-        self._report: ttk.Frame | None = None
-        self._report_body: ttk.Frame | None = None
-        self._misses_toggle: ttk.Label | None = None
         self._action_bar: ttk.Frame | None = None
         self._detail_toggle: ttk.Button | None = None
         self._expanded_geometry = "620x560"
-        # Compact keeps summary + pinned report chevron + action buttons.
+        # Compact keeps summary + pinned action buttons.
         self._compact_geometry = "620x280"
 
     def open(self) -> None:
@@ -152,20 +138,18 @@ class StatusWindow:
 
         pad = SPACING["window"]
         section = SPACING["section"]
-        tight = SPACING["tight"]
         btn_gap = SPACING["button_gap"]
         pane_pad = SPACING["tight"] + 2  # 6 — preview list chrome
 
         frame = ttk.Frame(root, padding=pad)
         frame.pack(fill=tk.BOTH, expand=True)
 
-        # Pin report-misses + action buttons at the bottom (pack bottom-first).
+        # Pin action buttons at the bottom (pack bottom-first).
         # Body fills remaining space above the hairline separator.
         pinned = ttk.Frame(frame, style="ActionBar.TFrame")
         pinned.pack(side=tk.BOTTOM, fill=tk.X)
         self._action_bar = pinned
 
-        # Action row sits at the very bottom of the pinned stack.
         buttons = ttk.Frame(pinned, style="ActionBar.TFrame")
         buttons.pack(side=tk.BOTTOM, fill=tk.X)
         ttk.Button(
@@ -184,70 +168,7 @@ class StatusWindow:
         )
         self._detail_toggle.pack(side=tk.LEFT, padx=(btn_gap, 0))
 
-        consent = load_miss_consent()
-        if consent.approved:
-            consent_line = (
-                "Miss reports: install consent approved — research-eligible "
-                "(one-time; no per-miss prompt)."
-            )
-        elif consent.decided:
-            consent_line = (
-                "Miss reports: install consent denied — local log only "
-                "(product use unchanged; research/build pipeline off)."
-            )
-        else:
-            consent_line = (
-                "Miss reports: install consent undecided — local log only "
-                "until first-run/install choice."
-            )
-
-        # Report miss / FP / FN — pinned with the action bar (above buttons).
-        report = ttk.Labelframe(pinned, text="", padding=pane_pad)
-        report.pack(side=tk.BOTTOM, fill=tk.X, pady=(0, section))
-        self._report = report
-
-        misses_toggle = ttk.Label(
-            report,
-            text=misses_slips_chevron_label(self._misses_slips_expanded),
-            style="SectionToggle.TLabel",
-            cursor="hand2",
-        )
-        misses_toggle.pack(anchor=tk.W)
-        misses_toggle.bind("<Button-1>", self._on_misses_slips_toggle)
-        self._misses_toggle = misses_toggle
-
-        report_body = ttk.Frame(report)
-        self._report_body = report_body
-        ttk.Label(
-            report_body,
-            text=(
-                f"{consent_line}\n"
-                "Reactionary Status: label a live_* event as FP/FN, or use "
-                "Report miss… for something not detected."
-            ),
-            wraplength=580,
-            justify=tk.LEFT,
-        ).pack(anchor=tk.W, pady=(0, tight))
-        report_btns = ttk.Frame(report_body)
-        report_btns.pack(fill=tk.X)
-        ttk.Button(
-            report_btns,
-            text="Mark false positive",
-            command=lambda: self._label_selected("false_positive"),
-        ).pack(side=tk.LEFT, padx=(0, btn_gap))
-        ttk.Button(
-            report_btns,
-            text="Mark false negative",
-            command=lambda: self._label_selected("false_negative"),
-        ).pack(side=tk.LEFT, padx=(0, btn_gap))
-        ttk.Button(
-            report_btns,
-            text="Report miss…",
-            command=self._report_miss_dialog,
-        ).pack(side=tk.LEFT)
-        self._apply_misses_slips_expanded()
-
-        # Hairline above the pinned stack — section gap matches preview rhythm.
+        # Hairline above the pinned action bar — section gap matches preview rhythm.
         ttk.Separator(frame, orient=tk.HORIZONTAL).pack(
             side=tk.BOTTOM, fill=tk.X, pady=(section, section)
         )
@@ -379,9 +300,6 @@ class StatusWindow:
         self._about = None
         self._trial_banner = None
         self._mid = None
-        self._report = None
-        self._report_body = None
-        self._misses_toggle = None
         self._action_bar = None
         self._detail_toggle = None
 
@@ -390,33 +308,6 @@ class StatusWindow:
         self._apply_detail_mode()
         self._render()
 
-    def _on_misses_slips_toggle(self, _event: object = None) -> None:
-        self._misses_slips_expanded = toggle_misses_slips_expanded(
-            self._misses_slips_expanded
-        )
-        self._apply_misses_slips_expanded()
-
-    def _apply_misses_slips_expanded(self) -> None:
-        """Show or hide Misses and slips body; update triangle chevron label."""
-        if self._misses_toggle is not None:
-            try:
-                self._misses_toggle.configure(
-                    text=misses_slips_chevron_label(self._misses_slips_expanded)
-                )
-            except tk.TclError:
-                pass
-        body = self._report_body
-        if body is None:
-            return
-        try:
-            if self._misses_slips_expanded:
-                if body.winfo_manager() == "":
-                    body.pack(fill=tk.X, pady=(SPACING["tight"], 0))
-            else:
-                body.pack_forget()
-        except tk.TclError:
-            pass
-
     def _apply_detail_mode(self, *, initial: bool = False) -> None:
         """Show or hide verbose panes; update toggle label and window size."""
         compact = is_compact_mode(self._detail_mode)
@@ -424,7 +315,6 @@ class StatusWindow:
             self._detail_toggle.configure(text=detail_toggle_label(self._detail_mode))
 
         if compact:
-            # Report-misses stays in the pinned bottom stack (like action buttons).
             for widget in (
                 self._demo_banner,
                 self._about,
@@ -653,131 +543,6 @@ class StatusWindow:
         index = int(self.event_list.curselection()[0])
         if 0 <= index < len(self._displayed_events):
             self._selected_event_id = self._displayed_events[index].event_id or None
-
-    def _selected_event(self) -> StatusEvent | None:
-        if not self.event_list.curselection():
-            # Fall back to last remembered id if list re-rendered.
-            if self._selected_event_id:
-                return self.store.find_event(self._selected_event_id)
-            return None
-        index = int(self.event_list.curselection()[0])
-        if 0 <= index < len(self._displayed_events):
-            return self._displayed_events[index]
-        return None
-
-    def _label_selected(self, label: str) -> None:
-        event = self._selected_event()
-        if event is None or not event.kind.startswith("live_"):
-            messagebox.showinfo(
-                "Select a live event",
-                "Select a live_* event in Recent events, then mark FP or FN.\n"
-                "For something never detected, use Report miss…",
-                parent=self.root,
-            )
-            return
-        notes = simpledialog.askstring(
-            "Optional notes",
-            f"Notes for {label.replace('_', ' ')} (optional):",
-            parent=self.root,
-        )
-        if notes is None:
-            return
-        try:
-            recorded = record_miss_telemetry(
-                label=label,  # type: ignore[arg-type]
-                detail=event.detail,
-                source=event.client_ip,
-                notes=notes,
-                event_id=event.event_id,
-                event_kind=event.kind,
-                event_ts=event.timestamp,
-                category=category_from_kind(event.kind),
-            )
-        except Exception as exc:  # noqa: BLE001
-            messagebox.showerror("Report failed", str(exc), parent=self.root)
-            return
-        self.store.note_miss_report()
-        handoff = (
-            "research-eligible"
-            if recorded.research_eligible
-            else "local only (consent denied/undecided)"
-        )
-        track_ui = format_build_track_for_ui(recorded.build_track)
-        self.store.add_event(
-            "miss_report",
-            (
-                f"recorded {recorded.label} ({recorded.severity}/"
-                f"{track_ui}, {handoff}) → {miss_telemetry_path().name}"
-            ),
-        )
-        messagebox.showinfo(
-            "Saved locally",
-            (
-                f"Saved {recorded.label} as {recorded.severity} "
-                f"({track_ui}).\n"
-                f"{handoff.capitalize()}.\n"
-                f"{miss_telemetry_path()}"
-            ),
-            parent=self.root,
-        )
-
-    def _report_miss_dialog(self) -> None:
-        detail = simpledialog.askstring(
-            "Report miss",
-            "What was missed? (required — ground truth the monitor did not alert on)",
-            parent=self.root,
-        )
-        if detail is None:
-            return
-        detail = detail.strip()
-        if not detail:
-            messagebox.showinfo(
-                "Need a description",
-                "A miss report needs a short description of what was missed.",
-                parent=self.root,
-            )
-            return
-        notes = simpledialog.askstring(
-            "Optional notes",
-            "Extra context (optional). Mention critical/compromise for major track:",
-            parent=self.root,
-        )
-        if notes is None:
-            notes = ""
-        try:
-            recorded = record_miss_telemetry(
-                label="miss",
-                detail=detail,
-                notes=notes,
-                event_kind="miss_report",
-                category="",
-            )
-        except Exception as exc:  # noqa: BLE001
-            messagebox.showerror("Report failed", str(exc), parent=self.root)
-            return
-        self.store.note_miss_report()
-        handoff = (
-            "research-eligible"
-            if recorded.research_eligible
-            else "local only (consent denied/undecided)"
-        )
-        track_ui = format_build_track_for_ui(recorded.build_track)
-        self.store.add_event(
-            "miss_report",
-            (
-                f"recorded miss ({recorded.severity}/{track_ui}, "
-                f"{handoff}) → {miss_telemetry_path().name}"
-            ),
-        )
-        messagebox.showinfo(
-            "Saved locally",
-            (
-                f"Saved miss as {recorded.severity} ({track_ui}).\n"
-                f"{handoff.capitalize()}.\n"
-                f"{miss_telemetry_path()}"
-            ),
-            parent=self.root,
-        )
 
     def _capture_event_scroll(self) -> tuple[float, float]:
         try:

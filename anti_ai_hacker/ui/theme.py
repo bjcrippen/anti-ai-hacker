@@ -173,13 +173,6 @@ def apply_window_theme(root: Any) -> Any:
         foreground=COLORS["text"],
         font=FONTS["title"],
     )
-    # Chevron section headers (Report miss / FP / FN) — slate text; hand cursor in UI.
-    style.configure(
-        "SectionToggle.TLabel",
-        background=COLORS["bg"],
-        foreground=COLORS["text_secondary"],
-        font=FONTS["body_bold"],
-    )
     style.configure(
         "ActionBar.TFrame",
         background=COLORS["bg"],
