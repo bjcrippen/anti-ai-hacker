@@ -89,11 +89,14 @@ synthetic lab data, Live Threat Monitor, 7-day trial). Build on a **Windows**
 machine (or via the `Build Windows Demo EXE` GitHub Actions workflow):
 
 ```powershell
+# Requires Inno Setup 6 (choco install innosetup -y)
 powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
-# → dist\AntiAIHacker-Demo.exe (also C:\dist\AntiAIHacker-Demo.exe)
-
-powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
+# → C:\dist\AntiAIHacker-Demo-Setup.exe  (double-click installer)
+# → C:\dist\AntiAIHacker-Demo.exe
 ```
+
+**Install:** double-click `AntiAIHacker-Demo-Setup.exe`. Default folder:
+`%LOCALAPPDATA%\Programs\AntiAIHackerDemo\`.
 
 Tray menu (grouped): **Open Status…** · **Get Help…** · **Run lab eval now** ·
 **Report a miss…** · **Check for updates…** · **Live Threat Monitor**

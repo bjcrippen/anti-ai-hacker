@@ -1,7 +1,7 @@
 name: Windows personal private release
 
 # On-demand only (workflow_dispatch). Not called from the demo release workflow.
-# Builds AntiAIHacker-Personal.exe and uploads a CI artifact.
+# Builds AntiAIHacker-Personal-Setup.exe (+ raw Personal EXE) and uploads CI artifacts.
 # Never publishes to the public bjcrippen/anti-ai-hacker Releases page.
 #
 # Optional private-repo publish (PERSONAL_RELEASE_TOKEN) is deferred — skip when unset.
@@ -53,24 +53,41 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe missing after Inno Setup install" }
+          Write-Host "ISCC: $iscc"
+
       - name: Product version sync
         shell: bash
         run: PYTHONPATH=. python -m tools.check_version_sync
 
-      - name: Install deps and build packaging artifact
+      - name: Install deps and build packaging + Setup.exe
         shell: pwsh
         run: |
           powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows_personal.ps1
           if (-not (Test-Path "C:\dist\AntiAIHacker-Personal.exe")) {
             throw "Missing packaging output under C:\dist"
           }
-          Get-Item "C:\dist\AntiAIHacker-Personal.exe" | Format-List Name, Length, FullName
+          if (-not (Test-Path "C:\dist\AntiAIHacker-Personal-Setup.exe")) {
+            throw "Missing C:\dist\AntiAIHacker-Personal-Setup.exe"
+          }
+          Get-Item "C:\dist\AntiAIHacker-Personal.exe","C:\dist\AntiAIHacker-Personal-Setup.exe" |
+            Format-List Name, Length, FullName
 
       - name: Upload CI artifact
         uses: actions/upload-artifact@v4
         with:
           name: AntiAIHacker-Personal-windows
-          path: C:\dist\AntiAIHacker-Personal.exe
+          path: |
+            C:\dist\AntiAIHacker-Personal-Setup.exe
+            C:\dist\AntiAIHacker-Personal.exe
           if-no-files-found: error
           retention-days: 7
 
@@ -107,22 +124,26 @@ jobs:
           }
 
           $tag = "v$version-personal-windows"
+          $setup = "C:\dist\AntiAIHacker-Personal-Setup.exe"
           $exe = "C:\dist\AntiAIHacker-Personal.exe"
           Write-Host "Resolved private personal release tag: $tag → repo $repo (from package version $version)"
           Write-Host "Source commit: $env:GITHUB_SHA"
 
           $notes = @(
-            "Anti AI Hacker Windows **personal** executable ($tag).",
+            "Anti AI Hacker Windows **personal** ($tag).",
+            "",
+            "**Install:** double-click ``AntiAIHacker-Personal-Setup.exe`` (Inno Setup progress bar).",
+            "Default folder: ``%LOCALAPPDATA%\Programs\AntiAIHackerPersonal\``",
             "",
             "Owner-only durable release (private repository). Not published on the public anti-ai-hacker Releases page.",
             "",
             "- On-demand build (workflow_dispatch); not automatic with demo releases",
             "- Source commit: ``$env:GITHUB_SHA``",
-            "- Asset: ``AntiAIHacker-Personal.exe`` (machine-locked personal build; no trial / no DEMO banner)",
+            "- Assets: ``AntiAIHacker-Personal-Setup.exe`` + ``AntiAIHacker-Personal.exe``",
             "- Always-on background research + auto-update bots",
             "- No X / Twitter posting"
           ) -join "`n"
 
           gh release delete $tag --repo $repo --yes 2>$null
-          gh release create $tag $exe --repo $repo --title "Windows Personal EXE $tag" --notes $notes
+          gh release create $tag $setup $exe --repo $repo --title "Windows Personal EXE $tag" --notes $notes
           Write-Host "Private personal release URL: https://github.com/$repo/releases/tag/$tag"

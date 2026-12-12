@@ -100,13 +100,16 @@ synthetic lab data, Live Threat Monitor, 7-day trial). Build on a **Windows**
 machine (or via the `Build Windows Demo EXE` GitHub Actions workflow):
 
 ```powershell
+# Requires Inno Setup 6 (choco install innosetup -y)
 powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
-# → dist\AntiAIHacker-Demo.exe (also C:\dist\AntiAIHacker-Demo.exe)
-
-powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
-# install.ps1 also refreshes the local authority mirror under
-# %LOCALAPPDATA%\AntiAIHacker\local_mirror\
+# → C:\dist\AntiAIHacker-Demo-Setup.exe  (double-click installer + progress bar)
+# → C:\dist\AntiAIHacker-Demo.exe        (portable / in-app updater asset)
 ```
+
+**Install on Windows:** download `AntiAIHacker-Demo-Setup.exe` from the GitHub
+Release and double-click it. Default install folder:
+`%LOCALAPPDATA%\Programs\AntiAIHackerDemo\` (app data / consent under
+`%LOCALAPPDATA%\AntiAIHacker\`). No PowerShell `.ps1` installer.
 
 Owner-machine mirror (Cloud Agents VM ≠ this PC; Project chat/voice is
 presence for the merge gate, not a completed sync):

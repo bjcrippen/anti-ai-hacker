@@ -11,6 +11,8 @@ on:
       - "anti_ai_hacker/__init__.py"
       - "pyproject.toml"
       - "packaging/windows/install.ps1"
+      - "packaging/windows/anti_ai_hacker_demo.iss"
+      - "packaging/windows/anti_ai_hacker_personal.iss"
       - "packaging/windows/Initialize-LocalMirror.ps1"
       - "packaging/windows/Compare-LocalMirror.ps1"
       - "tests/test_build_version.py"

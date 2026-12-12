@@ -27,12 +27,15 @@ DEMO_PACKAGING = (
     "packaging/windows/build_windows_demo.ps1",
     "packaging/windows/anti_ai_hacker_demo.spec",
     "packaging/windows/demo_runtime_hook.py",
-    "packaging/windows/install.ps1",
+    "packaging/windows/anti_ai_hacker_demo.iss",
+    "packaging/windows/build_installer.ps1",
 )
 PERSONAL_PACKAGING = (
     "packaging/windows/build_windows_personal.ps1",
     "packaging/windows/anti_ai_hacker_personal.spec",
     "packaging/windows/personal_runtime_hook.py",
+    "packaging/windows/anti_ai_hacker_personal.iss",
+    "packaging/windows/build_installer.ps1",
 )
 
 # Curated pytest modules that cover release surfaces without a Windows desktop.
@@ -40,6 +43,7 @@ SMOKE_PYTEST = (
     "tests/test_release_smoke.py",
     "tests/test_version_sync.py",
     "tests/test_build_version.py",
+    "tests/test_windows_installer.py",
     "tests/test_update_shutdown.py",
     "tests/test_containment.py",
     "tests/test_user_feedback.py",

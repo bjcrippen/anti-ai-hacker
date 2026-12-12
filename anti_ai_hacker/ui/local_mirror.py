@@ -69,6 +69,9 @@ REPO_KEY_PATHS: tuple[str, ...] = (
     "anti_ai_hacker/ui/update_shutdown.py",
     "docs/RELEASE_NOTES.md",
     "packaging/windows/install.ps1",
+    "packaging/windows/anti_ai_hacker_demo.iss",
+    "packaging/windows/anti_ai_hacker_personal.iss",
+    "packaging/windows/build_installer.ps1",
     "packaging/windows/Initialize-LocalMirror.ps1",
     "packaging/windows/Compare-LocalMirror.ps1",
 )

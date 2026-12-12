@@ -30,19 +30,23 @@ It does **not** capture full packet captures or act as antivirus-scale EDR.
 
 ## Launch (Windows)
 
-1. Build on a Windows machine (also runs in GitHub Actions on `windows-latest`):
+1. Build on a Windows machine (also runs in GitHub Actions on `windows-latest`;
+   needs Inno Setup 6 — `choco install innosetup -y`):
    ```powershell
    powershell -ExecutionPolicy Bypass -File packaging\windows\build_windows_demo.ps1
    ```
-   Output: repo `dist\AntiAIHacker-Demo.exe` **and** preferred path `C:\dist\AntiAIHacker-Demo.exe`.
-2. Install (optional):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo
-   ```
-3. Run `AntiAIHacker-Demo.exe` (from `C:\dist\`, repo `dist\`, or the install folder).
+   Output:
+   - `C:\dist\AntiAIHacker-Demo-Setup.exe` — **double-click installer**
+     (standard Windows progress bar)
+   - `C:\dist\AntiAIHacker-Demo.exe` — portable / in-app updater asset
+2. Install: double-click `AntiAIHacker-Demo-Setup.exe`.
+   Default folder: `%LOCALAPPDATA%\Programs\AntiAIHackerDemo\`.
+3. Or run the portable `AntiAIHacker-Demo.exe` directly from `C:\dist\` /
+   the install folder / a GitHub Release download.
 
 On Linux build agents: PyInstaller cannot emit a Windows PE here — use the
-`Build Windows Demo EXE` GitHub Actions workflow, then download the Release asset.
+`Build Windows Demo EXE` GitHub Actions workflow, then download the Release
+**Setup.exe** asset.
 
 ## Launch (dev / any OS with deps)
 
