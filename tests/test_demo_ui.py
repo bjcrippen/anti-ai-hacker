@@ -43,6 +43,12 @@ def test_status_demo_banner_packs_above_header() -> None:
     assert 'text="Mark false positive"' not in source
     compact_block = source.split("if compact:", 1)[1].split("else:", 1)[0]
     assert "self._report," not in compact_block
+    # Post-removal layout polish: tighter compact chrome + shared pane pad.
+    assert 'self._compact_geometry = "620x200"' in source
+    assert 'self._expanded_geometry = "620x540"' in source
+    assert 'pane_pad = SPACING["pane"]' in source
+    assert 'pady=(sep_top, sep_bottom)' in source
+    assert "list_rows = 14" in source
     # Navy info about still packs under the header (preview hierarchy).
     assert 'style_banner(about, kind="info")' in source
     # About strip is the latest daily post (live-update + clickable URL).
