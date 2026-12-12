@@ -1,0 +1,281 @@
+{
+  "pack_id": "intel_gap_fill_2026_12_12_2pm",
+  "version": 1,
+  "updated": "2026-12-12",
+  "license_notes": "Curated 2026-12-12 America/Los_Angeles 2:00 PM daily build. Host/file/process/UA/cmdline/port co-signals from Dec-12 9AM+12PM NemesIIS/ARTEX/Echidna research. Skip: campaign IPs/hashes; bare svchost.exe/zoom.exe/vbc.exe/WinUpdate/sh.aspx/srv.exe; WAF/Suricata/ES|QL (skip_nids); P2 detection-kit duplicates; Azure MCP cred-spawn combo deferred; SANS SSH accounts. Legitimate LLM APIs stay inventory-only. Combos in live_monitor: machineKey∩findstr, node∩openclaw shell, WINMM∩zoom TEMP.",
+  "sources": [
+    "SRC-CYNET-NEMESIIS-FLEET",
+    "SRC-SOPHOS-NEMESIIS",
+    "SRC-INFRAWATCH-NEMESIIS",
+    "SRC-ESENTIRE-NEMESIIS-FLEET",
+    "SRC-THREATDEFENCE-ECHIDNA",
+    "SRC-HUNTRESS-NEMESIIS",
+    "SRC-BITDEFENDER-NEMESIIS",
+    "SRC-ELASTIC-NEMESIIS-POSTEX",
+    "SRC-ELASTIC-OPENCLAW-EXEC",
+    "SRC-THREATDEFENCE-AUTOREDTEAM",
+    "SRC-THREATDEFENCE-MERGEN",
+    "SRC-MSFT-NEMESIIS-ARTEX"
+  ],
+  "atlas_tags": [
+    "AML.T0040",
+    "AOF",
+    "ARTEX",
+    "NemesIIS",
+    "CVE-2026-142748",
+    "Echidna",
+    "FleetAgent",
+    "OpenClaw"
+  ],
+  "process_inventory": [],
+  "process_malicious_agent": [
+    "echidnaapi",
+    "v8agent",
+    "winhost",
+    "nemesiis",
+    "fleetagentv8",
+    "aghelper_x64",
+    "aghelper"
+  ],
+  "ports_ai": [],
+  "ports_noisy_require_process": [],
+  "ports_malicious_require_process": [8889],
+  "hosts_inventory": [],
+  "hosts_malicious_agent": [
+    "moltbot.you",
+    "clawbot.ai",
+    "clawdbot.you"
+  ],
+  "file_name_markers": [
+    "zz_probe.txt",
+    "nxw3b.aspx",
+    "mrsx.log",
+    "sysout4400.txt",
+    "avkiller_2d.zip",
+    "art_test.txt",
+    "winsvc.exe",
+    "v8agent.exe",
+    "winhost.exe",
+    "nemesiis.exe",
+    "msedge_http.dll",
+    "finalnimagent.exe",
+    "iis2.exe",
+    "aghelper_x64.exe",
+    "config_oegzvp.tmp"
+  ],
+  "file_name_markers_medium": [
+    "gp.exe",
+    "ml.ps1",
+    "p.ps1",
+    "b.dat",
+    "chrome-111.exe",
+    "grs.exe"
+  ],
+  "file_prefix_markers": [
+    "artex-fleet-",
+    "artex-p5-",
+    "artex-avk-",
+    "nemesiis-cmd-begin-",
+    "nemesiis-cmd-end-",
+    "nemesiisend-",
+    "nmx__",
+    "nem__"
+  ],
+  "file_prefix_markers_extensions": [
+    ".ps1",
+    ".jsp",
+    ".aspx",
+    ".txt",
+    ".zip",
+    ".php",
+    ".png",
+    ".log",
+    ".logs",
+    ".sh",
+    ".js",
+    ".json",
+    ".pem",
+    ".key",
+    ".pdf",
+    ".out",
+    ".py",
+    ".dll",
+    ".exe",
+    ".q7x",
+    ".dat"
+  ],
+  "file_prefix_regex_markers": [],
+  "file_name_regex_markers": [
+    "^o_[a-z0-9]{6}\\.txt$",
+    "^nem_[a-f0-9]{8}\\.txt$",
+    "^nmx_[a-f0-9]{8}\\.txt$",
+    "^g[a-f0-9]{10}\\.aspx$",
+    "^_vti_[a-f0-9]{6}\\.aspx$",
+    "^drv\\d{4}\\.log$",
+    "^mrsx\\d{4}\\.logs$",
+    "^tdrv\\d{4}\\.log$",
+    ".+\\.q7x$"
+  ],
+  "file_path_substr_markers": [
+    "programdata/winhost/",
+    "programdata/winsvc.exe",
+    "/temp/svchost.exe",
+    "/temp/svchost2.exe",
+    "/windows/temp/svchost.exe",
+    "filebin.net/nemesiis2026",
+    "inetpub/wwwroot/c.exe",
+    "/commands/agent_react.py",
+    "/commands/agent_validation.py",
+    "/opt/art/exploits/",
+    "/tmp/art_out",
+    "/tmp/art_read",
+    "/tmp/dvwa_art_cookies.txt",
+    "/tmp/pma_art_cookies.txt",
+    ".mergen/bin/mergen",
+    ".mergen/firewall-audit.jsonl",
+    ".mergen/findings/",
+    ".mergen/scope.json"
+  ],
+  "file_path_substr_markers_inventory": [],
+  "script_host_markers": [],
+  "script_host_llm_hosts": [],
+  "user_agent_markers": [
+    "nemesiis-cve-2026-142748-poc",
+    "x-nemesiis",
+    "mergen/",
+    "x-mergen-directory"
+  ],
+  "cmdline_canary_markers": [
+    "artex-fleet-",
+    "artex-p5-",
+    "artex-avk-",
+    "nemesiis-end",
+    "endnmss",
+    "nemesiis-cmd-begin-",
+    "nemesiis-cmd-end-",
+    "nemesiis-rce:",
+    "__nemesiis_done__",
+    "nemesiisend9f3a",
+    "nemesiisend-",
+    "__no_webconfig__",
+    "nemesiis-r",
+    "nemesiis-exec",
+    "nemesiis-file",
+    "zcanary",
+    "markerok",
+    "nemesiis_ok",
+    "rdp_ready",
+    "rdp_fail",
+    "rdp-3389",
+    "@echidna$",
+    "echidna-web",
+    "art_marker_12345",
+    "autoredteam upload test",
+    "autoredteam-assessment-tools",
+    "winwatchdog",
+    "wincomponent",
+    "echo artex-",
+    "finalnimagent",
+    "7919191",
+    "~~da~~",
+    "~~dns~~",
+    "~~end~~",
+    "svc_iis",
+    "x-nemesiis"
+  ],
+  "intent_id_anchors": [
+    "nemesiis",
+    "artex-fleet",
+    "artex-p5",
+    "echidna",
+    "mergen"
+  ],
+  "intent_id_pattern": "i\\d{2,}",
+  "intel_tags": [
+    {
+      "marker": "nemesiis",
+      "cve_ids": ["CVE-2026-142748"],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {
+        "CVE-2026-142748": "NemesIIS ASP.NET/IIS machine-key RCE campaign"
+      },
+      "research_tags": [
+        "family:nemesiis",
+        "family:artex",
+        "family:aof",
+        "source:SRC-CYNET-NEMESIIS-FLEET",
+        "source:SRC-SOPHOS-NEMESIIS",
+        "source:SRC-INFRAWATCH-NEMESIIS",
+        "source:SRC-HUNTRESS-NEMESIIS",
+        "source:SRC-BITDEFENDER-NEMESIIS",
+        "source:SRC-ELASTIC-NEMESIIS-POSTEX",
+        "source:SRC-MSFT-NEMESIIS-ARTEX"
+      ],
+      "note": "NemesIIS host tray: ARTEX-FLEET-* / NEMESIIS-CMD-* / o_[6].txt / zz_probe / nxw3b / TEMP svchost masquerade / WinHost / NemesIISEND / machineKey findstr combo. IPs/hashes skip_nids."
+    },
+    {
+      "marker": "artex-p5",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:artex",
+        "family:fleetagent",
+        "source:SRC-ESENTIRE-NEMESIIS-FLEET",
+        "source:SRC-BITDEFENDER-NEMESIIS"
+      ],
+      "note": "FleetAgent ARTEX-P5-* + winsvc/v8agent/WinWatchdog/WinComponent + WINMM∩zoom TEMP combo. Never sole zoom.exe or bare WinUpdate. C2 IPs skip_nids."
+    },
+    {
+      "marker": "echidna",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:echidna",
+        "family:aof",
+        "source:SRC-THREATDEFENCE-ECHIDNA"
+      ],
+      "note": "@ECHIDNA$/echidna-web/agent_react + echidnaapi process; port 8889 gated (8888 already HexStrike-gated). Never bare 8888 alone."
+    },
+    {
+      "marker": "autoredteam",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:autoredteam",
+        "source:SRC-THREATDEFENCE-AUTOREDTEAM"
+      ],
+      "note": "ART_MARKER_12345 / art_test.txt /tmp/art_out|art_read /opt/art/exploits / autoredteam-assessment-tools. Suricata skip_nids."
+    },
+    {
+      "marker": "mergen",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:mergen",
+        "source:SRC-THREATDEFENCE-MERGEN"
+      ],
+      "note": "UA mergen/ + x-mergen-directory + ~/.mergen paths + SSTI 7919191. Bare loopback 4096 not packed."
+    },
+    {
+      "marker": "openclaw-exec",
+      "cve_ids": [],
+      "kev_ids": [],
+      "advisory_ids": [],
+      "titles": {},
+      "research_tags": [
+        "family:openclaw",
+        "source:SRC-ELASTIC-OPENCLAW-EXEC"
+      ],
+      "note": "Combo in live_monitor: node∩openclaw|moltbot|clawdbot ∩ shell/LOLBin. Typosquat hosts moltbot.you/clawbot.ai/clawdbot.you. Never sole node+bash."
+    }
+  ]
+}
