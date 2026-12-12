@@ -31,11 +31,24 @@ def test_community_pack_loads_and_widens_markers() -> None:
     assert "intel_gap_fill_2026_12_11_am" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_11_pm" in sigs.pack_ids
     assert "intel_gap_fill_2026_12_11_2pm" in sigs.pack_ids
+    assert "intel_gap_fill_2026_12_12_2pm" in sigs.pack_ids
     assert 4891 in sigs.ports_ai
     assert 8181 in sigs.ports_malicious_require_process
     assert 19000 in sigs.ports_malicious_require_process
     assert 18080 in sigs.ports_malicious_require_process
     assert 16000 in sigs.ports_malicious_require_process
+    assert 8889 in sigs.ports_malicious_require_process
+    assert "echidnaapi" in sigs.process_malicious_agent
+    assert "v8agent" in sigs.process_malicious_agent
+    assert "winhost" in sigs.process_malicious_agent
+    assert "nemesiis-cve-2026-142748-poc" in sigs.user_agent_markers
+    assert "artex-fleet-" in sigs.cmdline_canary_markers
+    assert "nemesiis-cmd-begin-" in sigs.cmdline_canary_markers
+    assert "@echidna$" in sigs.cmdline_canary_markers
+    assert "moltbot.you" in sigs.hosts_malicious_agent
+    assert "zz_probe.txt" in sigs.file_name_markers
+    assert "nxw3b.aspx" in sigs.file_name_markers
+    assert "^o_[a-z0-9]{6}\\.txt$" in sigs.file_name_regex_markers
     assert "darkmoon" in sigs.process_malicious_agent
     assert "darkmoon-mcp" in sigs.process_malicious_agent
     assert "airsuperman" in sigs.process_malicious_agent
@@ -1003,6 +1016,117 @@ def test_dec11_2pm_ciphercortex_divd_payout_markers(monkeypatch) -> None:
         process_commands=["Payout Console --listen 0.0.0.0:16000"]
     )
     assert any(f.source == "16000" for f in hit)
+
+
+def test_dec12_2pm_nemesiis_artex_echidna_markers(monkeypatch) -> None:
+    clear_live_signature_cache()
+    findings = scan_suspicious_processes(
+        [
+            "cmd.exe /c echo ARTEX-FLEET-DL|NEMESIIS-END",
+            "cmd.exe /c echo NEMESIIS-CMD-BEGIN-aabbccdd payload NEMESIIS-CMD-END-aabbccdd-",
+            "powershell.exe Write-Output NEMESIIS-RCE: __NEMESIIS_DONE__ NEMESIISEND9F3A",
+            "findstr /i machineKey C:\\inetpub\\wwwroot\\web.config",
+            "curl -A 'nemesiis-cve-2026-142748-poc' -H 'X-NemesIIS: deadbeef' http://x",
+            "echidnaapi --listen 0.0.0.0:8889 @ECHIDNA$ echidna-web",
+            "C:\\ProgramData\\winsvc.exe ARTEX-P5-RUN WinWatchdog",
+            "v8agent.exe --install",
+            "node.exe C:\\Users\\x\\.openclaw\\index.js powershell -enc AA==",
+            "rundll32 C:\\Users\\x\\AppData\\Local\\Temp\\W123\\WINMM.dll zoom.exe",
+            "curl -A 'mergen/1.2' -H 'x-mergen-directory: /tmp' http://x",
+            "echo ART_MARKER_12345 AutoRedTeam upload test",
+            "cmd /c echo artex-7421",
+            "winhost.exe NEMESIIS_OK RDP_READY MARKEROK",
+        ]
+    )
+    sources = {f.source for f in findings}
+    assert "artex-fleet-" in sources
+    assert "nemesiis-end" in sources or "nemesiis-cmd-begin-" in sources
+    assert "nemesiis-rce:" in sources or "__nemesiis_done__" in sources
+    assert any(str(s).startswith("nemesiis_machinekey:") for s in sources)
+    assert "nemesiis-cve-2026-142748-poc" in sources
+    assert "x-nemesiis" in sources
+    assert "@echidna$" in sources or "echidnaapi" in sources
+    assert "artex-p5-" in sources or "winwatchdog" in sources
+    assert "v8agent" in sources
+    assert any(str(s).startswith("openclaw_node_exec:") for s in sources)
+    assert "winmm_zoom_temp" in sources
+    assert "mergen/" in sources or "x-mergen-directory" in sources
+    assert "art_marker_12345" in sources
+    assert "echo artex-" in sources
+    assert "winhost" in sources or "nemesiis_ok" in sources
+
+    # FP hygiene: bare zoom / bare node+bash without openclaw / findstr alone.
+    quiet = scan_suspicious_processes(
+        [
+            "C:\\Program Files\\Zoom\\bin\\zoom.exe",
+            "node.exe server.js",
+            "findstr /i pattern C:\\Windows\\system32\\drivers\\etc\\hosts",
+            "bash -lc 'echo hi'",
+        ]
+    )
+    quiet_sources = {f.source for f in quiet}
+    assert "winmm_zoom_temp" not in quiet_sources
+    assert not any(str(s).startswith("openclaw_node_exec:") for s in quiet_sources)
+    assert not any(str(s).startswith("nemesiis_machinekey:") for s in quiet_sources)
+
+    previous: dict[str, float] = {}
+    zz = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\zz_probe.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in zz)
+    o6 = diff_file_snapshots(
+        previous, {r"C:\Windows\Temp\o_ab12cd.txt": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in o6)
+    nx = diff_file_snapshots(
+        previous, {r"C:\inetpub\wwwroot\nxw3b.aspx": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in nx)
+    gshell = diff_file_snapshots(
+        previous, {r"C:\inetpub\wwwroot\g0123456789.aspx": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in gshell)
+    vti = diff_file_snapshots(
+        previous, {r"C:\inetpub\wwwroot\_vti_a1b2c3.aspx": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in vti)
+    drv = diff_file_snapshots(
+        previous, {r"C:\Users\x\AppData\Local\Temp\drv4400.log": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in drv)
+    winhost = diff_file_snapshots(
+        previous, {r"C:\ProgramData\WinHost\winhost.exe": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in winhost)
+    # Bare svchost.exe outside TEMP must not sole-fire as high IOC name.
+    bare_svc = diff_file_snapshots(
+        previous, {r"C:\Windows\System32\svchost.exe": 1.0}
+    )
+    assert not any(
+        f.source == "svchost.exe" and "AI-malware file IOC" in f.detail
+        for f in bare_svc
+    )
+    temp_svc = diff_file_snapshots(
+        previous, {r"C:\Users\x\AppData\Local\Temp\svchost.exe": 1.0}
+    )
+    assert any("AI-malware file IOC" in f.detail for f in temp_svc)
+
+    def fake_netstat(*_a, **_k):
+        class Result:
+            returncode = 0
+            stdout = "TCP    0.0.0.0:8889    0.0.0.0:0    LISTENING\n"
+
+        return Result()
+
+    monkeypatch.setattr(
+        "anti_ai_hacker.ui.live_monitor.subprocess.run", fake_netstat
+    )
+    quiet_net = scan_network_indicators(process_commands=["notepad.exe"])
+    assert not any(f.source == "8889" for f in quiet_net)
+    hit = scan_network_indicators(
+        process_commands=["echidnaapi --listen 0.0.0.0:8889"]
+    )
+    assert any(f.source == "8889" for f in hit)
 
 
 def test_dynamic_pattern_fixtures_present() -> None:

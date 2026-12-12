@@ -376,6 +376,9 @@ def scan_suspicious_processes(
         findings.extend(_scan_cmdline_canaries(lowered, sigs, seen))
         findings.extend(_scan_intent_id_combo(lowered, sigs, seen))
         findings.extend(_scan_settings_tamper_combo(lowered, sigs, seen))
+        findings.extend(_scan_nemesiis_machinekey_combo(lowered, seen))
+        findings.extend(_scan_openclaw_node_exec_combo(lowered, seen))
+        findings.extend(_scan_winmm_zoom_temp_combo(lowered, seen))
     return findings
 
 
@@ -594,6 +597,136 @@ def _scan_settings_tamper_combo(
             category="process",
             detail=detail,
             source=f"settings_tamper:{path_hit}",
+        )
+    ]
+
+
+# NemesIIS / Sophos / Elastic: machine-key hunt under IIS workers.
+_NEMESIIS_MACHINEKEY_TOOLS = ("findstr", "find.exe", "find ")
+_NEMESIIS_MACHINEKEY_NEEDLES = (
+    "machinekey",
+    "validationkey",
+    "decryptionkey",
+)
+
+# Elastic OpenClaw exec: node parent cmdline ∩ agent name ∩ shell/LOLBin.
+_OPENCLAW_AGENT_TOKENS = ("openclaw", "moltbot", "clawdbot")
+_OPENCLAW_SHELL_LOLBIN = (
+    "bash",
+    "zsh",
+    "/bin/sh",
+    "cmd.exe",
+    "cmd /c",
+    "powershell",
+    "pwsh",
+    "curl ",
+    "curl.exe",
+    "base64",
+    "xattr",
+    "osascript",
+    "chmod ",
+    "certutil",
+    "rundll32",
+    "python ",
+    "python.exe",
+    "python3",
+)
+
+
+def _scan_nemesiis_machinekey_combo(
+    lowered: str,
+    seen: set[str],
+) -> list[LiveFinding]:
+    """findstr/find ∩ machineKey|validationKey|decryptionKey (NemesIIS post-ex)."""
+    if not any(tool in lowered for tool in _NEMESIIS_MACHINEKEY_TOOLS):
+        return []
+    needle = next((n for n in _NEMESIIS_MACHINEKEY_NEEDLES if n in lowered), None)
+    if not needle:
+        return []
+    key = f"combo:nemesiis_machinekey:{needle}"
+    if key in seen:
+        return []
+    seen.add(key)
+    return [
+        LiveFinding(
+            category="process",
+            detail=(
+                "malicious_agent NemesIIS machine-key hunt combo: "
+                f"find/findstr ∩ '{needle}' "
+                "(Sophos/Elastic/Infrawatch heuristic)"
+            ),
+            source=f"nemesiis_machinekey:{needle}",
+        )
+    ]
+
+
+def _scan_openclaw_node_exec_combo(
+    lowered: str,
+    seen: set[str],
+) -> list[LiveFinding]:
+    """node ∩ openclaw|moltbot|clawdbot ∩ shell/LOLBin (Elastic OpenClaw exec)."""
+    if "node" not in lowered and "node.exe" not in lowered:
+        return []
+    # Require node as image/token — process_marker_matches style boundary.
+    if not process_marker_matches("node", lowered) and not process_marker_matches(
+        "node.exe", lowered
+    ):
+        return []
+    agent = next((a for a in _OPENCLAW_AGENT_TOKENS if a in lowered), None)
+    if not agent:
+        return []
+    shell = next((s for s in _OPENCLAW_SHELL_LOLBIN if s in lowered), None)
+    if not shell:
+        return []
+    key = f"combo:openclaw_node_exec:{agent}:{shell.strip()}"
+    if key in seen:
+        return []
+    seen.add(key)
+    return [
+        LiveFinding(
+            category="process",
+            detail=(
+                "malicious_agent OpenClaw exec combo: node∩"
+                f"'{agent}'∩'{shell.strip()}' "
+                "(Elastic execution-via-openclaw heuristic)"
+            ),
+            source=f"openclaw_node_exec:{agent}",
+        )
+    ]
+
+
+def _scan_winmm_zoom_temp_combo(
+    lowered: str,
+    seen: set[str],
+) -> list[LiveFinding]:
+    """WINMM.dll ∩ zoom.exe under TEMP\\W* (eSentire FleetAgent side-load)."""
+    normalized = lowered.replace("\\", "/")
+    if "winmm.dll" not in normalized:
+        return []
+    if "zoom.exe" not in normalized:
+        return []
+    # Require a TEMP (or /tmp) path co-signal — never sole zoom.exe.
+    tempish = (
+        "/temp/" in normalized
+        or "/tmp/" in normalized
+        or "%temp%" in normalized
+        or "appdata/local/temp" in normalized
+    )
+    if not tempish:
+        return []
+    key = "combo:winmm_zoom_temp"
+    if key in seen:
+        return []
+    seen.add(key)
+    return [
+        LiveFinding(
+            category="process",
+            detail=(
+                "malicious_agent FleetAgent side-load combo: "
+                "WINMM.dll∩zoom.exe under TEMP "
+                "(eSentire/Acronis NemesIIS post-ex heuristic)"
+            ),
+            source="winmm_zoom_temp",
         )
     ]
 
