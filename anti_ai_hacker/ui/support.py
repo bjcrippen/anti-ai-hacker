@@ -6,6 +6,7 @@ import platform
 import sys
 import webbrowser
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 from urllib.parse import urlencode
 
@@ -94,12 +95,31 @@ def windows_version() -> str:
     return f"{platform.system()} {platform.release()} ({platform.version()})"
 
 
+def install_path_lines() -> str:
+    """Install / EXE + AppData lines for Get Help issue prefills."""
+    from anti_ai_hacker.bots.paths import app_data_dir
+
+    data = app_data_dir()
+    if getattr(sys, "frozen", False):
+        exe = Path(sys.executable).resolve()
+        return (
+            f"- Install / EXE path: {exe}\n"
+            f"- Install folder: {exe.parent}\n"
+            f"- App data (consent / logs): {data}\n"
+        )
+    return (
+        f"- Install / EXE path: (dev run — not a frozen Setup install)\n"
+        f"- App data (consent / logs): {data}\n"
+    )
+
+
 def environment_block(*, demo_mode: bool = False) -> str:
     version = display_version(demo_mode=demo_mode)
     return (
         "## Environment\n\n"
         f"- App version: {version}\n"
         f"- Windows version: {windows_version()}\n"
+        f"{install_path_lines()}"
     )
 
 

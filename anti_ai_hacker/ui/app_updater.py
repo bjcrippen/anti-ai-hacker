@@ -919,6 +919,8 @@ def prompt_rebuild_now(
         body = (
             "Install and restart?\n\n"
             f"Install update {tag} ({name}) and restart?\n"
+            "This updates your installed copy in place "
+            "(you do not need to re-run Setup).\n"
             "Running instances will stop first.\n\n"
             "Yes — install and restart now.\n"
             "No — keep the current build running (do not install yet)."
