@@ -93,6 +93,11 @@ def _clean_surface_tree() -> dict[str, str]:
                 Write-Host "minor = 2 PM Pacific."
                 Write-Host "offer quarantine/delete after confirm; never silent."
                 """
+        elif relative == "packaging/windows/anti_ai_hacker_demo.iss":
+            files[relative] = """
+                ; minor = 2 PM Pacific.
+                ; quarantine/delete only after you confirm (never silent).
+                """
         else:
             files[relative] = f"# placeholder for {relative}\n"
     return files

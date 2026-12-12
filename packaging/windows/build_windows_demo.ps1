@@ -39,5 +39,13 @@ Copy-Item -Force $Exe $Published
 
 Write-Host "OK: $Exe"
 Write-Host "Published copy: $Published"
-Write-Host "Install: powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Demo"
+
+# Wrap the PyInstaller EXE in a double-clickable Inno Setup installer.
+powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build_installer.ps1") -Flavor Demo -DistDir $DistDir
+$Setup = Join-Path $DistDir "AntiAIHacker-Demo-Setup.exe"
+if (-not (Test-Path $Setup)) {
+    throw "Installer build failed: $Setup not found"
+}
+Write-Host "Installer: $Setup"
+Write-Host "Install: double-click AntiAIHacker-Demo-Setup.exe (no PowerShell installer)."
 Write-Host "See docs\DEMO.md"

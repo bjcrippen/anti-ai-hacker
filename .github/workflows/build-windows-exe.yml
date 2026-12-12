@@ -3,6 +3,8 @@ name: Build Windows Demo EXE
 # Public demo Windows release only. Personal EXE is on-demand
 # (see build-windows-personal.yml) — not invoked from this workflow.
 # Demo publish is gated on the Release smoke job (tools.release_smoke).
+# Ships AntiAIHacker-Demo-Setup.exe (Inno Setup) + AntiAIHacker-Demo.exe
+# (raw PyInstaller asset kept for in-app updater).
 
 on:
   workflow_dispatch:
@@ -61,24 +63,41 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe missing after Inno Setup install" }
+          Write-Host "ISCC: $iscc"
+
       - name: Product version sync
         shell: bash
         run: PYTHONPATH=. python -m tools.check_version_sync
 
-      - name: Install deps and build
+      - name: Install deps and build packaging + Setup.exe
         shell: pwsh
         run: |
           powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows_demo.ps1
           if (-not (Test-Path "C:\dist\AntiAIHacker-Demo.exe")) {
             throw "Missing C:\dist\AntiAIHacker-Demo.exe"
           }
-          Get-Item "C:\dist\AntiAIHacker-Demo.exe" | Format-List Name, Length, FullName
+          if (-not (Test-Path "C:\dist\AntiAIHacker-Demo-Setup.exe")) {
+            throw "Missing C:\dist\AntiAIHacker-Demo-Setup.exe"
+          }
+          Get-Item "C:\dist\AntiAIHacker-Demo.exe","C:\dist\AntiAIHacker-Demo-Setup.exe" |
+            Format-List Name, Length, FullName
 
-      - name: Upload build artifact
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: AntiAIHacker-Demo-windows
-          path: C:\dist\AntiAIHacker-Demo.exe
+          path: |
+            C:\dist\AntiAIHacker-Demo-Setup.exe
+            C:\dist\AntiAIHacker-Demo.exe
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -102,6 +121,7 @@ jobs:
           $tag = "v$version-demo-windows"
           Write-Host "Resolved demo release tag: $tag (from package version $version)"
           Write-Host "Release smoke gate: passed (job needs: smoke)"
+          $setup = "C:\dist\AntiAIHacker-Demo-Setup.exe"
           $exe = "C:\dist\AntiAIHacker-Demo.exe"
           $docExcerpt = ""
           if (Test-Path "docs/RELEASE_NOTES.md") {
@@ -114,7 +134,13 @@ jobs:
           }
           # Use -join (not an unindented @" "@ here-string) so this YAML stays valid.
           $notes = @(
-            "Anti AI Hacker Windows demo executable ($tag).",
+            "Anti AI Hacker Windows demo ($tag).",
+            "",
+            "**Install:** download ``AntiAIHacker-Demo-Setup.exe`` and double-click it.",
+            "Standard Windows Setup with progress bar — not a PowerShell script.",
+            "",
+            "Default install folder: ``%LOCALAPPDATA%\Programs\AntiAIHackerDemo\``",
+            "App data / consent: ``%LOCALAPPDATA%\AntiAIHacker\``",
             "",
             "v$version / this release is a **live threat detection** change: real host-signal monitoring via Live Threat Monitor — **not** synthetic-only lab traffic.",
             "",
@@ -127,11 +153,11 @@ jobs:
             "- No X / Twitter posting",
             "- Release smoke gate passed before publish",
             "",
-            "Path after install scripts: ``C:\dist\AntiAIHacker-Demo.exe``"
+            "Also attached: ``AntiAIHacker-Demo.exe`` (portable / in-app updater asset)."
           ) -join "`n"
           if ($docExcerpt) {
             $notes = $notes + "`n`n---`n`n" + $docExcerpt
           }
           gh release delete $tag --yes 2>$null
-          gh release create $tag $exe --title "Windows Demo EXE $tag" --notes $notes --latest
+          gh release create $tag $setup $exe --title "Windows Demo EXE $tag" --notes $notes --latest
           Write-Host "Release URL: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"

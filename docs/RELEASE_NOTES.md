@@ -1,5 +1,24 @@
 # Release notes
 
+## 0.1.28 — Native Windows Setup.exe installer
+
+**Reason for this update:** Ship a double-clickable Inno Setup installer so
+Windows installs no longer depend on a `.ps1` file association.
+
+### Installer
+
+- New **`AntiAIHacker-Demo-Setup.exe`** / **`AntiAIHacker-Personal-Setup.exe`**
+  (Inno Setup 6) with the standard Windows progress bar.
+- Setup creates `%LOCALAPPDATA%\Programs\AntiAIHackerDemo\` (or
+  `AntiAIHackerPersonal\`), Start Menu shortcut, and uninstall entry.
+- Install-time miss-telemetry consent page (2 PM Pacific schedule;
+  quarantine/delete after confirm; deny does not block install).
+- GitHub Release still attaches the raw `AntiAIHacker-Demo.exe` for the
+  in-app updater; Setup.exe is the recommended first-install path.
+- `install.ps1` marked deprecated (dev fallback copy only).
+
+- Packaging DisplayVersion / `__version__`: **0.1.28**.
+
 ## 0.1.27 — Updater apply harden (post-0.1.25 / #81 follow-on)
 
 **Reason for this update:** Ship Demo EXE with updater apply-ordering (#81)

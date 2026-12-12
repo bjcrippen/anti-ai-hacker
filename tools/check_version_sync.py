@@ -102,6 +102,23 @@ def collect_pins(root: Path) -> list[VersionPin]:
         )
     )
 
+    for iss_path in (
+        "packaging/windows/anti_ai_hacker_demo.iss",
+        "packaging/windows/anti_ai_hacker_personal.iss",
+    ):
+        iss_text = _read(root, iss_path)
+        pins.append(
+            VersionPin(
+                path=iss_path,
+                label="MyAppVersion",
+                value=_require_match(
+                    iss_text,
+                    r'^#define\s+MyAppVersion\s+"([^"]+)"',
+                    f"{iss_path} MyAppVersion",
+                ),
+            )
+        )
+
     init_mirror = _read(root, "packaging/windows/Initialize-LocalMirror.ps1")
     product_tag = _require_match(
         init_mirror,
@@ -264,6 +281,13 @@ def apply_sync_fixes(
                 text = _replace_once(
                     text,
                     r'(DisplayVersion"\s+-Value\s+")[^"]+(")',
+                    rf"\g<1>{canon}\2",
+                    rel,
+                )
+            elif item.label == "MyAppVersion":
+                text = _replace_once(
+                    text,
+                    r'^(#define\s+MyAppVersion\s+")[^"]+(")',
                     rf"\g<1>{canon}\2",
                     rel,
                 )

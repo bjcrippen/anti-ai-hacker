@@ -2,8 +2,8 @@
 
 | Track | When | Tag / asset | Visibility |
 |-------|------|-------------|------------|
-| Demo | Automatic on qualifying `main` push / dispatch | `vX.Y.Z-demo-windows` / `AntiAIHacker-Demo.exe` | Public Releases on `bjcrippen/anti-ai-hacker` |
-| Personal | **Only when the owner explicitly asks** | `AntiAIHacker-Personal.exe` (CI artifact) | Not on the public Releases page |
+| Demo | Automatic on qualifying `main` push / dispatch | `vX.Y.Z-demo-windows` / `AntiAIHacker-Demo-Setup.exe` (+ raw `AntiAIHacker-Demo.exe` for updater) | Public Releases on `bjcrippen/anti-ai-hacker` |
+| Personal | **Only when the owner explicitly asks** | `AntiAIHacker-Personal-Setup.exe` (+ raw Personal EXE) CI artifact | Not on the public Releases page |
 
 Personal is **not** built in tandem with every demo release.
 
@@ -24,6 +24,8 @@ Personal is **not** built in tandem with every demo release.
 1. Actions → **Windows personal private release** → **Run workflow** (`workflow_dispatch`) on the desired ref (usually `main`).
 2. The workflow runs **Personal release smoke** first (`tools.release_smoke --personal`); build is gated on that job.
 3. Download the `AntiAIHacker-Personal-windows` artifact from that run (7-day Actions retention).
+   Double-click `AntiAIHacker-Personal-Setup.exe` (Inno Setup progress bar).
+   Default install folder: `%LOCALAPPDATA%\Programs\AntiAIHackerPersonal\`.
 4. Do **not** publish personal builds to the public `bjcrippen/anti-ai-hacker` Releases page.
 
 Optional: Actions → **Release smoke** → Run workflow with `include_personal` to smoke Personal without building the EXE. See `docs/release-smoke.md`.

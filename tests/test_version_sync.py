@@ -40,6 +40,12 @@ def _synced_tree(version: str = "9.9.9") -> dict[str, str]:
         "packaging/windows/install.ps1": f'''
             New-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value "{version}" -PropertyType String -Force | Out-Null
             ''',
+        "packaging/windows/anti_ai_hacker_demo.iss": f'''
+            #define MyAppVersion "{version}"
+            ''',
+        "packaging/windows/anti_ai_hacker_personal.iss": f'''
+            #define MyAppVersion "{version}"
+            ''',
         "packaging/windows/Initialize-LocalMirror.ps1": f'''
             param(
                 [string]$ProductTag = "v{version}"
@@ -95,6 +101,8 @@ def test_collect_pins_covers_audit_set() -> None:
     assert "anti_ai_hacker/__init__.py" in paths
     assert "pyproject.toml" in paths
     assert "packaging/windows/install.ps1" in paths
+    assert "packaging/windows/anti_ai_hacker_demo.iss" in paths
+    assert "packaging/windows/anti_ai_hacker_personal.iss" in paths
     assert "packaging/windows/Initialize-LocalMirror.ps1" in paths
     assert "packaging/windows/Compare-LocalMirror.ps1" in paths
     assert "tests/test_build_version.py" in paths

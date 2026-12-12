@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.1.28 — Native Windows Setup.exe installer
+
+**Reason for this update:** Double-clickable Inno Setup installer replaces the
+`.ps1` install path for end users.
+
+- `AntiAIHacker-Demo-Setup.exe` / `AntiAIHacker-Personal-Setup.exe` with
+  Windows progress bar; default under `%LOCALAPPDATA%\Programs\…`.
+- Raw PyInstaller EXE still attached for in-app updater.
+- `install.ps1` deprecated (dev fallback only).
+
+- Packaging DisplayVersion / `__version__`: **0.1.28**.
+
 ## 0.1.27 — Updater apply harden (post-0.1.25 / #81 follow-on)
 
 **Reason for this update:** Demo EXE with #81 apply-ordering plus copy/log

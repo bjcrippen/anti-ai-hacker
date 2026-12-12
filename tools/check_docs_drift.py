@@ -37,6 +37,7 @@ CURRENT_SURFACES: tuple[str, ...] = (
     "anti_ai_hacker/ui/status_window.py",
     "anti_ai_hacker/data/daily_posts.json",
     "packaging/windows/install.ps1",
+    "packaging/windows/anti_ai_hacker_demo.iss",
 )
 
 # Stale user-facing phrases that conflict with shipped containment / schedule.
@@ -181,6 +182,19 @@ REQUIRED_MARKERS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     (
         "packaging/windows/install.ps1",
         "install finish copy mentions quarantine/delete confirm",
+        re.compile(
+            r"(quarantine|delete).{0,100}confirm|confirm.{0,100}(quarantine|delete)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+    (
+        "packaging/windows/anti_ai_hacker_demo.iss",
+        "Setup consent uses 2 PM Pacific",
+        re.compile(r"2\s*PM\s+Pacific", re.IGNORECASE),
+    ),
+    (
+        "packaging/windows/anti_ai_hacker_demo.iss",
+        "Setup consent mentions quarantine/delete confirm",
         re.compile(
             r"(quarantine|delete).{0,100}confirm|confirm.{0,100}(quarantine|delete)",
             re.IGNORECASE | re.DOTALL,
