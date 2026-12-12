@@ -82,6 +82,7 @@ RUNTIME_KEY_REL_PATHS: tuple[str, ...] = (
     "bot_toggles.json",
     "app_update_state.json",
     "miss_consent.json",
+    "guided_setup.json",
     "defender_exclusion.json",
 )
 
