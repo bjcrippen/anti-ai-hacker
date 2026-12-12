@@ -6,12 +6,18 @@ from anti_ai_hacker.ui.status_store import StatusEvent
 from anti_ai_hacker.ui.threat_lists import (
     AI_THREATS_SECTION_TITLE,
     NON_AI_THREATS_SECTION_TITLE,
+    THREAT_LIST_ACTION_HINT,
     classify_threat,
     format_threat_list_line,
     is_threat_list_event,
     parse_access_attempt_id,
     partition_threat_events,
     plain_threat_summary,
+)
+from anti_ai_hacker.ui.threat_report_popup import (
+    ALLOW_ACTION_LABEL,
+    DISALLOW_ACTION_LABEL,
+    REPORT_ERROR_ACTION_LABEL,
 )
 
 
@@ -28,6 +34,17 @@ def _event(kind: str, detail: str, *, source: str = "", eid: str = "e1") -> Stat
 def test_section_titles_are_glanceable() -> None:
     assert AI_THREATS_SECTION_TITLE == "Possible AI threats"
     assert NON_AI_THREATS_SECTION_TITLE == "Possible non-AI threats"
+
+
+def test_threat_list_action_hint_names_report_actions() -> None:
+    """Status lists must teach click/Enter → Allow / Disallow / Report error."""
+    hint = THREAT_LIST_ACTION_HINT
+    assert "Select a row" in hint
+    assert "click" in hint.lower()
+    assert "Enter" in hint
+    assert ALLOW_ACTION_LABEL in hint
+    assert DISALLOW_ACTION_LABEL in hint
+    assert REPORT_ERROR_ACTION_LABEL in hint
 
 
 def test_classify_ai_vs_non_ai_from_existing_signals() -> None:

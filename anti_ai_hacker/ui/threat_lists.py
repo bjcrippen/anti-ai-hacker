@@ -26,6 +26,13 @@ ThreatConfidence = Literal["known", "unknown"]
 AI_THREATS_SECTION_TITLE = "Possible AI threats"
 NON_AI_THREATS_SECTION_TITLE = "Possible non-AI threats"
 
+# Status dual-list affordance after Report-misses bottom box removal (#96/#99).
+# Must name the Threat report actions: Allow / Disallow / Report error.
+THREAT_LIST_ACTION_HINT = (
+    "Select a row, then click or press Enter for "
+    "Allow / Disallow / Report error."
+)
+
 # Kinds that belong on the threat lists (not eval/info/miss bookkeeping).
 _THREAT_KIND_PREFIXES: tuple[str, ...] = ("live_",)
 _THREAT_KINDS: frozenset[str] = frozenset(
