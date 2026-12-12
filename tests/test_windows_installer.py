@@ -21,6 +21,12 @@ def test_demo_iss_ships_setup_exe_with_progress_defaults() -> None:
     assert "2 PM Pacific" in text
     assert "quarantine/delete" in text.lower() or "quarantine/delete" in text
     assert "CreateInputOptionPage" in text  # miss consent wizard page
+    assert "system tray" in text
+    assert "ExistingMissConsentDecision" in text
+    assert "Content: AnsiString" in text  # LoadStringFromFile requires AnsiString
+    assert "Research sharing for miss reports" in text
+    assert "do not need to re-run Setup" in text
+    assert "Double-click Setup installs" not in text
 
 
 def test_personal_iss_ships_setup_exe() -> None:
@@ -29,6 +35,10 @@ def test_personal_iss_ships_setup_exe() -> None:
     assert "OutputBaseFilename=AntiAIHacker-Personal-Setup" in text
     assert r"DefaultDirName={localappdata}\Programs\AntiAIHackerPersonal" in text
     assert "AntiAIHacker-Personal.exe" in text
+    assert "system tray" in text
+    assert "ExistingMissConsentDecision" in text
+    assert "Content: AnsiString" in text
+    assert "do not need to re-run Setup" in text
 
 
 def test_build_installer_script_exists_and_targets_iscc() -> None:

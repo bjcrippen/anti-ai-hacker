@@ -93,6 +93,7 @@ def test_update_dual_confirm_wording_in_source() -> None:
     assert "Install and restart?" in updater
     assert "Rebuild now?" not in updater
     assert "Would you like to update?" in updater
+    assert "do not need to re-run Setup" in updater
     assert "def user_may_apply_remote" in updater
     assert "prompt_rebuild_now" in updater
     assert "prompt_install_restart" in updater

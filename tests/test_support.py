@@ -31,6 +31,8 @@ def test_bug_create_url_includes_template_version_and_windows(monkeypatch) -> No
     body = qs["body"][0]
     assert f"App version: v{__version__}-demo-windows" in body
     assert "Windows version: 10 / 10.0.19045" in body
+    assert "App data (consent / logs):" in body
+    assert "Install / EXE path:" in body
     assert "What happened?" in body
 
 

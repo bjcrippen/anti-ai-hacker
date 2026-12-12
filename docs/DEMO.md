@@ -40,7 +40,11 @@ It does **not** capture full packet captures or act as antivirus-scale EDR.
      (standard Windows progress bar)
    - `C:\dist\AntiAIHacker-Demo.exe` — portable / in-app updater asset
 2. Install: double-click `AntiAIHacker-Demo-Setup.exe`.
-   Default folder: `%LOCALAPPDATA%\Programs\AntiAIHackerDemo\`.
+   Default folder: `%LOCALAPPDATA%\Programs\AntiAIHackerDemo\`
+   (app data / consent: `%LOCALAPPDATA%\AntiAIHacker\`). Setup Finish copy
+   and first frozen launch open **Status** once — the app otherwise lives in
+   the **system tray** (Start Menu → Anti AI Hacker Demo → Open Status…).
+   In-app updates replace the installed EXE in place (no Setup re-run).
 3. Or run the portable `AntiAIHacker-Demo.exe` directly from `C:\dist\` /
    the install folder / a GitHub Release download.
 
@@ -99,7 +103,8 @@ update run):
 - **Online** → verify with the user before proceeding (two dialogs):
 
 1. Update available: *There's an update available … Would you like to update?*
-2. Install and restart: *Install and restart?*
+2. Install and restart: *Install and restart?* (updates the installed copy
+   in place — you do not need to re-run Setup)
 
 - **Online + local match** + **Yes** on both → verify download → graceful stop →
   replace exe → relaunch.

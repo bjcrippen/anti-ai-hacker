@@ -45,8 +45,8 @@ InfoBeforeFile=
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] on your computer.%n%nDouble-click Setup installs the Demo tray app (Live Threat Monitor + 7-day trial). No PowerShell script is required.
-FinishedLabel=Setup finished installing [name] on your computer. The app is ready to run from the Start Menu or the Finish page Launch button.
+WelcomeLabel2=This will install [name/ver] on your computer.%n%nSetup places the Demo tray app (Live Threat Monitor + 7-day trial) under Start Menu. No PowerShell script is required.%n%nDefault folder:%n%LOCALAPPDATA%\Programs\AntiAIHackerDemo\%nApp data / consent:%n%LOCALAPPDATA%\AntiAIHacker\
+FinishedLabel=Setup finished installing [name].%n%nThe app runs in the system tray (not a full-screen window). Use Start Menu → Anti AI Hacker Demo, or Launch below, then Open Status… from the tray icon. In-app updates replace the installed EXE in place — you do not need to re-run Setup.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -66,28 +66,58 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 var
   MissConsentPage: TInputOptionWizardPage;
 
+function AppDataDir: string;
+begin
+  Result := ExpandConstant('{localappdata}\AntiAIHacker');
+end;
+
+function ExistingMissConsentDecision: string;
+var
+  Path: string;
+  Content: AnsiString;
+begin
+  Result := '';
+  Path := AppDataDir + '\miss_consent.json';
+  if FileExists(Path) and LoadStringFromFile(Path, Content) then
+  begin
+    if Pos('"decision": "approved"', Content) > 0 then
+      Result := 'approved'
+    else if Pos('"decision": "denied"', Content) > 0 then
+      Result := 'denied';
+  end;
+end;
+
 procedure InitializeWizard;
+var
+  Existing: string;
 begin
   MissConsentPage := CreateInputOptionPage(
     wpSelectTasks,
-    'Miss telemetry research consent',
-    'One-time research handoff preference (does not block install)',
+    'Research sharing for miss reports',
+    'One-time choice during Setup (does not block install)',
     'Anti AI Hacker is reactionary: Live Threat Monitor watches host signals ' +
     'and surfaces Status; quarantine/delete only after you confirm (never silent).' + #13#10#13#10 +
     'Miss / FP / FN reports may be sent to the research bot for analysis ' +
     'and detection fixes (major = out-of-cycle build; minor = 2 PM Pacific).' + #13#10#13#10 +
     'Approve = automatic research handoff for future reports.' + #13#10 +
     'Deny = keep reports on this PC only (local log; never send).' + #13#10 +
-    'Denying does NOT block install or using Anti AI Hacker.',
+    'Denying does NOT block install or using Anti AI Hacker.' + #13#10#13#10 +
+    'Re-running Setup keeps your previous choice selected when one already exists.',
     True, False);
-  MissConsentPage.Add('Approve miss telemetry research handoff');
-  MissConsentPage.Add('Deny — keep miss reports local only (default)');
-  MissConsentPage.Values[1] := True;
-end;
-
-function AppDataDir: string;
-begin
-  Result := ExpandConstant('{localappdata}\AntiAIHacker');
+  MissConsentPage.Add('Approve — share miss reports for research');
+  MissConsentPage.Add('Deny — keep miss reports local only');
+  Existing := ExistingMissConsentDecision;
+  if Existing = 'approved' then
+  begin
+    MissConsentPage.Values[0] := True;
+    MissConsentPage.Values[1] := False;
+  end
+  else
+  begin
+    { Fresh install (or prior deny): default Deny. }
+    MissConsentPage.Values[0] := False;
+    MissConsentPage.Values[1] := True;
+  end;
 end;
 
 procedure WriteMissConsent(const Decision: string);

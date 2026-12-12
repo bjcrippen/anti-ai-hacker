@@ -77,6 +77,10 @@ from anti_ai_hacker.ui.live_settings import (
     toggle_live_monitor,
 )
 from anti_ai_hacker.ui.defender_exclusion import ensure_defender_exclusion
+from anti_ai_hacker.ui.guided_setup import (
+    mark_status_opened,
+    should_open_status_on_launch,
+)
 from anti_ai_hacker.ui.miss_consent import ensure_miss_consent_interactive
 from anti_ai_hacker.ui.miss_telemetry import (
     format_build_track_for_ui,
@@ -243,6 +247,27 @@ class TrayApplication:
                 "info",
                 "Threat containment ready — quarantine/delete only after explicit confirm",
             )
+
+            # First frozen launch after Setup / portable install: open Status
+            # once so Start Menu / Finish Launch is not a silent tray-only start.
+            try:
+                if should_open_status_on_launch():
+                    self.store.add_event(
+                        "info",
+                        "First launch after install — opening Status. "
+                        "The app stays in the system tray; use Open Status… anytime.",
+                    )
+                    mark_status_opened()
+                    threading.Thread(
+                        target=self.status_window.open,
+                        name="aah-guided-status",
+                        daemon=True,
+                    ).start()
+            except Exception as exc:  # noqa: BLE001
+                self.store.add_event(
+                    "error",
+                    f"guided first Status open failed (non-blocking): {exc}",
+                )
 
             def autostart_checked(_item: Any) -> bool:
                 try:
