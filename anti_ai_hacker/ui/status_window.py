@@ -27,6 +27,7 @@ from anti_ai_hacker.ui.status_view import (
     toggle_detail_mode,
 )
 from anti_ai_hacker.ui.threat_lists import (
+    THREAT_LIST_ACTION_HINT,
     ThreatListItem,
     empty_list_placeholder,
     partition_threat_events,
@@ -88,6 +89,7 @@ class StatusWindow:
         self._detail_toggle: ttk.Button | None = None
         self.ai_list: tk.Listbox | None = None
         self.non_ai_list: tk.Listbox | None = None
+        self._threat_action_hint: tk.Widget | None = None
         # Back-compat alias used by older tests / helpers (AI list primary).
         self.event_list: tk.Listbox | None = None
         # Expanded: brand + banners + summary + dual threat lists + slim action bar.
@@ -291,6 +293,18 @@ class StatusWindow:
         style_listbox(self.ip_list)
         self.ip_list.pack(fill=tk.BOTH, expand=True)
 
+        # Teach the click/Enter → Threat report path (Allow / Disallow / Report
+        # error). Lives inside the mid pane so Compact view hides it with lists.
+        threat_hint = ttk.Label(
+            right,
+            text=THREAT_LIST_ACTION_HINT,
+            style="Muted.TLabel",
+            wraplength=360,
+            justify=tk.LEFT,
+        )
+        threat_hint.pack(anchor=tk.W, pady=(0, tight))
+        self._threat_action_hint = threat_hint
+
         threat_rows = max(5, list_rows // 2)
         ai_frame = ttk.Labelframe(
             right, text=section_title("ai"), padding=pane_pad
@@ -354,6 +368,7 @@ class StatusWindow:
         self._detail_toggle = None
         self.ai_list = None
         self.non_ai_list = None
+        self._threat_action_hint = None
         self.event_list = None
 
     def _toggle_detail_mode(self) -> None:
