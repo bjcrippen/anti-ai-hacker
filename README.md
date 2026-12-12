@@ -149,7 +149,9 @@ Enabled **by default**; clear tray checkbox toggles it. Polls:
 - listening AI-tooling ports and cmdline references to common LLM API hosts
 
 Hits land in the status store as `live_*` events with counts — separate from
-synthetic EvalMonitor metrics used for lab scores.
+synthetic EvalMonitor metrics used for lab scores. Status shows them in two
+plain-language lists (**Possible AI threats** / **Possible non-AI threats**);
+tap a row for Allow / Disallow / Report error (Access hold + miss telemetry).
 
 ## Research & auto-update bots
 

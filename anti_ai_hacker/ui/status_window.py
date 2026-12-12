@@ -9,6 +9,7 @@ import webbrowser
 from tkinter import messagebox, ttk
 from typing import Callable
 
+from anti_ai_hacker.bots.paths import miss_telemetry_path
 from anti_ai_hacker.ui.access_prompt import default_access_gate
 from anti_ai_hacker.ui.build_version import display_version
 from anti_ai_hacker.ui.containment_candidates import default_containment_queue
@@ -25,6 +26,13 @@ from anti_ai_hacker.ui.status_view import (
     scroll_moveto_fraction,
     toggle_detail_mode,
 )
+from anti_ai_hacker.ui.threat_lists import (
+    ThreatListItem,
+    empty_list_placeholder,
+    partition_threat_events,
+    section_title,
+)
+from anti_ai_hacker.ui.threat_report_popup import run_threat_report
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
 from anti_ai_hacker.ui.theme import (
     FONTS,
@@ -43,7 +51,7 @@ from anti_ai_hacker.ui.window_close import (
 
 
 class StatusWindow:
-    """Live status: detection counts, blocked IPs, recent events."""
+    """Live status: detection counts, blocked IPs, AI / non-AI threat lists."""
 
     def __init__(
         self,
@@ -62,7 +70,10 @@ class StatusWindow:
         self._refresh_busy = False
         self._ui_lock = threading.Lock()
         self._displayed_events: list[StatusEvent] = []
+        self._ai_items: list[ThreatListItem] = []
+        self._non_ai_items: list[ThreatListItem] = []
         self._selected_event_id: str | None = None
+        self._threat_report_open = False
         # Session-level preference (StatusWindow is long-lived on the tray).
         self._detail_mode: StatusDetailMode = DEFAULT_DETAIL_MODE
         self._body: ttk.Frame | None = None
@@ -75,7 +86,11 @@ class StatusWindow:
         self._mid: ttk.Panedwindow | None = None
         self._action_bar: ttk.Frame | None = None
         self._detail_toggle: ttk.Button | None = None
-        # Expanded: brand + banners + summary + dual lists + slim action bar.
+        self.ai_list: tk.Listbox | None = None
+        self.non_ai_list: tk.Listbox | None = None
+        # Back-compat alias used by older tests / helpers (AI list primary).
+        self.event_list: tk.Listbox | None = None
+        # Expanded: brand + banners + summary + dual threat lists + slim action bar.
         self._expanded_geometry = "620x540"
         # Compact: brand + summary + action bar only (no report-misses chrome).
         self._compact_geometry = "620x200"
@@ -139,6 +154,7 @@ class StatusWindow:
 
         pad = SPACING["window"]
         section = SPACING["section"]
+        tight = SPACING["tight"]
         btn_gap = SPACING["button_gap"]
         pane_pad = SPACING["pane"]
         sep_top = SPACING["separator_top"]
@@ -265,29 +281,55 @@ class StatusWindow:
         left = ttk.Labelframe(
             mid, text="Blocked IPs (synthetic eval)", padding=pane_pad
         )
-        right = ttk.Labelframe(
-            mid, text="Recent events (live + eval)", padding=pane_pad
-        )
+        right = ttk.Frame(mid)
         mid.add(left, weight=1)
         mid.add(right, weight=2)
 
-        # Matched row height keeps the dual lists visually balanced.
+        # Matched IP height; threat lists split the right pane.
         list_rows = 14
         self.ip_list = tk.Listbox(left, height=list_rows)
         style_listbox(self.ip_list)
         self.ip_list.pack(fill=tk.BOTH, expand=True)
 
-        events_wrap = ttk.Frame(right)
-        events_wrap.pack(fill=tk.BOTH, expand=True)
-        self.event_list = tk.Listbox(events_wrap, height=list_rows)
-        style_listbox(self.event_list)
-        event_scroll = ttk.Scrollbar(
-            events_wrap, orient=tk.VERTICAL, command=self.event_list.yview
+        threat_rows = max(5, list_rows // 2)
+        ai_frame = ttk.Labelframe(
+            right, text=section_title("ai"), padding=pane_pad
         )
-        self.event_list.configure(yscrollcommand=event_scroll.set)
-        event_scroll.pack(side=tk.RIGHT, fill=tk.Y)
-        self.event_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.event_list.bind("<<ListboxSelect>>", self._on_event_select)
+        ai_frame.pack(fill=tk.BOTH, expand=True, pady=(0, tight))
+        ai_wrap = ttk.Frame(ai_frame)
+        ai_wrap.pack(fill=tk.BOTH, expand=True)
+        self.ai_list = tk.Listbox(ai_wrap, height=threat_rows)
+        style_listbox(self.ai_list)
+        ai_scroll = ttk.Scrollbar(
+            ai_wrap, orient=tk.VERTICAL, command=self.ai_list.yview
+        )
+        self.ai_list.configure(yscrollcommand=ai_scroll.set)
+        ai_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self.ai_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.ai_list.bind("<<ListboxSelect>>", self._on_ai_select)
+        self.ai_list.bind("<ButtonRelease-1>", self._on_ai_activate)
+        self.ai_list.bind("<Return>", self._on_ai_activate)
+
+        non_ai_frame = ttk.Labelframe(
+            right, text=section_title("non_ai"), padding=pane_pad
+        )
+        non_ai_frame.pack(fill=tk.BOTH, expand=True)
+        non_ai_wrap = ttk.Frame(non_ai_frame)
+        non_ai_wrap.pack(fill=tk.BOTH, expand=True)
+        self.non_ai_list = tk.Listbox(non_ai_wrap, height=threat_rows)
+        style_listbox(self.non_ai_list)
+        non_ai_scroll = ttk.Scrollbar(
+            non_ai_wrap, orient=tk.VERTICAL, command=self.non_ai_list.yview
+        )
+        self.non_ai_list.configure(yscrollcommand=non_ai_scroll.set)
+        non_ai_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self.non_ai_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.non_ai_list.bind("<<ListboxSelect>>", self._on_non_ai_select)
+        self.non_ai_list.bind("<ButtonRelease-1>", self._on_non_ai_activate)
+        self.non_ai_list.bind("<Return>", self._on_non_ai_activate)
+
+        # Alias: primary threat list (AI) for older helpers / scroll capture.
+        self.event_list = self.ai_list
 
         # No Close button on Status — use the window manager chrome to dismiss.
         bind_close_protocol(root, self.close)
@@ -310,6 +352,9 @@ class StatusWindow:
         self._mid = None
         self._action_bar = None
         self._detail_toggle = None
+        self.ai_list = None
+        self.non_ai_list = None
+        self.event_list = None
 
     def _toggle_detail_mode(self) -> None:
         self._detail_mode = toggle_detail_mode(self._detail_mode)
@@ -545,27 +590,156 @@ class StatusWindow:
         except tk.TclError:
             self.root = None
 
-    def _on_event_select(self, _event: object = None) -> None:
-        if not self.event_list.curselection():
-            return
-        index = int(self.event_list.curselection()[0])
-        if 0 <= index < len(self._displayed_events):
-            self._selected_event_id = self._displayed_events[index].event_id or None
+    def _on_ai_select(self, _event: object = None) -> None:
+        self._remember_selection(self.ai_list, self._ai_items)
+        if self.non_ai_list is not None:
+            try:
+                self.non_ai_list.selection_clear(0, tk.END)
+            except tk.TclError:
+                pass
 
-    def _capture_event_scroll(self) -> tuple[float, float]:
+    def _on_non_ai_select(self, _event: object = None) -> None:
+        self._remember_selection(self.non_ai_list, self._non_ai_items)
+        if self.ai_list is not None:
+            try:
+                self.ai_list.selection_clear(0, tk.END)
+            except tk.TclError:
+                pass
+
+    def _remember_selection(
+        self,
+        listbox: tk.Listbox | None,
+        items: list[ThreatListItem],
+    ) -> None:
+        if listbox is None:
+            return
         try:
-            top, bottom = self.event_list.yview()
+            selection = listbox.curselection()
+        except tk.TclError:
+            return
+        if not selection:
+            return
+        index = int(selection[0])
+        if 0 <= index < len(items):
+            self._selected_event_id = items[index].event_id or None
+
+    def _on_ai_activate(self, _event: object = None) -> None:
+        self._open_threat_report_from_list(self.ai_list, self._ai_items)
+
+    def _on_non_ai_activate(self, _event: object = None) -> None:
+        self._open_threat_report_from_list(self.non_ai_list, self._non_ai_items)
+
+    def _open_threat_report_from_list(
+        self,
+        listbox: tk.Listbox | None,
+        items: list[ThreatListItem],
+    ) -> None:
+        if self._threat_report_open or listbox is None or self.root is None:
+            return
+        try:
+            selection = listbox.curselection()
+        except tk.TclError:
+            return
+        if not selection:
+            return
+        index = int(selection[0])
+        if index < 0 or index >= len(items):
+            return
+        item = items[index]
+        if not item.event.event_id and not item.event.detail:
+            return
+        self._selected_event_id = item.event_id or None
+        self._threat_report_open = True
+        try:
+            result = run_threat_report(
+                item,
+                gate=default_access_gate(),
+                parent=self.root,
+            )
+        except Exception as exc:  # noqa: BLE001 — never break Status on popup
+            messagebox.showerror(
+                "Threat report failed",
+                str(exc),
+                parent=self.root,
+            )
+            self._threat_report_open = False
+            return
+        self._threat_report_open = False
+        if result is None:
+            return
+        kind = {
+            "allow": "access_allowed",
+            "disallow": "access_denied",
+            "report_error": "miss_report",
+        }.get(result.action_id, "info")
+        self.store.add_event(kind, result.message)
+        if result.action_id == "report_error":
+            self.store.note_miss_report()
+            messagebox.showinfo(
+                "Report saved",
+                (
+                    "Thanks — we recorded your error report locally.\n"
+                    f"{miss_telemetry_path()}"
+                ),
+                parent=self.root,
+            )
+        else:
+            messagebox.showinfo(
+                "Decision saved",
+                result.message,
+                parent=self.root,
+            )
+        self._render()
+
+    def _capture_list_scroll(
+        self, listbox: tk.Listbox | None
+    ) -> tuple[float, float]:
+        if listbox is None:
+            return 0.0, 1.0
+        try:
+            top, bottom = listbox.yview()
             return float(top), float(bottom)
         except (tk.TclError, TypeError, ValueError, AttributeError):
             return 0.0, 1.0
 
-    def _restore_event_scroll(self, saved_top: float, saved_bottom: float) -> None:
+    def _restore_list_scroll(
+        self,
+        listbox: tk.Listbox | None,
+        saved_top: float,
+        saved_bottom: float,
+    ) -> None:
+        if listbox is None:
+            return
         policy = list_scroll_policy(saved_top, saved_bottom)
         fraction = scroll_moveto_fraction(policy, saved_top)
         try:
-            self.event_list.yview_moveto(fraction)
+            listbox.yview_moveto(fraction)
         except tk.TclError:
             pass
+
+    def _fill_threat_listbox(
+        self,
+        listbox: tk.Listbox | None,
+        items: list[ThreatListItem],
+        *,
+        bucket: str,
+        previous_id: str | None,
+        saved_top: float,
+        saved_bottom: float,
+    ) -> None:
+        if listbox is None:
+            return
+        listbox.delete(0, tk.END)
+        restore_index: int | None = None
+        for idx, item in enumerate(items):
+            listbox.insert(tk.END, item.list_line)
+            if previous_id and item.event_id == previous_id:
+                restore_index = idx
+        if not items:
+            listbox.insert(tk.END, empty_list_placeholder(bucket))  # type: ignore[arg-type]
+        elif restore_index is not None:
+            listbox.selection_set(restore_index)
+        self._restore_list_scroll(listbox, saved_top, saved_bottom)
 
     def _on_about_click(self, _event: object = None) -> None:
         """Open the latest daily post URL (or Releases fallback) in the browser."""
@@ -627,20 +801,26 @@ class StatusWindow:
         if not snap.blocked_ips:
             self.ip_list.insert(tk.END, "(none yet)")
 
-        saved_top, saved_bottom = self._capture_event_scroll()
+        ai_scroll = self._capture_list_scroll(self.ai_list)
+        non_ai_scroll = self._capture_list_scroll(self.non_ai_list)
         previous_id = self._selected_event_id
-        self._displayed_events = list(snap.recent_events[:40])
-        self.event_list.delete(0, tk.END)
-        restore_index: int | None = None
-        for idx, event in enumerate(self._displayed_events):
-            stamp = time.strftime("%H:%M:%S", time.localtime(event.timestamp))
-            ip = f" [{event.client_ip}]" if event.client_ip else ""
-            self.event_list.insert(tk.END, f"{stamp} {event.kind}{ip}: {event.detail}")
-            if previous_id and event.event_id == previous_id:
-                restore_index = idx
-        if not self._displayed_events:
-            self.event_list.insert(tk.END, "(no events yet)")
-        elif restore_index is not None:
-            self.event_list.selection_set(restore_index)
-            # Do not see()/scroll to selection — that jumps the viewport.
-        self._restore_event_scroll(saved_top, saved_bottom)
+        ai_items, non_ai_items = partition_threat_events(snap.recent_events, limit=40)
+        self._ai_items = ai_items
+        self._non_ai_items = non_ai_items
+        self._displayed_events = [item.event for item in (*ai_items, *non_ai_items)]
+        self._fill_threat_listbox(
+            self.ai_list,
+            ai_items,
+            bucket="ai",
+            previous_id=previous_id,
+            saved_top=ai_scroll[0],
+            saved_bottom=ai_scroll[1],
+        )
+        self._fill_threat_listbox(
+            self.non_ai_list,
+            non_ai_items,
+            bucket="non_ai",
+            previous_id=previous_id,
+            saved_top=non_ai_scroll[0],
+            saved_bottom=non_ai_scroll[1],
+        )

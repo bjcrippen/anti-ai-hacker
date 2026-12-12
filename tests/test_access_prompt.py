@@ -28,6 +28,24 @@ class _FakeFinding:
     source: str = ""
 
 
+def test_ensure_attempt_without_queue_for_status_popup() -> None:
+    gate = AccessGate()
+    finding = _FakeFinding(
+        category="process",
+        detail="malicious_agent process: tool.exe",
+        source="tool",
+    )
+    attempt = gate.ensure_attempt(finding, queue_prompt=False)
+    assert attempt.state == "blocked"
+    assert gate.pending_count() == 0
+    same = gate.find_matching(finding)
+    assert same is not None
+    assert same.attempt_id == attempt.attempt_id
+    allowed = gate.decide(attempt.attempt_id, "allow")
+    assert allowed.state == "allowed"
+    assert gate.pending_count() == 0
+
+
 def test_register_blocks_until_allow() -> None:
     gate = AccessGate()
     finding = _FakeFinding(

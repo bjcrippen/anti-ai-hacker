@@ -360,6 +360,65 @@ class AccessGate:
         with self._lock:
             return self._attempts.get(attempt_id)
 
+    def find_matching(self, finding: FindingLike) -> AccessAttempt | None:
+        """Return the newest attempt with the same category/source/detail key."""
+        key = self._dedupe_key(finding)
+        with self._lock:
+            matches = [
+                attempt
+                for attempt in self._attempts.values()
+                if self._dedupe_key(attempt) == key
+            ]
+        if not matches:
+            return None
+        # Prefer still-blocked, then newest detected_at string.
+        blocked = [a for a in matches if a.state == "blocked"]
+        pool = blocked or matches
+        return sorted(pool, key=lambda a: a.detected_at, reverse=True)[0]
+
+    def ensure_attempt(
+        self,
+        finding: FindingLike,
+        *,
+        queue_prompt: bool = True,
+        force_new: bool = False,
+    ) -> AccessAttempt:
+        """
+        Return an AccessAttempt for ``finding``.
+
+        When ``queue_prompt`` is False (Status threat-report path), the tray
+        Allow/Deny loop will not also pop a duplicate dialog. ``force_new``
+        skips dedupe so a fresh hold can be created after a prior decision.
+        """
+        if not force_new:
+            existing = self.find_matching(finding)
+            if existing is not None and existing.state == "blocked":
+                return existing
+            if existing is not None and not queue_prompt:
+                # Reuse decided attempt when caller only needs identity.
+                return existing
+        key = self._dedupe_key(finding)
+        with self._lock:
+            if force_new:
+                self._dedupe.discard(key)
+            elif key in self._dedupe:
+                # Another registration already owns this key — reuse it.
+                pass
+            else:
+                self._dedupe.add(key)
+        if not force_new:
+            existing = self.find_matching(finding)
+            if existing is not None:
+                return existing
+        attempt = finding_to_access_attempt(finding)
+        blocked = replace(attempt, state="blocked", decided_at=None)
+        with self._lock:
+            self._dedupe.add(key)
+            self._attempts[blocked.attempt_id] = blocked
+            if queue_prompt:
+                self._pending_prompt.append(blocked.attempt_id)
+        return blocked
+
     def decide(self, attempt_id: str, decision: Decision) -> AccessAttempt:
         """Apply Allow or Deny. Unknown ids raise KeyError."""
         if decision not in ("allow", "deny"):
@@ -375,6 +434,12 @@ class AccessGate:
                 decided_at=_utc_now(),
             )
             self._attempts[attempt_id] = updated
+            # Drop from pending prompt queue so tray loop skips it.
+            self._pending_prompt = [
+                pending_id
+                for pending_id in self._pending_prompt
+                if pending_id != attempt_id
+            ]
             return updated
 
     def may_proceed(self, attempt_id: str) -> bool:

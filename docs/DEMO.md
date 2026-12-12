@@ -19,7 +19,9 @@ It does **not** capture full packet captures or act as antivirus-scale EDR.
 ## What it does
 
 - Runs in the system tray with a status window (live hit counts, synthetic
-  blocked IPs from eval, recent events mixing `live_*` and eval kinds).
+  blocked IPs from eval, and two glanceable threat lists — **Possible AI
+  threats** / **Possible non-AI threats** — in plain language). Tap a row for
+  Allow / Disallow / Report error.
 - Tray toggle: **Live Threat Monitor** (default ON).
 - Shows a visible **DEMO MODE** banner clarifying live host signals + synthetic
   lab eval.
