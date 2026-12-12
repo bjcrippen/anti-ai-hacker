@@ -7,6 +7,18 @@
 
 Personal is **not** built in tandem with every demo release.
 
+## Trial isolation (personal vs demo)
+
+- The **7-day demo trial** applies only to `AntiAIHacker-Demo.exe` /
+  `ANTI_AI_HACKER_DEMO=1`. Clock file:
+  `%LOCALAPPDATA%\AntiAIHackerDemo\demo_trial.json`.
+- **Personal does not inherit** that clock: it never reads or rewrites
+  `demo_trial.json`, so an expired demo trial cannot gate the private EXE.
+- Personal also **does not clear** the demo clock (public demo trial stays
+  enforced when you run the demo EXE again).
+- If a same-version demo tray is already running, launching personal replaces
+  that demo instance so the private build can start.
+
 ## How to run (on-demand)
 
 1. Actions → **Windows personal private release** → **Run workflow** (`workflow_dispatch`) on the desired ref (usually `main`).

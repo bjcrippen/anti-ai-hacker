@@ -86,7 +86,7 @@ from anti_ai_hacker.ui.monitor import EvalMonitor
 from anti_ai_hacker.ui.status_store import StatusStore
 from anti_ai_hacker.ui.status_window import StatusWindow
 from anti_ai_hacker.ui.support_dialog import open_support_dialog
-from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus, check_trial
+from anti_ai_hacker.ui.trial import EXPIRED_MESSAGE, TrialStatus, resolve_trial
 from anti_ai_hacker.ui.single_instance import release_single_instance
 from anti_ai_hacker.ui.update_shutdown import (
     ShutdownSignalWatch,
@@ -105,7 +105,9 @@ class TrayApplication:
         live_interval_sec: float = 15.0,
     ) -> None:
         self.demo_mode = demo_mode
-        self.trial: TrialStatus | None = check_trial() if demo_mode else None
+        # Personal / non-demo: resolve_trial returns None and never reads
+        # demo_trial.json (no inheritance of the public demo 7-day clock).
+        self.trial: TrialStatus | None = resolve_trial(demo_mode=demo_mode)
         self.expired = bool(self.trial and self.trial.expired)
         self.store = StatusStore()
         interval = 60.0 if demo_mode else eval_interval_sec

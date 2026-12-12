@@ -18,6 +18,14 @@ Policy (newest wins)
   wait, force-stop only as last resort, then this process takes the lock.
 - Stale / dead holder PID → reclaim.
 
+Flavor exception (personal vs demo)
+-----------------------------------
+- Personal may take over a **same-version** live **demo** holder so an expired
+  demo tray cannot block the owner's private EXE. Demo trial state is left
+  untouched; personal never inherits the 7-day clock.
+- Same-flavor same-version stays blocked. Newer version still wins regardless
+  of flavor.
+
 Wire early in ``win_app.main`` before tray UI. Benign; no injection or
 privilege escalation — uses the same graceful-shutdown file the updater uses.
 """
@@ -56,6 +64,7 @@ _held: "SingleInstanceHold | None" = None
 class HolderState:
     pid: int
     version: str
+    flavor: str = ""
 
 
 @dataclass(frozen=True)
@@ -85,6 +94,7 @@ class SingleInstanceHold:
         lock_fd: int | None = None,
         version: str,
         pid: int,
+        flavor: str = "",
     ) -> None:
         self.state_path = state_path
         self.lock_path = lock_path
@@ -92,6 +102,7 @@ class SingleInstanceHold:
         self.lock_fd = lock_fd
         self.version = version
         self.pid = pid
+        self.flavor = flavor
         self._released = False
 
     def release(self) -> None:
@@ -142,11 +153,12 @@ def read_holder(path: Path | None = None) -> HolderState | None:
         raw = json.loads(target.read_text(encoding="utf-8"))
         pid = int(raw.get("pid") or 0)
         version = str(raw.get("version") or "").strip()
+        flavor = str(raw.get("flavor") or "").strip()
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         return None
     if pid <= 0 or not version:
         return None
-    return HolderState(pid=pid, version=version)
+    return HolderState(pid=pid, version=version, flavor=flavor)
 
 
 def write_holder(holder: HolderState, path: Path | None = None) -> Path:
@@ -155,6 +167,7 @@ def write_holder(holder: HolderState, path: Path | None = None) -> Path:
     payload = {
         "pid": holder.pid,
         "version": holder.version,
+        "flavor": holder.flavor or "",
         "acquired_at": time.time(),
         "mutex": MUTEX_NAME,
     }
@@ -162,6 +175,18 @@ def write_holder(holder: HolderState, path: Path | None = None) -> Path:
     tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     tmp.replace(target)
     return target
+
+
+def _normalize_flavor(flavor: str | None) -> str:
+    value = (flavor or "").strip().lower()
+    if value in {"demo", "personal"}:
+        return value
+    return value or ""
+
+
+def _personal_may_take_demo(*, ours_flavor: str, holder: HolderState) -> bool:
+    """Same-version personal may replace a live demo tray (trial stays demo-only)."""
+    return ours_flavor == "personal" and (holder.flavor or "") == "demo"
 
 
 def compare_versions(left: str, right: str) -> int:
@@ -215,6 +240,7 @@ def pid_alive(pid: int) -> bool:
 def ensure_single_instance(
     *,
     version: str | None = None,
+    flavor: str | None = None,
     graceful_wait_sec: float = DEFAULT_GRACEFUL_WAIT_SEC,
     force: bool = True,
     pid_alive_fn: Callable[[int], bool] | None = None,
@@ -232,6 +258,7 @@ def ensure_single_instance(
     global _held
 
     ours = (version or __version__).strip().lstrip("vV") or __version__
+    ours_flavor = _normalize_flavor(flavor)
     my_pid = os.getpid()
     alive = pid_alive_fn or pid_alive
     state = state_path(base_dir)
@@ -239,29 +266,34 @@ def ensure_single_instance(
 
     existing = read_holder(state)
     previous: HolderState | None = None
+    ours_holder = HolderState(pid=my_pid, version=ours, flavor=ours_flavor)
 
     if existing is not None and existing.pid == my_pid:
         # Same process re-entry (tests / nested main): refresh and keep hold.
-        write_holder(HolderState(pid=my_pid, version=ours), state)
+        write_holder(ours_holder, state)
         if _held is None:
             _held = _acquire_platform_hold(
                 state_path=state,
                 lock_path=lock_path,
                 version=ours,
                 pid=my_pid,
+                flavor=ours_flavor,
             )
         return AcquireResult(
             ok=True,
             action="reentrant",
             message="Already holding single-instance lock.",
-            holder=HolderState(pid=my_pid, version=ours),
+            holder=ours_holder,
             previous=existing,
         )
 
     if existing is not None and alive(existing.pid):
         previous = existing
         cmp = compare_versions(ours, existing.version)
-        if cmp <= 0:
+        take_demo = cmp == 0 and _personal_may_take_demo(
+            ours_flavor=ours_flavor, holder=existing
+        )
+        if cmp <= 0 and not take_demo:
             return AcquireResult(
                 ok=False,
                 action="blocked",
@@ -273,11 +305,12 @@ def ensure_single_instance(
                 holder=existing,
                 previous=existing,
             )
-        # Newer build: ask older tray to quit, then reclaim.
+        # Newer build, or same-version personal replacing demo: quit then reclaim.
         shutdown = request_shutdown_fn or request_graceful_shutdown
         wait = wait_fn or wait_for_pids_exit
         hard = force_fn or force_stop_pids
-        shutdown(reason="newer-instance", exclude_pid=my_pid)
+        reason = "personal-replaces-demo" if take_demo else "newer-instance"
+        shutdown(reason=reason, exclude_pid=my_pid)
         still = wait([existing.pid], graceful_wait_sec)
         if still and force:
             hard(still)
@@ -293,11 +326,18 @@ def ensure_single_instance(
                 holder=existing,
                 previous=existing,
             )
-        action = "evicted_older"
-        message = (
-            f"Stopped older instance pid={existing.pid} "
-            f"version={existing.version}; continuing as {ours}."
-        )
+        if take_demo:
+            action = "evicted_demo"
+            message = (
+                f"Stopped demo instance pid={existing.pid} "
+                f"version={existing.version}; continuing as personal {ours}."
+            )
+        else:
+            action = "evicted_older"
+            message = (
+                f"Stopped older instance pid={existing.pid} "
+                f"version={existing.version}; continuing as {ours}."
+            )
     else:
         action = "acquired"
         message = f"Acquired single-instance lock as version {ours}."
@@ -307,15 +347,16 @@ def ensure_single_instance(
         lock_path=lock_path,
         version=ours,
         pid=my_pid,
+        flavor=ours_flavor,
     )
-    write_holder(HolderState(pid=my_pid, version=ours), state)
+    write_holder(ours_holder, state)
     _held = hold
     atexit.register(_atexit_release)
     return AcquireResult(
         ok=True,
         action=action,
         message=message,
-        holder=HolderState(pid=my_pid, version=ours),
+        holder=ours_holder,
         previous=previous,
     )
 
@@ -357,6 +398,7 @@ def _acquire_platform_hold(
     lock_path: Path,
     version: str,
     pid: int,
+    flavor: str = "",
 ) -> SingleInstanceHold:
     mutex_handle = _try_create_mutex()
     lock_fd = _try_lock_file(lock_path)
@@ -367,6 +409,7 @@ def _acquire_platform_hold(
         lock_fd=lock_fd,
         version=version,
         pid=pid,
+        flavor=flavor,
     )
 
 

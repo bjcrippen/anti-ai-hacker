@@ -1,8 +1,13 @@
 """
-7-day trial gate for the demo/publishing build.
+7-day trial gate for the **demo/publishing** build only.
 
-First launch records today's date. The clock is not resettable through the app.
-Storage prefers Windows AppData; falls back next to the executable.
+Personal / non-demo builds must never call ``check_trial`` and must not
+inherit, clear, or rewrite ``demo_trial.json``. The public demo EXE keeps its
+own clock under ``AntiAIHackerDemo``; personal leaves that file untouched so
+demo trial enforcement stays intact.
+
+First demo launch records today's date. The clock is not resettable through
+the app. Storage prefers Windows AppData; falls back next to the executable.
 """
 
 from __future__ import annotations
@@ -31,6 +36,29 @@ class TrialStatus:
     days_remaining: int
     config_path: Path
     message: str
+
+
+def trial_applies(*, demo_mode: bool) -> bool:
+    """True only for the public demo tray — personal never inherits the trial."""
+    if os.environ.get("ANTI_AI_HACKER_PERSONAL") == "1":
+        return False
+    return bool(demo_mode)
+
+
+def resolve_trial(
+    *,
+    demo_mode: bool,
+    today: date | None = None,
+) -> TrialStatus | None:
+    """
+    Return trial status for demo builds; ``None`` for personal / non-demo.
+
+    Non-demo paths do not read or write ``demo_trial.json`` (no inheritance and
+    no clearing of the demo clock).
+    """
+    if not trial_applies(demo_mode=demo_mode):
+        return None
+    return check_trial(today=today)
 
 
 def config_path() -> Path:
@@ -64,7 +92,11 @@ def _read_or_create(path: Path, today: date | None = None) -> date:
 
 
 def check_trial(today: date | None = None) -> TrialStatus:
-    """Load/create trial config and return remaining/expired status."""
+    """Load/create demo trial config and return remaining/expired status.
+
+    Call only from demo mode (prefer ``resolve_trial``). Personal builds must
+    not invoke this — it would create/read the demo clock.
+    """
     today = today or date.today()
     path = config_path()
     first = _read_or_create(path, today=today)

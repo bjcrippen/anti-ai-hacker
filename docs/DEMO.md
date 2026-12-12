@@ -62,6 +62,8 @@ are no-ops.
 
 ## 7-day trial
 
+- **Demo EXE only.** Personal / non-demo builds never inherit this clock and
+  do not clear `demo_trial.json` (so the public demo trial stays enforced).
 - First launch writes `first_run_date` to local config (not resettable in the UI).
 - Preferred path: `%LOCALAPPDATA%\AntiAIHackerDemo\demo_trial.json`
 - Fallback: `demo_trial.json` next to the executable (or CWD in pure-dev runs).
