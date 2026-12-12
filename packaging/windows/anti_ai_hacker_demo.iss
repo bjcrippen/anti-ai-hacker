@@ -73,7 +73,8 @@ end;
 
 function ExistingMissConsentDecision: string;
 var
-  Path, Content: string;
+  Path: string;
+  Content: AnsiString;
 begin
   Result := '';
   Path := AppDataDir + '\miss_consent.json';
